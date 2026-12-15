@@ -487,18 +487,27 @@ func _build_ground() -> void:
 	verts.resize(w * zs.size())
 	norms.resize(w * zs.size())
 	cols.resize(w * zs.size())
+	var hs := PackedFloat32Array()  # korkeus kerran per kärki; normaalit naapureista (ennen 4 lisäkutsua per kärki)
+	hs.resize(w * zs.size())
+	for zi in zs.size():
+		for xi in w:
+			hs[zi * w + xi] = _h(xs[xi], zs[zi])
 	for zi in zs.size():
 		for xi in w:
 			var p := Vector2(xs[xi], zs[zi])
-			var nx := _h(p.x + 1.0, p.y) - _h(p.x - 1.0, p.y)
-			var nz := _h(p.x, p.y + 1.0) - _h(p.x, p.y - 1.0)
+			var x0 := maxi(xi - 1, 0)
+			var x1 := mini(xi + 1, w - 1)
+			var z0 := maxi(zi - 1, 0)
+			var z1 := mini(zi + 1, zs.size() - 1)
+			var nx := (hs[zi * w + x1] - hs[zi * w + x0]) / maxf(xs[x1] - xs[x0], 0.01) * 2.0
+			var nz := (hs[z1 * w + xi] - hs[z0 * w + xi]) / maxf(zs[z1] - zs[z0], 0.01) * 2.0
 			var g := noise.get_noise_2d(p.x, p.y) * 0.5 + 0.5
 			var heath := clampf((-p.y - 300.0) / 300.0, 0.0, 1.0)
 			var col := Color(0.36, 0.44, 0.2).lerp(Color(0.48, 0.47, 0.25), g)
 			col = col.lerp(Color(0.42, 0.36, 0.24).lerp(Color(0.3, 0.38, 0.18), g), heath * 0.7)  # kanerva ja varvikko rinteessä
 			col = col.lerp(Color(0.58, 0.5, 0.36), clampf((6.0 - p.length()) / 3.0, 0.0, 1.0))  # tallattu hiekka kuopassa
 			var k := zi * w + xi
-			verts[k] = Vector3(p.x, _h(p.x, p.y), p.y)
+			verts[k] = Vector3(p.x, hs[k], p.y)
 			norms[k] = Vector3(-nx, 2.0, -nz).normalized()
 			cols[k] = col
 	var idx := PackedInt32Array()
