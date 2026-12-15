@@ -77,6 +77,9 @@ Käynnistyksen rakennusvaiheet saa näkyviin diagnostiikka-ajossa (`LATAUS`-rivi
 - M91-maastokuvio on valmis kuva `assets/characters/maastokuvio.png` (`tools/tee_maastokuvio.gd`); paistaminen
   GDScriptillä vei ~90 ms joka käynnistyksessä.
 - Hahmojen rakennus: 400 ms → 136 ms.
+- Maaston verkko: korkeus lasketaan kerran per kärki ja normaalit naapurikärjistä (ennen 4 lisäkutsua): 52 → 23 ms.
+- `B.merge` kokoaa indeksoidut taulukot suoraan (ei SurfaceToolia kärki kerrallaan). Kuopan ja maalien ~35 ms on
+  ensimmäisen verteksivärimateriaalin sävyttimen käännös, ei yhdistämistä.
 
 ## Räjähdys ja viholliset
 

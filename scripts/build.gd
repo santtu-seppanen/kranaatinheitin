@@ -152,8 +152,12 @@ static func box_shape(size: Vector3, pos := Vector3.ZERO) -> CollisionShape3D:
 ## kutsuna kymmenien sijaan. Palat, joilla on lapsia tai meta "pala" (pirstoutuvat osat), jätetään ennalleen.
 ## Palauttaa yhdistettyjen palojen määrän.
 static func merge(root: Node3D) -> int:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Indeksoidut taulukot suoraan (kärki kerran, indeksit siirrettyinä): SurfaceTool kärki kerrallaan vei kymmeniä
+	# millisekunteja pyöreillä paloilla (säkkirengas ~40 ms).
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var cols := PackedColorArray()
+	var inds := PackedInt32Array()
 	var merged: Array[MeshInstance3D] = []
 	var inv := root.global_transform.affine_inverse() if root.is_inside_tree() else root.transform.affine_inverse()
 	for node in root.find_children("*", "MeshInstance3D", true, false):
@@ -167,16 +171,33 @@ static func merge(root: Node3D) -> int:
 		var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
 		var ind: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 		var nb := xf.basis.inverse().transposed()
+		var base := verts.size()
+		var n := vs.size()
+		verts.resize(base + n)
+		norms.resize(base + n)
+		cols.resize(base + n)
 		var col := m.albedo_color
-		for i in ind:
-			st.set_color(col)
-			st.set_normal((nb * ns[i]).normalized())
-			st.add_vertex(xf * vs[i])
+		for i in n:
+			verts[base + i] = xf * vs[i]
+			norms[base + i] = (nb * ns[i]).normalized()
+			cols[base + i] = col
+		var ib := inds.size()
+		inds.resize(ib + ind.size())
+		for i in ind.size():
+			inds[ib + i] = ind[i] + base
 		merged.append(mi)
 	if merged.is_empty():
 		return 0
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_INDEX] = inds
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var out := MeshInstance3D.new()
-	out.mesh = st.commit()
+	out.mesh = am
 	out.material_override = vcol_srgb_mat()
 	root.add_child(out)
 	for mi in merged:
