@@ -1,0 +1,22 @@
+# Kranaatinheitin
+
+Kevyen kranaatinheittimen kertausharjoitus: reserviläinen astuu Kainuun kankaalle, valitsee roolin
+(heittimenjohtaja tai suuntaaja) ja ampuu kolme tulitehtävää. Peli alkaa suoraan heittimeltä.
+
+Peli on Godot 4.7 -projekti. Käynnistys:
+
+```sh
+godot ./
+```
+
+- **Johtaja** antaa tulikomennot (panos, sivuttaissuunta, koro, lataus, tulta) ja korjaa tulta kiikarista.
+- **Suuntaaja** toistaa komennon ja suuntaa heittimen kollimaattorilla: ristikko, suuntalaatta ja apukeppi
+  symmetriaan, kuplat keskelle.
+- Turvallisuusrikkeet (lataus ennen suuntausta, laukaus ilman kuulosuojaimia, suunta turvakulman ulkopuolelle)
+  keskeyttävät harjoituksen.
+
+Pelin kulku, komentosanat ja ohjaus: `docs/peli.md`. Grafiikan ja hahmojen ratkaisut: `docs/grafiikka.md`.
+
+Peli on portattu [Normipäivä](https://github.com/santtu-seppanen/normipaiva-vaala) -pelin
+heitinharjoituksesta omaksi pelikseen; hahmo- ja grafiikkakoodista on tähän mukana vain maastopuvut ja
+armeijan varusteet. Lisenssit: `docs/tekijanoikeudet.md`.

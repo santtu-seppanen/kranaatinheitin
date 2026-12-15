@@ -1,0 +1,50 @@
+# Hahmot ja grafiikka
+
+Peli on portattu Normipäivä-pelin heitinharjoituksesta. Siinä hahmojärjestelmä palveli koko kylää (kymmeniä asuja,
+päähineitä, kampauksia, kenkiä, alastomuutta, hyllyntää ja painumia). Tässä pelissä on kuusi hahmoa, kaikki miehiä
+maastopuvussa, joten järjestelmästä on jäljellä vain se osa, jota maastopuku ja armeijan varusteet tarvitsevat.
+
+## Mitä jäi pois
+
+| Pois | Miksi |
+|---|---|
+| Quaternius-hahmomallin koko haara (`setup`, vaatevarjostin, kenkäverkot, anatomia, hiusverkot) | kaikki hahmot ovat MPFB-runkoja |
+| Naisrungot ja ikärungot, 9 ruumiintyyppiä → 2 (`m_norm`, `m_heavy`) | harjoituksessa ei ole muita |
+| Paljaan vartalon lisäosat (`*_lisa.glb`), karvoitusmaski ja ihovarjostin | kaikki ovat puettuja; iho on vain kasvoissa ja käsissä |
+| Hatut, kampaukset, hameet, reput, rannekello, kassit | varusteina vain kypärä, kuulosuojaimet ja kiikari |
+| Hiusten heilahdus, rintojen ja vatsan hyllyntä, kontaktipainumat | näkyvät vain paljaalla iholla ja pitkillä hiuksilla |
+| Ajoneuvokirjasto (2 900 riviä) | maalialueen romuauto on nyt 30 riviä (`_romuauto`) |
+
+Skriptejä 29 → 14, riviä noin 22 000 → 12 000, assetteja 100 MB+ → 15 MB.
+
+## Maastopuvun piirto
+
+Alkuperäinen M91-kuvio laskettiin varjostimessa joka kuvapisteelle: neljä fbm-kutsua eli 12 kohinanäytettä per
+kuvapiste, ja jokaisella hahmolla oli oma materiaalinsa. Nyt kuvio paistetaan kerran 1024 × 1024 -tekstuuriksi
+(`looks.gd camo_texture`) ja kaikki paidat ja housut käyttävät samaa materiaalia (`camo_material`). Kuvio on
+kankaan UV-alueella kerran, joten läiskien koko vastaa oikeaa kuviota, ja mipmapit poistavat kaukaa kimmeltelyn.
+
+Myös iho, silmät, saappaat ja hiukset jaetaan: materiaali haetaan välimuistista avaimella (verkko, runkotyyppi,
+väri), joten kuusi hahmoa ei tee 36:ta materiaalia vaan kuusi. Käyttämättömät kampaukset, kengät ja vaatekappaleet
+poistetaan luurangosta kokonaan sen sijaan, että ne piilotettaisiin.
+
+## Lavastus
+
+- **Liikkumattomat ryhmät yhdistetään yhdeksi verkoksi** (`build.gd merge`, väri verteksivärinä): hiekkasäkkirengas
+  ja ammuslaatikot, taustan kuorma-auto ja jokainen pahvinen hahmomaali (18 kpl × noin 35 palaa). Maali kaatuu
+  yhtenä kappaleena, joten yhdistäminen ei estä mitään. Solmuja 1 131 → 462, piirtokutsuja 471 → 425.
+- **Pirstoutuvat osat jätetään erilleen** (tynnyrit, pressutaulun palat, romuauton pellit): kranaatti rikkoo
+  niistä lähimmät.
+- Mäntykangas (900 runkoa ja 1 800 latvusta) on MultiMesh ilman varjoja, kuten alkuperäisessä.
+- Samankokoiset laatikot, sylinterit ja pallot ovat yksi jaettu mesh ja sama väri yksi jaettu materiaali
+  (`build.gd`), joten lavastuksen tuhannet palat eivät tee tuhansia resursseja.
+
+## Asennonlaskenta
+
+Hahmon asento (animaatio, IK, nivelrajat, läpimenot) laskettiin joka ruudulla jokaiselle hahmolle: 1,22 ms/ruutu
+eli kolmannes koko ruutuajasta, ja siitä 0,93 ms oli läpimenotarkistus (raaja ei saa mennä vartalon läpi).
+Tarkistus tehdään nyt joka ruutu vain niille raajoille, joita koodi ohjaa IK:lla, luiden ohituksilla tai otteella
+— vain silloin raaja voi osua vartaloon — ja pelkkää animaatiota toistavalle hahmolle joka kuudes ruutu.
+Mittaus `--mittaa`-tilassa: asennonlaskenta 1,22 → noin 1,0 ms/ruutu.
+
+Mittaluvut ovat Apple M4 Pro, 1280 × 720, ikkunatila: noin 300 ruutua sekunnissa (3,4 ms/ruutu).

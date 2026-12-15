@@ -1,0 +1,107 @@
+extends Node
+## Äänten soitto, autoload "Sfx". Kaikki äänet ovat CC0-äänitteitä (assets/sounds, ks. assets/sounds/LICENSE.md).
+## Vain heitinharjoituksen tarvitsemat äänet; soittimet kierrätetään (pooli), ettei jokainen laukaus ja sirpale
+## luo omaa AudioStreamPlayeria.
+
+const DIR := "res://assets/sounds/"
+## Äänitteet: avain -> tiedostot (satunnainen valinta).
+const FILES := {
+	"alert": ["alert.ogg", "alert_2.ogg"],
+	"cloth": ["cloth.ogg"],
+	"glass": ["glass_1.wav", "glass_2.ogg", "glass_3.ogg"],
+	"pickup": ["pickup.ogg", "pickup_2.ogg"],
+	"punch_heavy": ["punch_heavy_0.ogg", "punch_heavy_1.ogg", "punch_heavy_2.ogg", "punch_heavy_3.ogg", "punch_heavy_4.ogg"],
+	"rattle": ["rattle_0.ogg", "rattle_1.ogg", "rattle_2.ogg", "rattle_3.ogg", "rattle_4.ogg"],
+	"rattle_hard": ["rattle_hard_0.ogg", "rattle_hard_1.ogg", "rattle_hard_2.ogg"],
+	"shotgun": ["shotgun.wav"],
+	"win_small": ["win_small.ogg"],
+}
+const POOL := 16  # yhtä aikaa soivia ei-sijainnillisia ääniä
+
+var _streams := {}
+var _pool: Array[AudioStreamPlayer] = []
+var _next := 0
+
+
+func _ready() -> void:
+	for key: String in FILES:
+		var list: Array[AudioStream] = []
+		for f: String in FILES[key]:
+			var st: AudioStream = load(DIR + f)
+			if st != null:
+				list.append(st)
+		if not list.is_empty():
+			_streams[key] = list
+	for i in POOL:
+		var p := AudioStreamPlayer.new()
+		p.bus = "SFX"
+		add_child(p)
+		_pool.append(p)
+
+
+## Suljettaessa soimassa olevat äänet pysäytetään ja irrotetaan, muuten äänipalvelin pitää äänitteen varattuna.
+func _exit_tree() -> void:
+	for p in _pool:
+		p.stop()
+		p.stream = null
+	_streams.clear()
+
+
+func stream(sound: String) -> AudioStream:
+	if not _streams.has(sound):
+		push_warning("Ääntä ei löydy: " + sound)
+		return null
+	return (_streams[sound] as Array[AudioStream]).pick_random()
+
+
+## Kertaääni poolista: vanhin soitin otetaan uudelleen käyttöön, kun kaikki ovat varattuja.
+func play(sound: String, volume_db := 0.0, pitch := 1.0, _loop_secs := 1.8) -> void:
+	var st := stream(sound)
+	if st == null:
+		return
+	var p := _free_player()
+	p.stream = st
+	p.volume_db = volume_db
+	p.pitch_scale = pitch
+	p.play()
+
+
+## Kertaääni ja sen kesto sekunteina (pitch huomioiden).
+func play_len(sound: String, volume_db := 0.0, pitch := 1.0) -> float:
+	var st := stream(sound)
+	if st == null:
+		return 0.0
+	play(sound, volume_db, pitch)
+	return st.get_length() / maxf(pitch, 0.01)
+
+
+func _free_player() -> AudioStreamPlayer:
+	for i in _pool.size():
+		var p := _pool[(_next + i) % _pool.size()]
+		if not p.playing:
+			_next = (_next + i + 1) % _pool.size()
+			return p
+	var q := _pool[_next]
+	_next = (_next + 1) % _pool.size()
+	return q
+
+
+## Sijainnillinen ääni kiinteään pisteeseen (räjähdykset lavastuksessa).
+func play_at(pos: Vector3, sound: String, volume_db := 0.0, pitch := 1.0) -> void:
+	var st := stream(sound)
+	if st == null:
+		return
+	var p := AudioStreamPlayer3D.new()
+	p.bus = "SFX"
+	p.stream = st
+	p.volume_db = volume_db
+	p.pitch_scale = pitch
+	p.unit_size = 12.0
+	p.max_distance = 120.0
+	var scene := get_tree().current_scene
+	if scene == null:
+		return
+	scene.add_child(p)
+	p.global_position = pos
+	p.finished.connect(p.queue_free)
+	p.play()

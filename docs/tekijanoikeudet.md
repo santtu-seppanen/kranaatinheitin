@@ -1,0 +1,11 @@
+# Tekijänoikeudet ja lisenssit
+
+- Koodi, maisema ja pelin sisältö: tehty tätä peliä varten (portattu
+  [Normipäivä](https://github.com/santtu-seppanen/normipaiva-vaala) -pelistä, sama tekijä).
+- Hahmot: [MakeHuman](https://makehumancommunity.org) ja MPFB 2 (Blender-laajennus, koodi GPL, käytössä vain
+  työkaluna). Rungot, vaatteet, hiukset, kengät ja tekstuurit (`assets/characters/mpfb/`) ovat MakeHumanin
+  system assets -paketista, lisenssi **CC0**.
+- Animaatiot (ja luiden lepopaikkojen vertailumalli): [Quaternius](https://quaternius.com) — Universal Base
+  Characters ja Universal Animation Library, **CC0** (lisenssit kansiossa `assets/characters/`).
+- Äänet: CC0- ja public domain -äänitteitä OpenGameArtista, Kenneyltä ja Wikimedia Commonsista
+  (lähteet: `assets/sounds/LICENSE.md`).

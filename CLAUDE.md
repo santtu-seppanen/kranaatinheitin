@@ -1,0 +1,25 @@
+# Kranaatinheitin: ohjeet Claudelle
+
+## Dokumentaatio
+
+README on lyhyt esittely. Pelin kulku, komennot ja ohjaus ovat `docs/peli.md`:ssä, hahmo- ja grafiikkaratkaisut
+`docs/grafiikka.md`:ssä ja lisenssit `docs/tekijanoikeudet.md`:ssä. Uusi ominaisuus kuvataan `docs/`-tiedostoon;
+README:hen korkeintaan rivi.
+
+## Skriptien lataus
+
+Ei `class_name`-luokkia: skriptit ladataan `preload`:lla (`const B := preload("res://scripts/build.gd")`).
+`class_name` vaatii editorin luokkalistan (`.godot/`, ei gitissä), joten suoraan ajettuna (`godot ./`) peli ei käänny.
+
+## Hahmot ja grafiikka
+
+Tässä pelissä on vain maastopuvut ja armeijan varusteet. Älä tuo takaisin siviiliasuja, päähineitä, kampauksia
+tai muita hahmojärjestelmän osia, jotka on karsittu (ks. `docs/grafiikka.md`), ellei peli oikeasti tarvitse niitä.
+
+- **Jaetut materiaalit ja meshit.** Uusi vaate tai varuste käyttää jaettua materiaalia (`looks.gd camo_material`,
+  `character.gd` materiaalivälimuisti) ja `build.gd`:n jaettuja primitiivejä, ei omaa materiaalia per hahmo.
+- **Liikkumaton ryhmä yhdistetään** (`B.merge`), ellei sen palojen tarvitse liikkua tai pirstoutua erikseen.
+- **Mittaa ennen ja jälkeen.** `godot ./ -- --mittaa=5` tulostaa ruutuajan, piirtokutsut, solmut ja hahmojen
+  asennonlaskennan. Älä sano optimointia optimoinniksi mittaamatta.
+- **Katso kuva.** `godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30` ja katso kuva ennen kuin työ on
+  valmis.
