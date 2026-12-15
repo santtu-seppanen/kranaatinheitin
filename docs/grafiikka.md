@@ -39,7 +39,9 @@ poistetaan luurangosta kokonaan sen sijaan, että ne piilotettaisiin.
   yhtenä kappaleena, joten yhdistäminen ei estä mitään. Solmuja 1 131 → 462, piirtokutsuja 471 → 425.
 - **Pirstoutuvat osat jätetään erilleen** (tynnyrit, pressutaulun palat, romuauton pellit): kranaatti rikkoo
   niistä lähimmät.
-- Mäntykangas (900 runkoa ja 1 800 latvusta) on MultiMesh ilman varjoja, kuten alkuperäisessä.
+- Sekametsä (noin 1 900 puuta: mänty, kuusi ja koivu) on viisi MultiMeshiä ilman varjoja (yksi piirtokutsu per puulajin
+  osa). Heitinaseman reunoilla on puita, mutta ei kameroiden, kuorma-auton eikä suuntalaatan näkölinjalla. Soratiet
+  ovat yksi verkko verteksiväreillä. Ampuma-alueen kyltti on poistettu.
 - Samankokoiset laatikot, sylinterit ja pallot ovat yksi jaettu mesh ja sama väri yksi jaettu materiaali
   (`build.gd`), joten lavastuksen tuhannet palat eivät tee tuhansia resursseja.
 
