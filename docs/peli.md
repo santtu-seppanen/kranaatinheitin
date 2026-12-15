@@ -51,3 +51,11 @@ godot ./ -- --taukotesti                                        # taukovalikko
 godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta
 godot ./ -- --mittaa=5                                          # ruutuaika, piirtokutsut, hahmojen asennonlaskenta
 ```
+
+## Selainversio
+
+`.github/workflows/pages.yml` vie jokaisesta mainiin viedystä muutoksesta Web-version (`export_presets.cfg`, preset
+"Web") ja julkaisee sen GitHub Pagesiin: https://santtu-seppanen.github.io/kranaatinheitin/. Selaimessa Godot käyttää
+Compatibility-renderöijää ja säikeetöntä vientipohjaa, koska Pages ei lähetä SharedArrayBufferin vaatimia
+COOP/COEP-otsakkeita. Compatibility-renderöijää voi kokeilla paikallisesti:
+`godot ./ --rendering-method gl_compatibility`.
