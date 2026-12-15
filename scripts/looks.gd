@@ -1,20 +1,12 @@
 extends RefCounted
-## Hahmojen ulkonäöt character.gd:lle: tässä pelissä kaikki ovat reserviläisiä M91-maastopuvussa, joten ulkonäköjä on
-## kaksi (pelaajan oma asu ennen varusvarastoa ja maastopuku) ja asusteina vain armeijan varusteet (kypärä,
-## kuulosuojaimet, kiikari). Maastopuvun kuvio on yksi jaettu tekstuuri ja materiaali kaikille (camo_material).
+## Hahmojen ulkonäöt character.gd:lle: tässä pelissä kaikki ovat reserviläisiä M91-maastopuvussa alusta asti, ja
+## asusteina on vain armeijan varusteet (kypärä, kuulosuojaimet, kiikari). Maastopuvun kuvio on yksi jaettu tekstuuri ja materiaali kaikille (camo_material).
 
 const Lukko := preload("res://scripts/lukko.gd")
 const Character := preload("res://scripts/character.gd")
 const MpfbRig := preload("res://scripts/mpfb_rig.gd")
 
 const PLAYER_HAIR := Color(0.82, 0.66, 0.4)
-## Pelaajan 90-luvun tuulipuku: päällä vain varustuksen alussa, ennen kuin maastopuku jaetaan.
-const PLAYER := {
-	"shirt": Color(0.1, 0.25, 0.6), "pants": Color(0.07, 0.1, 0.3), "shoes": Color(0.9, 0.9, 0.88),
-	"shoe": "lenkkari", "hair": "Hair_Buzzed", "hair_color": PLAYER_HAIR, "shine": 0.85, "height": 1.8,
-	"skin": Color(1.0, 0.92, 0.84), "belly": 0.75, "bulk": 0.1, "shoulders": -0.55, "beard": true,
-	"mpfb_shirt": "long", "mpfb_pants": "long",
-}
 ## M91-maastopuvun värit: vaalea ja tumma vihreä, ruskea ja musta täplä.
 const M91 := [Color(0.5, 0.55, 0.34), Color(0.33, 0.41, 0.22), Color(0.17, 0.24, 0.13), Color(0.33, 0.25, 0.15),
 	Color(0.07, 0.08, 0.06)]
@@ -26,10 +18,6 @@ const SKULL_REF := Vector3(0, 0.088, -0.01)  # vertailumallin kallon keskipiste:
 const SKULL_MALE := Vector3(0, 0.1, -0.014)  # miehen MPFB-kallon keskipiste pituudella 1,8 (skull_fit)
 
 static var _cap_cache := {}
-
-
-static func player() -> Dictionary:
-	return PLAYER.duplicate(true)
 
 
 static func make(parent: Node3D, look: Dictionary) -> Node3D:
