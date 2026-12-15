@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tarkistaa kaikki skriptit (jäsennys ja varoitukset) ja ajaa läpipelitestin.
+# Tarkistaa kaikki skriptit (jäsennys ja varoitukset) ja ajaa taukovalikon, kosketusnappien ja läpipelin testit.
 # Ajo: tools/testit/tarkista.sh
 set -e
 cd "$(dirname "$0")/../.."
@@ -19,5 +19,7 @@ done
 echo "--- skriptit tarkistettu, virheitä: $vikoja"
 echo "--- taukovalikko"
 godot ./ -- --taukotesti 2>&1 | grep -E "TESTI|SCRIPT ERROR" || true
+echo "--- kosketusnapit"
+godot ./ -- --kosketustesti 2>&1 | grep -E "TESTI|SCRIPT ERROR" || true
 echo "--- läpipeli (johtaja)"
 godot ./ -- --lapipeli=johtaja 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true

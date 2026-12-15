@@ -4,13 +4,20 @@ extends Node3D
 
 const KranaatinheitinGame := preload("res://scripts/kranaatinheitin_game.gd")
 const Tauko := preload("res://scripts/tauko.gd")
+const Kosketus := preload("res://scripts/kosketus.gd")
 
 var game: Node
 var _tauko: Node
+var _kosketus: Node  # puhelimen napit, jos kosketusnäyttö
 
 
 func _ready() -> void:
 	_start()
+	var args := OS.get_cmdline_user_args()
+	if DisplayServer.is_touchscreen_available() or "--kosketus" in args or "--kosketustesti" in args:
+		_kosketus = Kosketus.new()  # puhelimen napit (kosketus.gd)
+		_kosketus.main = self
+		add_child(_kosketus)
 	_shot_mode()
 	_measure_mode()
 	_test_mode()
@@ -145,6 +152,11 @@ func _measure_mode() -> void:
 ## Läpipelitesti: `godot ./ -- --lapipeli=johtaja` ajaa harjoituksen tulosruutuun asti (tools/testit/lapipeli.gd).
 func _test_mode() -> void:
 	for a in OS.get_cmdline_user_args():
+		if a == "--kosketustesti":
+			var kt: Node = preload("res://tools/testit/kosketustesti.gd").new()
+			kt.main = self
+			add_child(kt)
+			return
 		if a == "--taukotesti":
 			var tt: Node = preload("res://tools/testit/taukotesti.gd").new()
 			tt.main = self
