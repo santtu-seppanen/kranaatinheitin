@@ -2,7 +2,7 @@ extends CanvasLayer
 ## Kosketusohjaus puhelimelle: ruudun reunoille piirretyt napit painavat samoja toimintoja kuin näppäimet
 ## (Input.action_press), joten harjoituksen ja taukovalikon logiikka ei tiedä kosketuksesta mitään.
 ## Näkyvissä on vain se, mitä vaihe tarvitsee: vahvistus (Enter) ja tauko aina, nuolet valinnoissa ja suuntauksessa,
-## muut johtajan komennoissa ja suuntaajan ruuveilla. Napeissa on näppäimen nimi, joten vihjerivi pätee sellaisenaan.
+## kiikari johtajalla ja Shift suuntaajan ruuveilla. Näppäinohjerivi on puhelimella piilossa.
 ## Näkyy vain kosketusnäytöllä (tai `--kosketus`).
 
 var main: Node  # main.gd: game ja _tauko luetaan sieltä
@@ -31,8 +31,9 @@ func _process(_delta: float) -> void:
 	_view.queue_redraw()
 
 
-## Napit tämän hetken vaiheen mukaan. Oikealla iso vahvistusnappi ja sen ympärillä kaarella pienet napit, kukin
-## aina samalla paikallaan (J, K, Shift, kiikari); vasemmalla nuoliristi.
+## Napit tämän hetken vaiheen mukaan. Oikealla iso vahvistusnappi ja sen vieressä yksi pieni: suuntaajalla Shift
+## (ruuvien nopeus), johtajalla kiikari. Vasemmalla nuoliristi. J/K ja johtajan Shift (±1) eivät ole tarpeen:
+## luvut ja korjaukset ovat kymmenissä.
 func _asettele() -> void:
 	var s := _view.size
 	var k := s.y / 720.0
@@ -44,9 +45,6 @@ func _asettele() -> void:
 	var ruuvit := not johtaja and phase in ["kasky", "suuntaus"]
 	if game != null:
 		game.kosketus = true
-		if game.get("_keys") != null:  # vihjerivi nappien väliin
-			game._keys.left = 260 * k
-			game._keys.right = 320 * k
 	_napit.clear()
 	_napit.append(["esc", Rect2(18 * k, 142 * k, 64 * k, 64 * k)])  # tilanneruudun alla
 	var e := Vector2(s.x - 100 * k, s.y - 100 * k)
@@ -61,12 +59,10 @@ func _asettele() -> void:
 	var kaari := func(kulma: float) -> Rect2:
 		var p := e + Vector2.from_angle(deg_to_rad(kulma)) * 160 * k
 		return Rect2(p - Vector2(40, 40) * k, Vector2(80, 80) * k)
-	if (komento and phase == "kasky") or (ruuvit and phase == "suuntaus"):
-		_napit.append(["punch", kaari.call(180.0)])
-		_napit.append(["kick", kaari.call(210.0)])
+	if ruuvit and phase == "suuntaus":  # suuntaajan nopeutus (rummut, putki, kuplat)
 		_napit.append(["sprint", kaari.call(240.0)])
 	if johtaja and phase in ["kasky", "havainto"]:
-		_napit.append(["jump", kaari.call(270.0)])
+		_napit.append(["jump", kaari.call(240.0)])
 
 
 func _input(ev: InputEvent) -> void:
@@ -157,12 +153,23 @@ func _piirra() -> void:
 		if a == "esc":
 			_view.draw_texture_rect(_kuva("icon_pause"), r.grow(-r.size.x * 0.24), false, Color(0.97, 0.95, 0.88))
 			continue
-		var teksti := Settings.action_key(a)
+		var teksti := _nimi(a)
 		var koko := int((30 if a == "interact" else 26) * k)
 		var w := font.get_string_size(teksti, HORIZONTAL_ALIGNMENT_LEFT, -1, koko).x
 		var mahtuu := r.size.x * 0.78
-		if w > mahtuu:  # pitkä nimi (Välilyönti) pienemmällä, mahtuu ympyrään
+		if w > mahtuu:  # pitkä nimi pienemmällä, mahtuu ympyrään
 			koko = int(koko * mahtuu / w)
 			w = font.get_string_size(teksti, HORIZONTAL_ALIGNMENT_LEFT, -1, koko).x
 		_view.draw_string(font, r.get_center() + Vector2(-w * 0.5, koko * 0.35), teksti, HORIZONTAL_ALIGNMENT_LEFT, -1,
 			koko, Color(0.97, 0.95, 0.88))
+
+
+## Napin nimi: vahvistus näppäimen mukaan (Enter), muut sen mukaan mitä ne tekevät, koska puhelimella ei ole
+## näppäinohjeita.
+func _nimi(a: String) -> String:
+	match a:
+		"jump":
+			return "KIIKARI"
+		"sprint":
+			return "NOPEA"
+	return Settings.action_key(a)

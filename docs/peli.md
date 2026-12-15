@@ -8,6 +8,9 @@
 3. **Pystytys.** Vastin, putki, tuki, suuntain, suuntalaatta ja apukeppi paikoilleen, kuplat tasataan.
 4. **Kolme tulitehtävää:** haarukointi puupinon luona, toinen suunta tynnyreillä ja kiireellinen tehtävä
    pressutaululla. Jokaisen sarjan jälkeen nähdään osumat maalissa ja kaatuneet hahmomaalit.
+   Kartta-arvio maalista arvotaan joka kerta (sivu ±40 piirua, etäisyys ±110 m), joten ensimmäinen sarja osuu
+   sattumanvaraisesti ja voi osua heti; laukauksilla on lisäksi hajontaa, joten korjaukset vaihtelevat. Johtaja näkee
+   osumat ja korjauksen kiikarissa (Välilyönti / KIIKARI); ruudulle niitä ei jätetä.
 5. **Ruotu.** Tehtävien välissä ryhmä riviin; lopuksi mitali tai huutia arvosanan mukaan.
 
 ## Tulikomento
@@ -18,8 +21,16 @@ TULIKOMENTOJA! – ENSIMMÄINEN <panos> – <sivuttaissuunta> – <koro> – <N>
 
 Sivuttaissuunta kirjoitetaan kahtena lukuna väliviivalla ("31-50" = 3150 piirua) ja sanotaan satojen osa lukuna ja
 loppuosa numero kerrallaan ("kolmekymmentäyksi-viisi-nolla"). Koro sanotaan kokonaisena ("tuhatviisikymmentä").
-Suuntaaja toistaa suunnan ja koron, ammusmies panoksen ja lataaja latauksen. Väärän toiston korjaa antamalla saman
-komennon uudelleen.
+Suuntaaja toistaa suunnan ja koron, ammusmies panoksen ja lataaja latauksen.
+
+### Tulikomentopöytäkirja (johtaja)
+
+Johtajan komento kirjoitetaan muistivihkoon, joka avautuu koko ruudulle. Vasemmalla sivulla on maali, kartta-arvio
+ja tämän maalin aiemmat komennot allekkain, oikealla uusi komento. Sen luvut on kirjattu valmiiksi: ensimmäisellä
+kerralla kartta-arvio, sitten edellinen komento. ↑/↓ valitsee kentän (panos, sivu, koro, lataus), ←/→ muuttaa sitä
+(sivu ja koro kymmenin, pohjassa pidettäessä nopeasti) ja Enter antaa komennon: johtaja huutaa osat järjestyksessä,
+ja vanhoilla arvoilla ammuttaessa vain muuttuneet. Vihko sulkeutuu, ja kun suuntaaja on ilmoittanut VALMIS, Enter
+antaa HUOMIO, TULTA!. Jos joku toisti komennon väärin, Enter antaa ensin korjauksen. Kiikari toimii vihkon päällä.
 
 Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 
@@ -27,20 +38,20 @@ Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 
 | Näppäin | Toiminto |
 |---|---|
-| Enter (tai E) | jatka, anna valittu komento (johtaja), toista komento ja VALMIS (suuntaaja), ohita cutscene |
-| ↑ / ↓ (W / S), 1–0 | roolin tai komennon valinta (numerot suoraan); suuntaajana korotusruuvi |
-| ← / → (A / D) | johtajana valitun luvun muutos; suuntaajana suuntaruuvi |
-| J / K | johtajana sivuttaissuunnan satojen osa ±1; suuntaajana kallistus (sivukupla) |
-| Shift | hienosäätö (±1, ruuvit hitaasti) |
+| Enter (tai E) | jatka; johtajana anna komento, korjaus ja tuli; suuntaajana toista komento ja VALMIS; ohita cutscene |
+| ↑ / ↓ (W / S), 1–2 | roolin valinta; johtajana vihkon kenttä; suuntaajana korotusruuvi |
+| ← / → (A / D) | johtajana kentän arvo; suuntaajana suuntaruuvi |
+| J / K | suuntaajana kallistus (sivukupla; ←/→ tekee saman kuplavaiheessa) |
+| Shift | suuntaajan nopeutus (rummut, putki ja kuplat) |
 | Välilyönti pohjassa | kiikari (johtaja) |
 | Esc | ohita cutscene; muulloin taukovalikko (jatka, uusi harjoitus, ääni, koko ruutu, grafiikka, lopeta peli) |
 
 ### Puhelin
 
 Kosketusnäytöllä (`scripts/kosketus.gd`) ruudun kulmissa on napit, jotka painavat samoja toimintoja kuin näppäimet:
-nuoliristi vasemmalla, iso Enter oikealla ja tauko tilanneruudun alla. J, K, Shift ja Välilyönti (kiikari) ovat
-Enterin ympärillä kaarella, kukin aina samalla paikallaan, ja näkyvät vain vaiheessa, jossa niitä tarvitaan. Napeissa
-on näppäimen nimi, joten vihjerivi pätee sellaisenaan. Numeropikanäppäimiä ei ole: komento valitaan nuolilla, ja uusi
+nuoliristi vasemmalla, iso Enter oikealla ja tauko tilanneruudun alla. Enterin vieressä on johtajalla KIIKARI ja
+suuntaajalla suuntauksen aikana NOPEA (Shift). J/K:ta ei tarvita, koska luvut ja korjaukset ovat kymmenissä.
+Näppäinohjeriviä ei puhelimella näytetä, ja numeropikanäppäimiä ei ole: komento valitaan nuolilla, ja uusi
 harjoitus aloitetaan taukovalikosta. Nappien kuvat ovat Kenneyn Mobile Controls -paketista (`assets/kosketus/`). Suuntaajan kupla
 siirtyy kosketustilassa oikeaan yläkulmaan nuoliristin tieltä. Työpöydällä napit saa näkyviin: `godot ./ -- --kosketus`.
 
@@ -56,7 +67,7 @@ tools/testit/tarkista.sh                                        # skriptit, tauk
 godot ./ -- --lapipeli=johtaja --kuvat=/tmp/vaiheet             # koko harjoitus läpi, kuva jokaisesta vaiheesta
 godot ./ -- --taukotesti                                        # taukovalikko
 godot ./ -- --kosketustesti                                     # puhelimen kosketusnapit
-godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta
+godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta (--kirja: johtajan vihko auki)
 godot ./ -- --mittaa=5                                          # ruutuaika, piirtokutsut, hahmojen asennonlaskenta
 ```
 

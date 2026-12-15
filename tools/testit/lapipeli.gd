@@ -89,27 +89,20 @@ func _aja() -> void:
 	_lopeta()
 
 
-## Johtajan tulikomento: annetaan aina se osa, jota peli odottaa (_expected). Lataus ja tuli vasta, kun suuntaaja
-## on ilmoittanut VALMIS, muuten lataus ennen suuntausta olisi turvallisuusrike.
+## Johtajan tulikomento: komento vihkosta oikeilla luvuilla, sitten Enter, kunnes tuli on annettu.
 func _komenna(peli: Node) -> void:
 	if rooli != "johtaja":
 		peli.call("repeat")
 		return
-	var odotetut: Array = peli.call("_expected")
-	if odotetut.is_empty():
-		return
 	# Tähdätään oikein (maalin todelliset luvut), jotta osumat, kaatuvat hahmomaalit ja palkinto tulevat ajetuiksi.
-	var maali: Dictionary = G.TARGETS[int(peli.get("target_i"))]
-	peli.set("val_s", float(maali.s))
-	peli.set("val_e", G.e_for(float(maali.r), int(peli.get("val_p"))))
-	var luokka := String(odotetut[0])
-	var osa: String = {"varoitus": "varoitus", "ammus": "ammus", "suunta": "suunta", "korotus": "korotus",
-		"lataus": "kaksi", "laukaisu": "tuli"}.get(luokka, "")
-	if osa == "":
-		return
-	if luokka in ["lataus", "laukaisu"] and not peli.get("_valmis"):
-		return
-	peli.call("give", osa)
+	# Komento vihkosta (anna_komento), sitten Enter: korjaus väärin toistettuun tai VALMIIN jälkeen tuli.
+	if not peli.get("_annettu"):
+		var maali: Dictionary = G.TARGETS[int(peli.get("target_i"))]
+		peli.set("val_s", float(maali.s))
+		peli.set("val_e", roundf(G.e_for(float(maali.r), int(peli.get("val_p"))) / 10.0) * 10.0)
+		peli.call("anna_komento")
+	else:
+		peli.call("johtaja_enter")
 
 
 ## Kaatuneet hahmomaalit kaikissa maaleissa (18 = kaikki).
