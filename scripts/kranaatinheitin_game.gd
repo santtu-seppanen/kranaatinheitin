@@ -270,10 +270,14 @@ func _ready() -> void:
 	_keys.compact = true
 	_keys.centered = true
 	add_child(_keys)
+	_aika("alku")
 	_build_world()
+	_aika("maailma")
 	_build_heitin()
 	_build_laatta()
+	_aika("heitin ja laatta")
 	_build_people()
+	_aika("hahmot")
 	_cam = Camera3D.new()
 	_cam.far = 2600.0
 	_stage.add_child(_cam)
@@ -317,15 +321,20 @@ func _build_world() -> void:
 	sun.directional_shadow_max_distance = 40.0
 	_stage.add_child(sun)
 	_build_ground()
+	_aika("  maasto")
 	var floor_body := StaticBody3D.new()  # heitinaseman maa (läpimenotarkistus: jalat ja polvet)
 	floor_body.collision_layer = GROUND_LAYER
 	floor_body.collision_mask = 0
 	floor_body.add_child(B.box_shape(Vector3(30, 1, 30), Vector3(0, -0.5, 0)))
 	_stage.add_child(floor_body)
 	_build_pit()
+	_aika("  kuoppa")
 	_build_roads()
+	_aika("  tiet")
 	_build_forest()
+	_aika("  metsä")
 	_build_targets()
+	_aika("  maalit")
 	_build_truck(Vector3(-9.0, 0, 9.0), 0.9)
 
 
@@ -1312,6 +1321,17 @@ var _tts_checked := false
 
 ## Diagnostiikkatuloste vain testiajoissa (B.diag: peli käynnistetty omilla argumenteilla, esim. --lapipeli):
 ## pelaajalle konsoli pysyy hiljaisena.
+## Latausajan mittaus (diagnostiikka): aika edellisestä kutsusta.
+var _aika_us := 0
+
+
+func _aika(vaihe: String) -> void:
+	var nyt := Time.get_ticks_usec()
+	if _aika_us > 0:
+		_diag("LATAUS %-18s %6.1f ms" % [vaihe, (nyt - _aika_us) / 1000.0])
+	_aika_us = nyt
+
+
 func _diag(teksti: String) -> void:
 	if B.diag():
 		print(teksti)
