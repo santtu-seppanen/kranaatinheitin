@@ -19,7 +19,7 @@ const SOLE := {
 ## look.hair (Quaternius-nimi) -> MPFB-hiusverkko (glb:n verkon nimi). "" = kalju.
 const HAIR := {"Hair_Buzzed": "short03", "short": "short02", "parted": "short02"}
 ## look.shoe -> MPFB-kenkä (1..6)
-const SHOE := {"saapas": 1, "lenkkari": 5}
+const SHOE := {"saapas": 1}
 ## Runkoon ja päähän kiinnitettyjen asusteiden luut: paikka on absoluuttinen Quaterniuksen mukaan (attach_shift).
 const CORE_BONES := ["Head", "neck_01", "spine_03", "spine_02", "spine_01", "pelvis"]  # ks. Q_ORIGINS
 const LEAF_FINGERS := ["thumb", "index", "middle", "ring", "pinky"]

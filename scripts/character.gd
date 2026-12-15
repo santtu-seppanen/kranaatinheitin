@@ -12,7 +12,6 @@ const Nivelet := preload("res://scripts/nivelet.gd")
 const Lapimenot := preload("res://scripts/lapimenot.gd")
 const ClothFit := preload("res://scripts/cloth_fit.gd")
 const MPFB_HAIR_SHADER := "res://shaders/mpfb_hair.gdshader"
-const MPFB_CLOTH_SHADER := "res://shaders/mpfb_cloth.gdshader"
 
 static var _lib: AnimationLibrary
 ## Asennonlaskennan mittaus (main.gd --mittaa): mikrosekuntia yhteensä ja laskettuja asentoja.
@@ -33,7 +32,7 @@ var born_frame := 0  # setup-kutsun ruutu
 var profile_key := ""
 var body_mi: MeshInstance3D  # vartalon verkko
 var body_shape := {}
-var shoe_type := "lenkkari"
+var shoe_type := "saapas"
 
 var _overrides := {}  # luu -> [akseli hahmon avaruudessa, kulma]
 var _ik := {}  # nimi -> [luu a, luu b, luu c, kohde, polvi/kyynärpää-suunta, loppuluun lisäkierto] (hahmon avaruudessa)
@@ -101,12 +100,12 @@ func _setup_mpfb(look: Dictionary) -> void:
 		elif nm.begins_with("Shirt_"):
 			show = nm == "Shirt_" + shirt_kind
 			if show:
-				mi.material_override = cloth if cloth != null else _cloth_mat(look.get("shirt", Color(0.5, 0.5, 0.5)), look)
+				mi.material_override = cloth
 				fit_shirt_mi = mi
 		elif nm.begins_with("Pants_"):
 			show = nm == "Pants_" + pants_kind
 			if show:
-				mi.material_override = cloth if cloth != null else _cloth_mat(look.get("pants", Color(0.2, 0.25, 0.4)), look)
+				mi.material_override = cloth
 				fit_pants_mi = mi
 		elif nm == "Body":
 			body_mi = mi
@@ -162,17 +161,6 @@ func _tint_mat(mesh_key: String, color: Color, rough: float) -> Material:
 		d.albedo_color = color
 		d.roughness = rough
 		return d)
-
-
-## Paita ja housut ilman jaettua maastopukua (pelaajan oma asu ennen varusvarastoa).
-func _cloth_mat(color: Color, look: Dictionary) -> Material:
-	var shine := clampf(float(look.get("shine", 0.0)), 0.0, 1.0)
-	return _shared("cloth/%s/%.2f" % [color.to_html(), shine], func() -> Material:
-		var sm := ShaderMaterial.new()
-		sm.shader = load(MPFB_CLOTH_SHADER)
-		sm.set_shader_parameter("color", color)
-		sm.set_shader_parameter("rough", lerpf(0.88, 0.3, shine))
-		return sm)
 
 
 ## Hiukset ja kulmat: tekstuurin kirkkaus antaa suortuvat, väri tulee look-arvosta.

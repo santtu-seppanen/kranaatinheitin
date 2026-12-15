@@ -14,6 +14,7 @@ maastopuvussa, joten järjestelmästä on jäljellä vain se osa, jota maastopuk
 | Hatut, kampaukset, hameet, reput, rannekello, kassit | varusteina vain kypärä, kuulosuojaimet ja kiikari |
 | Hiusten heilahdus, rintojen ja vatsan hyllyntä, kontaktipainumat | näkyvät vain paljaalla iholla ja pitkillä hiuksilla |
 | Ajoneuvokirjasto (2 900 riviä) | maalialueen romuauto on nyt 30 riviä (`_romuauto`) |
+| Pelaajan sininen tuulipuku ja vaihto maastopukuun, oma kangasmateriaali (`_cloth_mat`), lenkkarit | kaikki ovat maastopuvussa alusta asti; yksi kangasmateriaali vähemmän (piirtokutsuja 425 → 417) |
 
 Skriptejä 29 → 15, riviä noin 22 000 → 12 000, assetteja 100 MB+ → 14 MB (myös Quaterniuksen hahmomalli
 jäi pois: kypärän sovitukseen tarvitut luiden lepopaikat on laskettu kerran valmiiksi, `Mpfb.Q_ORIGINS`).
