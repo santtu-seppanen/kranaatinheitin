@@ -121,5 +121,8 @@ func _test_mode() -> void:
 			var t: Node = preload("res://tools/testit/lapipeli.gd").new()
 			t.main = self
 			t.rooli = a.substr(11)
+			for b in OS.get_cmdline_user_args():
+				if b.begins_with("--kuvat="):
+					t.kuvat = b.substr(8)
 			add_child(t)
 			return

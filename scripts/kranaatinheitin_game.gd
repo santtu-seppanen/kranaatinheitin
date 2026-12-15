@@ -425,9 +425,9 @@ static func _axis(v: float, n: int, near: float, far: float) -> float:
 	return signf(t) * (absf(t) * near + pow(absf(t), 3.0) * far)
 
 
+## Maasto yhtenä indeksoituna verkkona: ruudukon kärjet lasketaan kerran (129 x 129) ja kolmiot viittaavat niihin.
+## Ennen jokainen ruutu lisäsi kuusi omaa kärkeä SurfaceToolilla (98 000 kärkeä, 135 ms); nyt 16 600 kärkeä ja 40 ms.
 func _build_ground() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := 64
 	var xs: Array[float] = []
 	var zs: Array[float] = []
@@ -436,31 +436,52 @@ func _build_ground() -> void:
 		zs.append(_axis(i, n, 130.0, 1500.0) if i < 0 else _axis(i, n, 120.0, 400.0))
 	var noise := FastNoiseLite.new()
 	noise.frequency = 0.02
+	var w := xs.size()
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var cols := PackedColorArray()
+	verts.resize(w * zs.size())
+	norms.resize(w * zs.size())
+	cols.resize(w * zs.size())
+	for zi in zs.size():
+		for xi in w:
+			var p := Vector2(xs[xi], zs[zi])
+			var nx := _h(p.x + 1.0, p.y) - _h(p.x - 1.0, p.y)
+			var nz := _h(p.x, p.y + 1.0) - _h(p.x, p.y - 1.0)
+			var g := noise.get_noise_2d(p.x, p.y) * 0.5 + 0.5
+			var heath := clampf((-p.y - 300.0) / 300.0, 0.0, 1.0)
+			var col := Color(0.36, 0.44, 0.2).lerp(Color(0.48, 0.47, 0.25), g)
+			col = col.lerp(Color(0.42, 0.36, 0.24).lerp(Color(0.3, 0.38, 0.18), g), heath * 0.7)  # kanerva ja varvikko rinteessä
+			col = col.lerp(Color(0.58, 0.5, 0.36), clampf((6.0 - p.length()) / 3.0, 0.0, 1.0))  # tallattu hiekka kuopassa
+			var k := zi * w + xi
+			verts[k] = Vector3(p.x, _h(p.x, p.y), p.y)
+			norms[k] = Vector3(-nx, 2.0, -nz).normalized()
+			cols[k] = col
+	var idx := PackedInt32Array()
+	idx.resize((w - 1) * (zs.size() - 1) * 6)
+	var at := 0
 	for zi in zs.size() - 1:
-		for xi in xs.size() - 1:
-			var q := [Vector2(xs[xi], zs[zi]), Vector2(xs[xi + 1], zs[zi]), Vector2(xs[xi + 1], zs[zi + 1]), Vector2(xs[xi], zs[zi + 1])]
-			for k in [0, 1, 2, 0, 2, 3]:
-				var p: Vector2 = q[k]
-				var y := _h(p.x, p.y)
-				var nx := _h(p.x + 1.0, p.y) - _h(p.x - 1.0, p.y)
-				var nz := _h(p.x, p.y + 1.0) - _h(p.x, p.y - 1.0)
-				st.set_normal(Vector3(-nx, 2.0, -nz).normalized())
-				var g := noise.get_noise_2d(p.x, p.y) * 0.5 + 0.5
-				var heath := clampf((-p.y - 300.0) / 300.0, 0.0, 1.0)
-				var col := Color(0.36, 0.44, 0.2).lerp(Color(0.48, 0.47, 0.25), g)
-				col = col.lerp(Color(0.42, 0.36, 0.24).lerp(Color(0.3, 0.38, 0.18), g), heath * 0.7)  # kanerva ja varvikko rinteessä
-				var dpit := p.length()
-				col = col.lerp(Color(0.58, 0.5, 0.36), clampf((6.0 - dpit) / 3.0, 0.0, 1.0))  # tallattu hiekka kuopassa
-				st.set_color(col)
-				st.add_vertex(Vector3(p.x, y, p.y))
+		for xi in w - 1:
+			var k := zi * w + xi
+			for o in [0, 1, w + 1, 0, w + 1, w]:
+				idx[at] = k + o
+				at += 1
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
+	mi.mesh = mesh
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	m.vertex_color_is_srgb = true
 	m.roughness = 0.95
 	mi.material_override = m
-	mi.set_meta("draped", true)  # maasto: Asento.solids tarkistaa maan törmäyslaatalla
+	mi.set_meta("draped", true)  # maasto: läpimenotarkistus tunnistaa maan
 	_stage.add_child(mi)
 
 
@@ -640,12 +661,24 @@ func _build_targets() -> void:
 ## Vihollissotilas maalina (ei makaaberi: osuman jälkeen hahmo kaatuu taaksepäin ja "pelästyy"): umpinaisista paloista tehty
 ## kolmiulotteinen jalkamies, harmaanvihreä asu, nahkavyö, repun ja tuluksen kanssa, kiväärillä rinnan edessä, kypärä ja
 ## kasvot. Solmun origo maassa; kaatuu taaksepäin (rotation.x < 0). +Z = hahmon etupuoli (kohti heitintä), pituus n. 1,9 m.
+## Valmiiksi yhdistetyt hahmomaalin verkot väriversioittain (i % 3): maaleja on 18 ja ne ovat samanlaisia, joten
+## verkko rakennetaan kolme kertaa eikä kahdeksantoista (rakennus 236 ms -> 40 ms, myös uudessa harjoituksessa).
+static var _jokko_mesh := {}
+
+
 func _build_jokko(parent: Node3D, i: int) -> Node3D:
 	var j := Node3D.new()
 	parent.add_child(j)
 	var body := Node3D.new()
 	body.scale = Vector3.ONE * 1.1  # hieman oikeaa isompi: näkyy kiikarissa
 	j.add_child(body)
+	var versio := i % 3
+	if _jokko_mesh.has(versio):
+		var valmis := MeshInstance3D.new()
+		valmis.mesh = _jokko_mesh[versio]
+		valmis.material_override = B.vcol_srgb_mat()
+		body.add_child(valmis)
+		return j
 	var cloth := Color(0.36, 0.4, 0.3).darkened(0.05 * (i % 3))
 	var dark := cloth.darkened(0.25)
 	var leather := Color(0.3, 0.2, 0.1)
@@ -682,6 +715,7 @@ func _build_jokko(parent: Node3D, i: int) -> Node3D:
 	# Hahmomaali kaatuu yhtenä kappaleena, joten sen n. 35 palaa yhdistetään yhdeksi verkoksi: 18 maalia
 	# (kolme maalia x kuusi) oli 630 solmua ja piirtokutsua, nyt 18.
 	B.merge(body)
+	_jokko_mesh[versio] = (body.get_child(0) as MeshInstance3D).mesh
 	return j
 
 

@@ -12,6 +12,7 @@ const ODOTA := 300.0  # kauanko ajoa enintään (s)
 var main: Node
 var rooli := "johtaja"
 var vikoja := 0
+var kuvat := ""  # --kuvat=<kansio>: kuva jokaisesta vaiheesta ja mitalin kiinnityksestä
 var _nahdyt := {}  # vaiheet, joissa on käyty
 var _t0 := 0.0
 
@@ -52,6 +53,10 @@ func _aja() -> void:
 		else:
 			jumi = 0
 			viimeksi = vaihe
+			await _kuva(vaihe)
+		if kuvat != "" and String(peli.get("_mitali")) != "" and not _nahdyt.has("mitali"):
+			_nahdyt["mitali"] = 1
+			await _kuva("mitali")
 		if not suojaimet and vaihe in ["rooli", "pystytys"]:
 			peli.call("toggle_muffs")  # kuulosuojaimet päähän ennen ensimmäistä laukausta
 			suojaimet = true
@@ -114,6 +119,15 @@ func _kaatuneet(peli: Node) -> int:
 	for i in 3:
 		n += int(peli.call("fallen_count", i))
 	return n
+
+
+## Kuva vaiheesta (--kuvat=<kansio>).
+func _kuva(nimi: String) -> void:
+	if kuvat == "" or DisplayServer.get_name() == "headless":
+		return
+	DirAccess.make_dir_recursive_absolute(kuvat)
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(kuvat.path_join(nimi + ".png"))
 
 
 func _odota_peliä() -> Node:
