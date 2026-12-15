@@ -738,6 +738,10 @@ static func _arc(from: Vector3, to: Vector3) -> Quaternion:
 	return Quaternion(axis.normalized(), f.angle_to(t))
 
 
+## Pelin käyttämät UAL-animaatiot (kranaatinheitin_game.gd): muut jätetään sovittamatta.
+const KAYTOSSA := ["Idle", "Crouch_Idle", "Interact", "Idle_Talking", "Fixing_Kneeling", "Hit_Head"]
+
+
 static func _library() -> AnimationLibrary:
 	if _lib != null:
 		return _lib
@@ -746,6 +750,8 @@ static func _library() -> AnimationLibrary:
 	var src := ap.get_animation_library("")
 	var lib := AnimationLibrary.new()  # valmiina vasta lopussa: toinen säie ei saa nähdä keskeneräistä kirjastoa
 	for n in src.get_animation_list():
+		if not n in KAYTOSSA:
+			continue  # sovitus MPFB-runkoon on kallis (GDScript, 30 ruutua/s): vain pelin käyttämät
 		var a: Animation = src.get_animation(n).duplicate(true)
 		for t in range(a.get_track_count() - 1, -1, -1):
 			var ty := a.track_get_type(t)

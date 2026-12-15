@@ -30,7 +30,8 @@ static func make(parent: Node3D, look: Dictionary) -> Node3D:
 # --- Maastopuku ------------------------------------------------------------------------------------------------
 
 static var _camo_mat: ShaderMaterial
-static var _camo_tex: ImageTexture
+static var _camo_tex: Texture2D
+const CAMO_PNG := "res://assets/characters/maastokuvio.png"  # valmiiksi paistettu (tools/tee_maastokuvio.gd)
 
 
 ## Kaikkien maastopukujen yhteinen materiaali: kuvio on paistettu kerran tekstuuriksi (camo_texture), joten
@@ -51,9 +52,18 @@ static func camo_material() -> ShaderMaterial:
 
 ## M91-tyylinen maastokuvio (kurkkusalaatti) tekstuurina: vaalea- ja tummanvihreät ja ruskeat läiskät ja pienet
 ## mustat täplät arvokohinasta. Saumaton (toistuva kohina), mipmapit mukana: kaukana hahmo ei kimmellä.
-static func camo_texture() -> ImageTexture:
+static func camo_texture() -> Texture2D:
 	if _camo_tex != null:
 		return _camo_tex
+	if ResourceLoader.exists(CAMO_PNG):  # valmis kuva: paistaminen GDScriptillä vei ~90 ms käynnistyksessä
+		_camo_tex = load(CAMO_PNG)
+		return _camo_tex
+	_camo_tex = ImageTexture.create_from_image(bake_camo())
+	return _camo_tex
+
+
+## Paistaa kuvion (tools/tee_maastokuvio.gd tallentaa sen CAMO_PNG:ksi; peli käyttää valmista kuvaa).
+static func bake_camo() -> Image:
 	var n := CAMO_PX
 	var img := Image.create_empty(n, n, true, Image.FORMAT_RGB8)
 	var noise := FastNoiseLite.new()
@@ -77,8 +87,7 @@ static func camo_texture() -> ImageTexture:
 				c = M91[4]
 			img.set_pixel(x, y, c)
 	img.generate_mipmaps()
-	_camo_tex = ImageTexture.create_from_image(img)
-	return _camo_tex
+	return img
 
 
 # --- Asusteiden kiinnitys päähän -------------------------------------------------------------------------------

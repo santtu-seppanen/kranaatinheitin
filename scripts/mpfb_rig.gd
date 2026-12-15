@@ -5,7 +5,7 @@ extends RefCounted
 const Lukko := preload("res://scripts/lukko.gd")
 
 const DIR := "res://assets/characters/mpfb/"
-const ANIM_FILE := "res://assets/characters/UAL1_Standard.glb"
+const ANIM_FILE := "res://assets/characters/ual_kaytossa.scn"  # UAL-paketista riisuttu (tools/riisu_animaatiot.gd)
 const KINDS := ["m_norm", "m_heavy"]  # harjoituksen hahmot: tavallinen ja tukeva miesrunko
 const TEX := DIR + "tex/"
 ## Runkojen pituudet (m, luo_hahmot.py:n loki); look.height skaalaa niistä.

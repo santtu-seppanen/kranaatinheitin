@@ -65,3 +65,15 @@ Tarkistus tehdään nyt joka ruutu vain niille raajoille, joita koodi ohjaa IK:l
 Mittaus `--mittaa`-tilassa: asennonlaskenta 1,22 → noin 1,0 ms/ruutu.
 
 Mittaluvut ovat Apple M4 Pro, 1280 × 720, ikkunatila: noin 300 ruutua sekunnissa (3,4 ms/ruutu).
+
+## Lataus
+
+Käynnistyksen rakennusvaiheet saa näkyviin diagnostiikka-ajossa (`LATAUS`-rivit, esim. `godot ./ -- --mittaa=1`).
+
+- UAL-animaatioista sovitetaan MPFB-runkoon vain pelin käyttämät (`character.gd KAYTOSSA`); sovitus on GDScriptiä ja
+  vei kaikilla animaatioilla ~250 ms.
+- Animaatiot luetaan riisutusta tiedostosta `assets/characters/ual_kaytossa.scn` (200 kt: luuranko ja käytetyt
+  animaatiot), jonka `tools/riisu_animaatiot.gd` tekee 7 Mt:n UAL-paketista. Alkuperäinen glb on viennistä pois.
+- M91-maastokuvio on valmis kuva `assets/characters/maastokuvio.png` (`tools/tee_maastokuvio.gd`); paistaminen
+  GDScriptillä vei ~90 ms joka käynnistyksessä.
+- Hahmojen rakennus: 400 ms → 136 ms.
