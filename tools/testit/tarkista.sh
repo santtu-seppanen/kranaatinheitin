@@ -17,5 +17,7 @@ for f in scripts/*.gd tools/testit/*.gd; do
 	fi
 done
 echo "--- skriptit tarkistettu, virheitä: $vikoja"
+echo "--- taukovalikko"
+godot ./ -- --taukotesti 2>&1 | grep -E "TESTI|SCRIPT ERROR" || true
 echo "--- läpipeli (johtaja)"
 godot ./ -- --lapipeli=johtaja 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true

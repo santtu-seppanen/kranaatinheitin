@@ -6,6 +6,15 @@ const Lukko := preload("res://scripts/lukko.gd")
 
 static var _mats := {}
 static var _fonts := {}
+static var _diag := -1
+
+
+## Diagnostiikkatulosteet vain testiajoissa: testit välittävät omat argumenttinsa (--lapipeli, --mittaa, --shot),
+## tavallinen pelikäynnistys (godot ./) ei. Varoitukset ja oikeat viat tulostetaan aina.
+static func diag() -> bool:
+	if _diag < 0:
+		_diag = 0 if OS.get_cmdline_user_args().is_empty() else 1
+	return _diag == 1
 
 ## Järjestelmäfontti välimuistista: jokainen SystemFont lataa fonttitiedoston ja rasteroi kirjaimet omaan atlakseensa,
 ## joten kyltti kohden uusi fontti vei satoja megatavuja.

@@ -15,14 +15,17 @@ maastopuvussa, joten järjestelmästä on jäljellä vain se osa, jota maastopuk
 | Hiusten heilahdus, rintojen ja vatsan hyllyntä, kontaktipainumat | näkyvät vain paljaalla iholla ja pitkillä hiuksilla |
 | Ajoneuvokirjasto (2 900 riviä) | maalialueen romuauto on nyt 30 riviä (`_romuauto`) |
 
-Skriptejä 29 → 14, riviä noin 22 000 → 12 000, assetteja 100 MB+ → 15 MB.
+Skriptejä 29 → 15, riviä noin 22 000 → 12 000, assetteja 100 MB+ → 14 MB (myös Quaterniuksen hahmomalli
+jäi pois: kypärän sovitukseen tarvitut luiden lepopaikat on laskettu kerran valmiiksi, `Mpfb.Q_ORIGINS`).
 
 ## Maastopuvun piirto
 
 Alkuperäinen M91-kuvio laskettiin varjostimessa joka kuvapisteelle: neljä fbm-kutsua eli 12 kohinanäytettä per
-kuvapiste, ja jokaisella hahmolla oli oma materiaalinsa. Nyt kuvio paistetaan kerran 1024 × 1024 -tekstuuriksi
+kuvapiste, ja jokaisella hahmolla oli oma materiaalinsa. Nyt kuvio paistetaan kerran 512 × 512 -tekstuuriksi
 (`looks.gd camo_texture`) ja kaikki paidat ja housut käyttävät samaa materiaalia (`camo_material`). Kuvio on
 kankaan UV-alueella kerran, joten läiskien koko vastaa oikeaa kuviota, ja mipmapit poistavat kaukaa kimmeltelyn.
+Paistaminen on GDScriptiä ja maksaa kerran käynnistyksessä: 1024 × 1024 vei 344 ms, 512 × 512 vie 86 ms eikä
+kuviossa näy eroa.
 
 Myös iho, silmät, saappaat ja hiukset jaetaan: materiaali haetaan välimuistista avaimella (verkko, runkotyyppi,
 väri), joten kuusi hahmoa ei tee 36:ta materiaalia vaan kuusi. Käyttämättömät kampaukset, kengät ja vaatekappaleet
@@ -38,6 +41,17 @@ poistetaan luurangosta kokonaan sen sijaan, että ne piilotettaisiin.
 - Mäntykangas (900 runkoa ja 1 800 latvusta) on MultiMesh ilman varjoja, kuten alkuperäisessä.
 - Samankokoiset laatikot, sylinterit ja pallot ovat yksi jaettu mesh ja sama väri yksi jaettu materiaali
   (`build.gd`), joten lavastuksen tuhannet palat eivät tee tuhansia resursseja.
+
+## Lavastuksen rakennus
+
+Lavastus rakennetaan käynnistyksessä ja uuden harjoituksen alkaessa, joten sen hinta näkyy pelaajalle taukona:
+850 → 520 ms.
+
+- **Pahvimaalin verkko tehdään kolmena väriversiona** ja jaetaan kaikille 18 maalille (ennen jokainen rakennettiin
+  ja yhdistettiin erikseen): 236 → 40 ms. Verkot säilyvät myös seuraavaan harjoitukseen.
+- **Maasto on indeksoitu verkko:** ruudukon 16 600 kärkeä lasketaan kerran ja kolmiot viittaavat niihin. Ennen
+  jokainen ruutu lisäsi kuusi omaa kärkeä SurfaceToolilla (98 000 kärkeä): 135 → 40 ms.
+- Loput ajasta on hahmojen luonti (MPFB-rungot, vaatteiden sovitus) ja maastokuvion paistaminen.
 
 ## Asennonlaskenta
 

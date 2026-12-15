@@ -34,8 +34,8 @@ Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 | J / K | johtajana sivuttaissuunnan satojen osa ±1; suuntaajana kallistus (sivukupla) |
 | Shift | hienosäätö (±1, ruuvit hitaasti) |
 | Välilyönti pohjassa | kiikari (johtaja) |
-| F | lopeta kesken (ei palkintoa) |
-| Esc | ohita cutscene; muulloin lopeta |
+| F | aloita harjoitus alusta (ei palkintoa) |
+| Esc | ohita cutscene; muulloin taukovalikko (jatka, uusi harjoitus, ääni, koko ruutu, grafiikka, lopeta peli) |
 
 ## Turvallisuusrikkeet
 
@@ -45,6 +45,9 @@ Lataus ennen kuin heitin on suunnattu, laukaus ilman kuulosuojaimia ja suuntaami
 ## Kehitystyökalut
 
 ```sh
+tools/testit/tarkista.sh                                        # skriptit, taukovalikko ja läpipeli
+godot ./ -- --lapipeli=johtaja --kuvat=/tmp/vaiheet             # koko harjoitus läpi, kuva jokaisesta vaiheesta
+godot ./ -- --taukotesti                                        # taukovalikko
 godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta
 godot ./ -- --mittaa=5                                          # ruutuaika, piirtokutsut, hahmojen asennonlaskenta
 ```

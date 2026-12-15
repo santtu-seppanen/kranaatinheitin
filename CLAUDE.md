@@ -23,3 +23,10 @@ tai muita hahmojärjestelmän osia, jotka on karsittu (ks. `docs/grafiikka.md`),
   asennonlaskennan. Älä sano optimointia optimoinniksi mittaamatta.
 - **Katso kuva.** `godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30` ja katso kuva ennen kuin työ on
   valmis.
+
+## Testit
+
+`tools/testit/tarkista.sh` ajaa kaikki: skriptien jäsennystarkistuksen (pelkkä `godot ./` käynnistyy, vaikka jossakin
+skriptissä olisi jäsennysvirhe, joten tätä ei voi jättää väliin), taukovalikon testin ja läpipelin varustuksesta
+tulosruutuun. Aja se ennen kuin viet työn mainiin. Kuvat jokaisesta vaiheesta:
+`godot ./ -- --lapipeli=johtaja --kuvat=/tmp/vaiheet`.

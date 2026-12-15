@@ -3,8 +3,10 @@ extends Node3D
 ## päättyy tai pelaaja lopettaa. Tässä pelissä ei ole muuta maailmaa: peli alkaa heittimeltä.
 
 const KranaatinheitinGame := preload("res://scripts/kranaatinheitin_game.gd")
+const Tauko := preload("res://scripts/tauko.gd")
 
 var game: Node
+var _tauko: Node
 
 
 func _ready() -> void:
@@ -17,7 +19,9 @@ func _ready() -> void:
 func _start() -> void:
 	game = KranaatinheitinGame.new()
 	game.alone = true  # lopetus ja harjoituksen loppu aloittavat alusta
+	game.esc_tauko = true  # Esc avaa taukovalikon: muuten pelistä ei pääsisi pois
 	game.finished.connect(_on_finished)
+	game.tauko.connect(_avaa_tauko)
 	add_child(game)
 
 
@@ -25,6 +29,26 @@ func _on_finished(r: Dictionary) -> void:
 	print("Harjoitus ohi: %s" % r)
 	game = null
 	_start.call_deferred()
+
+
+## Taukovalikko (Esc): peli pysähtyy, kunnes pelaaja valitsee jatkaako, aloittaako uuden harjoituksen vai lopettaako.
+func _avaa_tauko() -> void:
+	if _tauko != null and is_instance_valid(_tauko):
+		return
+	_tauko = Tauko.new()
+	_tauko.valittu.connect(_tauko_valinta)
+	add_child(_tauko)
+
+
+func _tauko_valinta(mita: String) -> void:
+	_tauko = null
+	get_tree().paused = false
+	match mita:
+		"uusi":
+			if is_instance_valid(game):
+				game.call("_finish", true)  # vapauttaa harjoituksen; _on_finished aloittaa uuden
+		"lopeta":
+			get_tree().quit()
 
 
 ## Testikuva: `godot ./ -- --shot=kuva.png --odota=3` ajaa harjoitusta annetut sekunnit ja tallentaa ruudun.
@@ -42,6 +66,10 @@ func _shot_mode() -> void:
 			role = a.substr(8)
 	if path == "":
 		return
+	if "--tauko" in OS.get_cmdline_user_args():  # kuva taukovalikosta
+		await get_tree().create_timer(1.0).timeout
+		_avaa_tauko()
+		await get_tree().process_frame
 	var etene := "--etene" in OS.get_cmdline_user_args()
 	if role != "":
 		game.set("auto", not etene)
@@ -117,6 +145,11 @@ func _measure_mode() -> void:
 ## Läpipelitesti: `godot ./ -- --lapipeli=johtaja` ajaa harjoituksen tulosruutuun asti (tools/testit/lapipeli.gd).
 func _test_mode() -> void:
 	for a in OS.get_cmdline_user_args():
+		if a == "--taukotesti":
+			var tt: Node = preload("res://tools/testit/taukotesti.gd").new()
+			tt.main = self
+			add_child(tt)
+			return
 		if a.begins_with("--lapipeli="):
 			var t: Node = preload("res://tools/testit/lapipeli.gd").new()
 			t.main = self

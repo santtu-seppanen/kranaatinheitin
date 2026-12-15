@@ -18,6 +18,8 @@ extends CanvasLayer
 ## finished(r): {quit, rike, role, grade, pass, score}.
 
 signal finished(r: Dictionary)
+## Esc harjoituksen aikana, kun esc_tauko on päällä: kutsuja avaa taukovalikon (tauko.gd) eikä harjoitus pääty.
+signal tauko
 
 const MG := preload("res://scripts/mg_draw.gd")
 const B := preload("res://scripts/build.gd")
@@ -119,6 +121,7 @@ var force_misload := -1
 var force_forget := -1
 var force_q := 0.0  # testi: suuntalaatan ja apukepin näennäinen väli (piirua), 0 = arvotaan
 var auto := false  # testi: ei Input-lukua
+var esc_tauko := false  # Esc avaa taukovalikon (main.gd) sen sijaan, että lopettaisi harjoituksen
 var alone := true  # harjoitus on koko peli: lopetus ja harjoituksen loppu aloittavat sen alusta (main.gd)
 var rng := RandomNumberGenerator.new()
 
@@ -1055,7 +1058,7 @@ func _kneel(ch: Node3D) -> void:
 			if score > best:
 				best = score
 				_kneel_t = i * 0.05
-		print("KRH lataajan polviasento: Fixing_Kneeling %.2f s" % _kneel_t)
+		_diag("KRH lataajan polviasento: Fixing_Kneeling %.2f s" % _kneel_t)
 	ch.anim.seek(_kneel_t, true)
 	ch.position.y = KNEEL_LIFT
 
@@ -1220,6 +1223,13 @@ var _tts_voice := ""
 var _tts_checked := false
 
 
+## Diagnostiikkatuloste vain testiajoissa (B.diag: peli käynnistetty omilla argumenteilla, esim. --lapipeli):
+## pelaajalle konsoli pysyy hiljaisena.
+func _diag(teksti: String) -> void:
+	if B.diag():
+		print(teksti)
+
+
 func _speak(text: String) -> void:
 	if auto or role != "suuntaaja" or not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
 		return
@@ -1276,6 +1286,9 @@ func _read_input(delta: float) -> void:
 	if phase in ["ruotu", "loppuruotu"]:  # Esc ja E ohittavat ruodun, eivät lopeta harjoitusta
 		if esc_new or Input.is_action_just_pressed("interact"):
 			advance()
+		return
+	if esc_new and esc_tauko:
+		tauko.emit()
 		return
 	if esc_new or Input.is_action_just_pressed("mount"):
 		_finish(true)
@@ -1945,7 +1958,7 @@ func report_ready() -> void:
 	_spread = 1.0
 	pts = clampf(pts, 0.0, 100.0)
 	_layings.append({"pts": pts, "ds": ds, "de": de, "tilt": tilt, "t": _lay_clock, "acc": pic.acc, "lay_pts": pts})
-	print("KRH suuntaus: suunta %.1f (käsky %s, virhe %.1f), kollimaattori risti-laatta %.1f, laatta-keppi %.1f, tarkkuus %.0f %%, korotus %.1f (virhe %.1f), kallistus %.1f, aika %.1f s, pisteet %.0f%s" % [
+	_diag("KRH suuntaus: suunta %.1f (käsky %s, virhe %.1f), kollimaattori risti-laatta %.1f, laatta-keppi %.1f, tarkkuus %.0f %%, korotus %.1f (virhe %.1f), kallistus %.1f, aika %.1f s, pisteet %.0f%s" % [
 		tube_s, suunta_text(ordered_s), ds, pic.c_l, pic.l_a, pic.acc, tube_e, de, tilt, _lay_clock, pts, ""])
 	_lay_pen = 0.0
 	_say("suuntaaja", "VALMIS!", 2.0)
@@ -2035,7 +2048,7 @@ func _shoot() -> void:
 	var rnd := _round()
 	_stage.add_child(rnd)
 	_flying.append([rnd, m, to, 0.0, FLIGHT, s_eff, r_eff])
-	print("KRH laukaus %d maali %d: suunta %.1f korotus %.1f panos %d kallistus %.1f -> osuma suunta %.1f, kantama %.1f m, paikka %s" % [
+	_diag("KRH laukaus %d maali %d: suunta %.1f korotus %.1f panos %d kallistus %.1f -> osuma suunta %.1f, kantama %.1f m, paikka %s" % [
 		_shots, target_i + 1, tube_s, tube_e, heard_p, tilt, s_eff, r_eff, to.snapped(Vector3.ONE * 0.1)])
 	_set_cam("lataus")  # pamaus putken suulta (suuliekki ja savu), sitten kranaatin perään
 	_after(0.45, func() -> void:
@@ -2065,7 +2078,7 @@ func _impact(at: Vector3) -> void:
 		if absf(lat) >= 2.5 else "suunnassa", ("PITKÄ, n. %d m" % int(roundf(dr / 10.0) * 10.0)) if dr > 0.0 else ("LYHYT, n. %d m" % int(roundf(-dr / 10.0) * 10.0))]
 	if dist <= HIT_R:
 		_last_obs = "MAALISSA! (%d m maalista)" % int(dist)
-	print("KRH osuma maali %d: sivu %.1f piirua, etäisyysvirhe %.1f m, maalista %.1f m" % [target_i + 1, lat, dr, dist])
+	_diag("KRH osuma maali %d: sivu %.1f piirua, etäisyysvirhe %.1f m, maalista %.1f m" % [target_i + 1, lat, dr, dist])
 
 
 ## Sarjan keskiosuma maalista: sivu (+ = oikealla) ja etäisyys (+ = pitkä) metreinä heittimen ampumasuunnassa.
@@ -2105,7 +2118,7 @@ func _tahysta() -> void:
 	if absf(p.y) >= 15.0:
 		korj.append("%s %d m" % ["lyhennä" if p.y > 0.0 else "pidennä", pyorista.call(p.y)])
 	_obs_korjaus = ", ".join(korj) if not korj.is_empty() else ("MAALISSA, tehoammuntaan" if etaisyys <= HIT_R else "pieni poikkeama, sama komento uudelleen")
-	print("KRH tähystys maali %d: sivu %.0f m, etäisyys %.0f m, korjaus '%s'" % [target_i + 1, p.x, p.y, _obs_korjaus])
+	_diag("KRH tähystys maali %d: sivu %.0f m, etäisyys %.0f m, korjaus '%s'" % [target_i + 1, p.x, p.y, _obs_korjaus])
 
 
 ## Osuman sivupoikkeama maalista piiruina (+ = oikealla).
@@ -2741,7 +2754,7 @@ func _cut_summary() -> void:
 		l["hitq"] = hitq
 	_cut_stats = "Sarja: %d %s. Kaatui %d, maalissa kaatuneita yhteensä %d/%d. Lähin osuma %d m ryhmän keskeltä.\nSuuntaus: tarkkuus %d %%, osumat keskimäärin %.1f m käskyn mukaisesta pisteestä." % [
 		_series.size(), "laukaus" if _series.size() == 1 else "laukausta", total - before, total, JOKOT.size(), int(nearest), int(acc), miss]
-	print("KRH sarja maali %d: laukauksia %d, kaatui %d (yht. %d/%d), lähin %.1f m, käskystä %.1f m, tarkkuus %.0f %%" % [
+	_diag("KRH sarja maali %d: laukauksia %d, kaatui %d (yht. %d/%d), lähin %.1f m, käskystä %.1f m, tarkkuus %.0f %%" % [
 		target_i + 1, _series.size(), total - before, total, JOKOT.size(), nearest, miss, acc])
 
 
@@ -2797,7 +2810,7 @@ func _end_target(out: bool) -> void:
 		_results.append({"shots": _shots, "time": _tt, "pts": clampf(pts, 0.0, 100.0), "out": out, "fallen": fallen_count(target_i)})
 	else:
 		_results.append({"shots": _shots, "time": _tt, "pts": 0.0, "out": out, "fallen": fallen_count(target_i)})
-	print("KRH maali %d valmis: laukauksia %d, aika %.0f s, järjestysvirheitä %d%s" % [target_i + 1, _shots, _tt, _order_err, ", ammukset loppu" if out else ""])
+	_diag("KRH maali %d valmis: laukauksia %d, aika %.0f s, järjestysvirheitä %d%s" % [target_i + 1, _shots, _tt, _order_err, ", ammukset loppu" if out else ""])
 	target_i += 1
 	if target_i >= TARGETS.size():
 		_after(2.0, _start_loppuruotu)
@@ -2844,7 +2857,7 @@ func _show_result() -> void:
 	_people.valvoja.position = Vector3(-1.4, 0, 2.2)
 	_people.valvoja.rotation.y = 0.5
 	_bubbles.clear()  # vääpelin kommentti tulosruudussa
-	print("KRH tulos: rooli %s, arvosana %s, pisteet %.0f" % [role, grade(), score()])
+	_diag("KRH tulos: rooli %s, arvosana %s, pisteet %.0f" % [role, grade(), score()])
 	Sfx.play("win_small" if grade() != "Uusinta ensi kertauksessa" else "lose", -4.0)
 
 
@@ -2867,7 +2880,7 @@ func _rikos(why: String) -> void:
 		"Turvakulma on punainen syystä! Rinteen takana on Kuhmon tie ja mustikkamättäät."
 	_say("valvoja", line, 99.0)
 	_set_cam("rike")
-	print("KRH RIKE: " + why)
+	_diag("KRH RIKE: " + why)
 
 
 func _finish(quit: bool) -> void:
@@ -3164,7 +3177,7 @@ func _kiinnita_mitali() -> void:
 func _mitali_pinnalle(me: Node3D, chest: Node3D) -> void:
 	var pts := Pose.limb_points(me, _stage, ["spine_02", "spine_03"])
 	if pts.is_empty():
-		print("KRH mitali: ei paistettua verkkoa (headless?), syvyys laskematta")
+		_diag("KRH mitali: ei paistettua verkkoa (headless?), syvyys laskematta")
 		return
 	var at := chest.to_global(MITALI_AT)
 	var fwd := -me.global_basis.z.normalized()  # hahmon etusuunta
@@ -3176,10 +3189,10 @@ func _mitali_pinnalle(me: Node3D, chest: Node3D) -> void:
 			continue
 		ulos = maxf(ulos, d.dot(fwd))
 	if ulos == -INF:
-		print("KRH mitali: pintaa ei löytynyt mitalin kohdalta, syvyys laskematta")
+		_diag("KRH mitali: pintaa ei löytynyt mitalin kohdalta, syvyys laskematta")
 		return
 	chest.global_position += fwd * (ulos + 0.006)  # mitali kiinni kankaassa, ei kellu sen edessä
-	print("KRH mitali: rinnan pinta %.3f m kehyksestä eteen, mitali siirretty %.3f m" % [ulos, ulos + 0.006])
+	_diag("KRH mitali: rinnan pinta %.3f m kehyksestä eteen, mitali siirretty %.3f m" % [ulos, ulos + 0.006])
 
 
 ## Rivin keskikohta rintakorkeudella (kameran katsepiste).
@@ -3305,7 +3318,7 @@ func _set_cam(mode: String) -> void:
 			# contain = true katsepisteen ollessa joukon keskellä: takaa, että jokainen hahmo ja osuma on kuvassa,
 			# vaikka perspektiivi siirtäisi laatikon keskikohtaa. 0,85 jättää reunoille marginaalin.
 			var d := _fit_tiukka(dir, (lo3 + hi3) * 0.5, pts, 0.8, 40.0, 14.0, 220.0)
-			print("KRH maalikuva: maali %d, %d pistettä, etäisyys %.0f m, laatikko %.0f x %.0f x %.0f m" % [target_i + 1,
+			_diag("KRH maalikuva: maali %d, %d pistettä, etäisyys %.0f m, laatikko %.0f x %.0f x %.0f m" % [target_i + 1,
 				pts.size(), d, hi3.x - lo3.x, hi3.y - lo3.y, hi3.z - lo3.z])
 
 
@@ -3452,7 +3465,7 @@ func _fit_suuntaaja() -> void:
 				best_cost = cost
 				best = d
 	_fit(best, look, frame, 0.45, 42.0)
-	print("KRH suuntaajan kamera: suunta %s (peittämätön: %s)" % [best.snapped(Vector3.ONE * 0.01), best_cost < INF])
+	_diag("KRH suuntaajan kamera: suunta %s (peittämätön: %s)" % [best.snapped(Vector3.ONE * 0.01), best_cost < INF])
 
 
 ## Ampuma-alueen kyltti seisoo heitinaseman vasemmalla edessä ampumasektorin ulkopuolella (SIGN_AT), levy kohti yleis- ja
@@ -3469,7 +3482,7 @@ func _place_sign() -> void:
 		_set_cam(m)
 		to += (_cam_eye - SIGN_AT).normalized()
 	_sign_root.rotation.y = atan2(to.x, to.z)
-	print("KRH kyltti: paikka %s, kääntö %.0f°" % [SIGN_AT, rad_to_deg(_sign_root.rotation.y)])
+	_diag("KRH kyltti: paikka %s, kääntö %.0f°" % [SIGN_AT, rad_to_deg(_sign_root.rotation.y)])
 
 
 ## Ampuma-alueen kyltin levyn neljä kulmaa (maailma), kun kyltin jalka on p ja kääntö bs.
@@ -3549,6 +3562,8 @@ func _update_cam(delta: float) -> void:
 func _update_hint() -> void:
 	var muff := "%s kuulosuojaimet %s" % [Settings.cap("bell"), "pois" if _wear_muffs else "päähän"]
 	var quit := "%s %s" % [Settings.cap("mount"), "alusta" if alone else "lopeta"]
+	if esc_tauko:
+		quit += "   Esc tauko"
 	var t := ""
 	match phase:
 		"varustus":
@@ -4033,7 +4048,7 @@ func _draw_rike(s: Vector2, k: float) -> void:
 	var r := Rect2(s.x * 0.18, s.y - 250 * k, s.x * 0.64, 120 * k)  # alhaalla: vääpelin kupla jää näkyviin
 	MG.box(_view, r, Color(0.55, 0.04, 0.03, 0.92), int(14 * k), int(6 * k), Color(1.0, 0.85, 0.3), 3)
 	_view.draw_string(font, r.position + Vector2(0, 52 * k), "SEIS! AMMUNTA KESKEYTETTY", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(38 * k), Color(1, 0.97, 0.9))
-	var ls := _wrap_lines("%s. Tulitoiminnan valvoja tulee paikalle: harjoitus hylätään, maine −." % _rike, r.size.x - 40 * k, int(17 * k))
+	var ls := _wrap_lines("%s. Tulitoiminnan valvoja tulee paikalle: harjoitus hylätään." % _rike, r.size.x - 40 * k, int(17 * k))
 	for i in ls.size():
 		_view.draw_string(font, r.position + Vector2(0, (84 + i * 22) * k), ls[i], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(17 * k), Color(1, 0.9, 0.75))
 
@@ -4054,26 +4069,28 @@ func _draw_result(s: Vector2, k: float) -> void:
 			line += ", %d p" % int(res.pts)
 		_view.draw_string(font, Vector2(r.position.x + 30 * k, y), line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(18 * k), Color(0.95, 0.94, 0.88))
 		y += 28 * k
+	# Pitkät rivit katkaistaan laatikon leveyteen (draw_string ei rivitä vaan leikkaa: palkintorivi jäi kesken).
+	var leveys := r.size.x - 60 * k
 	if role == "suuntaaja":
 		var parts: Array = []
 		for l in _layings:
 			parts.append("%d (%d %%)" % [int(l.pts), int(l.get("acc", 0.0))])
-		_view.draw_string(font, Vector2(r.position.x + 30 * k, y), "Suuntaukset, pisteet (tarkkuus): " + ", ".join(parts), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 60 * k, int(16 * k), Color(0.95, 0.94, 0.88))
-		y += 28 * k
-	var rew := reward_text()
-	_view.draw_string(font, Vector2(r.position.x + 30 * k, y + 8 * k), rew, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 60 * k, int(17 * k), Color(1.0, 0.9, 0.55))
+		for rivi in _wrap_lines("Suuntaukset, pisteet (tarkkuus): " + ", ".join(parts), leveys, int(16 * k)):
+			_view.draw_string(font, Vector2(r.position.x + 30 * k, y), rivi, HORIZONTAL_ALIGNMENT_LEFT, -1, int(16 * k), Color(0.95, 0.94, 0.88))
+			y += 22 * k
+		y += 6 * k
+	for rivi in _wrap_lines(reward_text(), leveys, int(17 * k)):
+		_view.draw_string(font, Vector2(r.position.x + 30 * k, y + 8 * k), rivi, HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * k), Color(1.0, 0.9, 0.55))
+		y += 23 * k
 	var cl := _wrap_lines("%s: \"%s Kuulosuojaimet pois ja putki puhtaaksi, sitte saa hernekeittoa.\"" % [NPC_NAMES.valvoja, COMMENTS[grade()]],
-		r.size.x - 60 * k, int(17 * k))
+		leveys, int(17 * k))
 	for j in cl.size():
-		_view.draw_string(font, Vector2(r.position.x + 30 * k, y + (40 + j * 23) * k), cl[j], HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * k), Color(0.85, 0.95, 1.0))
+		_view.draw_string(font, Vector2(r.position.x + 30 * k, y + (24 + j * 23) * k), cl[j], HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * k), Color(0.85, 0.95, 1.0))
 
 
 ## Palkintorivi tulosruutuun.
 func reward_text() -> String:
-	var g := grade()
-	if g == "Hylätty":
-		return "Ei palkkaa. Maine −2."
-	var pay := 20 if g == "Kiitettävä" else 15
-	var fame := 5 if g == "Kiitettävä" else 3 if g in ["Hyvä", "Tyydyttävä"] else 0
-	var mit := " Mitali %s." % ("johtamisesta" if _mitali == "johtaminen" else "suuntaamisesta") if _mitali != "" else ""
-	return "Reserviläispalkka %d mk, maine +%d.%s Varusteet palautetaan varusvarastoon." % [pay, fame, mit]
+	if grade() == "Hylätty":
+		return "Ei mitalia. Vääpeli merkitsee uusinnan ensi kertaukseen. Varusteet palautetaan varusvarastoon."
+	var mit := "Mitali %s. " % ("johtamisesta" if _mitali == "johtaminen" else "suuntaamisesta") if _mitali != "" else ""
+	return "%sHarjoitus suoritettu. Varusteet palautetaan varusvarastoon." % mit
