@@ -5,7 +5,6 @@ extends RefCounted
 const Lukko := preload("res://scripts/lukko.gd")
 
 static var _mats := {}
-static var _fonts := {}
 static var _diag := -1
 
 
@@ -15,17 +14,6 @@ static func diag() -> bool:
 	if _diag < 0:
 		_diag = 0 if OS.get_cmdline_user_args().is_empty() else 1
 	return _diag == 1
-
-## Järjestelmäfontti välimuistista: jokainen SystemFont lataa fonttitiedoston ja rasteroi kirjaimet omaan atlakseensa,
-## joten kyltti kohden uusi fontti vei satoja megatavuja.
-static func sys_font(names: PackedStringArray, weight := 400) -> SystemFont:
-	var key := "%s/%d" % [",".join(names), weight]
-	if not Lukko.on(_fonts, key):
-		var f := SystemFont.new()
-		f.font_names = names
-		f.font_weight = weight
-		Lukko.aseta(_fonts, key, f)
-	return Lukko.hae(_fonts, key)
 
 ## Värin mukaan jaettu materiaali (ei saa muokata: kopioi ensin). Heikko viittaus kuten primitiiveissä: satunnaiset
 ## värit eivät jää muistiin, kun niitä käyttävät solmut vapautuvat.
@@ -156,42 +144,6 @@ static func box_shape(size: Vector3, pos := Vector3.ZERO) -> CollisionShape3D:
 	cs.shape = shape
 	cs.position = pos
 	return cs
-
-
-
-static func sign_plate(parent: Node3D, text: String, bg: Color, fg: Color, height := 0.3, font := 44,
-		border := Color.WHITE, typeface := "") -> Node3D:
-	var plate := Node3D.new()
-	parent.add_child(plate)
-	var lines := text.split("\n")
-	var sf: Font = ThemeDB.fallback_font
-	if typeface != "":
-		sf = sys_font(PackedStringArray([typeface, "Helvetica", "Arial", "Liberation Sans"]), 500)
-	# Leveys fontin todellisesta tekstileveydestä (Label3D: 1 px = 0.005 m) + reunavarat.
-	var text_w := 0.0
-	for l in lines:
-		text_w = maxf(text_w, sf.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, font).x * 0.005)
-	var w := text_w + 0.22
-	var h := maxf(height * lines.size(), sf.get_height(font) * 0.005 * lines.size() + 0.08)
-	mesh(plate, boxm(Vector3(w + 0.06, h + 0.06, 0.02)), Vector3.ZERO, border)
-	mesh(plate, boxm(Vector3(w, h, 0.03)), Vector3.ZERO, bg)
-	for side in [0.0, PI]:
-		var l := Label3D.new()
-		l.text = text
-		l.font_size = font
-		l.pixel_size = 0.005
-		l.modulate = fg
-		l.outline_size = 0
-		l.double_sided = false
-		l.rotation.y = side
-		l.position = Vector3(0, 0, 0.02 if side == 0.0 else -0.02)
-		if typeface != "":
-			l.font = sf
-		plate.add_child(l)
-	plate.set_meta("width", w + 0.06)
-	plate.set_meta("height", h + 0.06)
-	return plate
-
 
 
 

@@ -174,10 +174,38 @@ func _hair_mat(mesh_key: String, color: Color) -> Material:
 		return sm)
 
 
-func play(anim_name: String, blend := 0.2, speed := 1.0) -> void:
-	if _current == anim_name:
-		anim.speed_scale = speed
+## Seisoskelu ilman jatkuvaa hytkettä: lepoanimaatio pysähtyy asentoonsa ja liikahtaa vain välillä (satunnaisesti
+## muutaman sekunnin välein, 1–2 s kerrallaan).
+const LEPO := ["Idle", "Crouch_Idle"]
+var _lepo_t := 0.0  # aika animaation alusta
+var _lepo_seuraava := 0.0  # seuraavan liikahduksen alku
+var _lepo_liike := 0.0  # liikahdusta jäljellä
+var _nopeus := 1.0
+
+
+func _lepo(delta: float) -> void:
+	if not _current in LEPO:
 		return
+	_lepo_t += delta
+	if _lepo_t < 0.6:  # siirtymä edellisestä animaatiosta loppuun
+		return
+	if _lepo_liike > 0.0:
+		_lepo_liike -= delta
+	elif _lepo_t >= _lepo_seuraava:
+		_lepo_liike = randf_range(1.0, 2.0)
+		_lepo_seuraava = _lepo_t + randf_range(4.0, 10.0)
+	anim.speed_scale = _nopeus if _lepo_liike > 0.0 else 0.0
+
+
+func play(anim_name: String, blend := 0.2, speed := 1.0) -> void:
+	_nopeus = speed
+	if _current == anim_name:
+		if not anim_name in LEPO:
+			anim.speed_scale = speed
+		return
+	_lepo_t = 0.0
+	_lepo_liike = 0.0
+	_lepo_seuraava = randf_range(2.0, 8.0)
 	_current = anim_name
 	anim.speed_scale = speed
 	anim.play(anim_name, blend)
@@ -186,6 +214,8 @@ func play(anim_name: String, blend := 0.2, speed := 1.0) -> void:
 
 ## Sama animaatio alusta (esim. kirveen isku uudestaan).
 func restart(anim_name: String, blend := 0.1, speed := 1.0) -> void:
+	_nopeus = speed
+	_lepo_t = 0.0
 	_current = anim_name
 	anim.speed_scale = speed
 	anim.play(anim_name, blend)
@@ -477,6 +507,7 @@ func _process(delta: float) -> void:
 			return
 	delta = _pending
 	_pending = 0.0
+	_lepo(delta)
 	_update_pose(delta)
 
 

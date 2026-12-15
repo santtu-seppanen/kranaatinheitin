@@ -78,21 +78,30 @@ func _shot_mode() -> void:
 		_avaa_tauko()
 		await get_tree().process_frame
 	var etene := "--etene" in OS.get_cmdline_user_args()
+	var kirja_n := 99
+	for a2 in OS.get_cmdline_user_args():
+		if a2 == "--kirja":
+			kirja_n = 0
+		elif a2.begins_with("--kirja="):
+			kirja_n = a2.substr(8).to_int()
 	if role != "":
 		game.set("auto", not etene)
 		await get_tree().create_timer(0.6).timeout
 		while game.get("phase") == "varustus":
 			game.call("advance")
 			await get_tree().process_frame
+		var m := "koord" if role == "laskija" or "--koord" in OS.get_cmdline_user_args() else "suora"
+		game.call("valitse_menetelma", m)  # --koord: koordinaattimenetelmä (laskijana aina)
 		game.call("choose", role)
 	if etene:  # painaa toimintonäppäintä, jotta harjoitus etenee vaiheesta toiseen
 		var t0 := Time.get_ticks_msec()
 		while (Time.get_ticks_msec() - t0) < wait * 1000.0:
 			if not is_instance_valid(game):
 				break
-			if role == "johtaja" and game.get("phase") == "kasky" and "--kirja" in OS.get_cmdline_user_args():
-				pass  # kuva tulikomentopöytäkirjasta: jäädään komennon kirjoitukseen
-			elif role == "johtaja" and game.get("phase") == "kasky":
+			var johtaa: bool = game.get("role") == "johtaja"  # johtaja tai laskija
+			if johtaa and game.get("phase") == "kasky" and not game.get("_annettu") and (game.get("_kirja") as Array).size() >= kirja_n:
+				pass  # kuva pöytäkirjasta/tasolta: --kirja[=N] antaa ensin N komentoa
+			elif johtaa and game.get("phase") == "kasky":
 				# Komento vihkosta, sitten Enter (korjaus tai VALMIIN jälkeen tuli).
 				if not game.get("_annettu"):
 					game.call("anna_komento")
@@ -103,6 +112,10 @@ func _shot_mode() -> void:
 			await get_tree().create_timer(1.6).timeout
 	else:
 		await get_tree().create_timer(wait).timeout
+	if "--tj" in OS.get_cmdline_user_args():  # kuva TJ:n tai kiikarin näkymästä
+		Input.action_press("jump")
+		for i in 4:
+			await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(path)
 	print("kuva ", path)

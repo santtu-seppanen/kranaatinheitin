@@ -4,7 +4,8 @@
 
 1. **Varustus.** Ryhmä on alusta asti M91-maastopuvussa ja kypärässä, suojaimet kaulalla. Kun ensimmäinen tulitehtävä alkaa, vääpeli
    komentaa "Kovapanosammunta alkaa, suojatkaa kuulonne!" ja suojaimet menevät päähän.
-2. **Rooli.** Heittimenjohtaja, suuntaaja tai laskija. Muut roolit hoitaa NPC, joka toistaa komennon joskus väärin.
+2. **Menetelmä ja rooli.** Suorasuuntaus tai koordinaattimenetelmä; sitten heittimenjohtaja, suuntaaja tai
+   (koordinaattimenetelmässä) laskija. Muut roolit hoitaa NPC, joka toistaa komennon joskus väärin.
 3. **Pystytys.** Vastin, putki, tuki, suuntain, suuntalaatta ja apukeppi paikoilleen, kuplat tasataan.
 4. **Kolme tulitehtävää:** haarukointi puupinon luona, toinen suunta tynnyreillä ja kiireellinen tehtävä
    pressutaululla. Jokaisen sarjan jälkeen nähdään osumat maalissa ja kaatuneet hahmomaalit.
@@ -22,7 +23,8 @@ TULIKOMENTOJA! – ENSIMMÄINEN <panos> – <sivuttaissuunta> – <koro> – <N>
 ```
 
 Sivuttaissuunta kirjoitetaan kahtena lukuna väliviivalla ("31-50" = 3150 piirua) ja sanotaan satojen osa lukuna ja
-loppuosa numero kerrallaan ("kolmekymmentäyksi-viisi-nolla"). Koro sanotaan kokonaisena ("tuhatviisikymmentä").
+loppuosa numero kerrallaan ("kolmekymmentäyksi-viisi-nolla"). Koro sanotaan kokonaisena ("viisisataakymmenen"). Koro on piiruina pystysuorasta: pieni koro = putki
+pystyssä, suuri koro = matalampi putki, joka ampuu kauemmas (pelin arvot 200–800).
 Suuntaaja toistaa suunnan ja koron, ammusmies panoksen ja lataaja latauksen.
 
 ### Tulikomentopöytäkirja (johtaja)
@@ -32,21 +34,32 @@ sivu ja koro tekevät maastossa, esim. "oik. 30 / pid. 50" metreinä), panos,
 perussuunta (aina 1), sivu, koro, sivu- ja korokorjaus edelliseen, valmius- ja ampumiskomento ("2 KE AM" = kaksi
 kertaa ampukaa) ja a-kulutus. Ensimmäinen komento on kirjattu valmiiksi kartta-arviosta ja lähtee vasta
 Enterillä. Seuraava rivi on edellisen kopio, jota korjataan: ←/→ siirtyy solusta toiseen (panos, sivu, koro, ampumiskomento), ↑/↓ muuttaa lukua (sivu ja
-koro kymmenin, Shift nopeuttaa, ampumiskomento 1–5) ja Enter hyväksyy solun; viimeinen Enter antaa komennon.
+koro piiru kerrallaan, Shift 10 piirua, ampumiskomento 1–5) ja Enter hyväksyy solun; viimeinen Enter antaa komennon.
 Johtaja huutaa osat järjestyksessä (vanhoilla arvoilla vain muuttuneet) ja väärin toistetun korjataan heti. Komento
 on "suuntaa, lataa, ampukaa": heitin ampuu, kun suuntaaja on VALMIS. Kranaatteja on 5 tulitehtävää kohden.
 Kiikari toimii lomakkeen päällä. Lomakkeessa ei ole aputekstejä.
 
+### Menetelmä: suorasuuntaus tai koordinaattimenetelmä
+
+Roolin valintaa ennen valitaan menetelmä. Suorasuuntauksessa johtaja tähystää itse kiikarilla (Välilyönti / KIIKARI)
+ja roolit ovat johtaja ja suuntaaja. Koordinaattimenetelmässä heittimenjohtaja ei tähystä eikä korjaa: tulenjohto (TJ)
+ilmoittaa paikkansa (noin 300 m maalin sivulla) ja maalin koordinaatit, ja laskija korjaa tulen. Pelattavat roolit ovat
+suuntaaja ja laskija; johtaja on NPC, joka huutaa laskijan arvot miehistölle. Laskijalla on kiikarin tilalla TJ-nappi,
+josta näkee, mitä tulenjohto näkee.
+
 ### Laskija
 
-Laskija saa tähystyksen koordinaatteina (P = pohjoinen, I = itä, metreinä) tuliasematasolle. Taso on
-koordinaattiruudukko 100 m:n viivoin, ja heitin on sen alaosassa. Ensin nuolet siirtävät neulaa (10 m, Shift 50 m) ja
-Enter painaa sen koordinaattien kohtaan. Sitten ←/→ kääntää mittaria (1 piiru, Shift 10; ↑/↓ takaisin neulaan).
-Mittari on kuin kenkä: viivain nousee heittimen kohdalta, ja sen pohja on puoliympyrä, joka kääntyy mukana.
-Viivain käännetään neulaan kiinni; sivu luetaan puoliympyrältä tason kiinteän merkin kohdalta heittimen alta ja koro
-viivaimen suoralta osalta neulan kohdalta. Enter antaa ampuma-arvot pöytäkirjaan ja johtaja huutaa ne miehistölle.
-Sarjan jälkeen tähystys ilmoittaa tarkentuneet koordinaatit. Esikuvana on kranaatinheitinjoukkueen tasoryhmän laskija
-ja mittarina amerikkalaisen M16/M19-ampumatason kaltainen viivain.
+Laskija merkitsee tasolle tulenjohdon paikan ja maalin koordinaatit (P = pohjoinen, I = itä, metreinä). Taso on
+koordinaattiruudukko 100 m:n viivoin, ja heitin on sen alaosassa. Ensimmäinen komento: nuolet siirtävät neulaa
+(10 m, Shift 50 m) ja Enter painaa sen maalin kohtaan. Sitten ←/→ kääntää mittaria (1 piiru, Shift 10; ↑/↓
+takaisin neulaan). Mittari on "saapas": viivain nousee heittimen kohdalta, ja sen pohja on puoliympyrä, joka kääntyy
+mukana. Viivain käännetään neulaan kiinni; sivu luetaan puoliympyrältä tason kiinteän merkin kohdalta heittimen alta ja
+koro viivaimen suoralta osalta neulan kohdalta. Enter antaa ampuma-arvot pöytäkirjaan.
+
+Sarjan jälkeen TJ korjaa omasta suunnastaan: vasemmalle/oikealle ja jatka/lyhennä metreinä (tason otsikossa).
+Laskija kääntää TJ:n kohdalle asetetun korjausympyrän akselin (←/→) maalin suuntaan, Enter; sitten neula askelletaan
+ympyrän asteikkoa pitkin (↑ jatka, ↓ lyhennä, ← vasemmalle, → oikealle) uuteen paikkaan, Enter; ja uudet arvot
+luetaan mittarilta. Jos pelaaja on suuntaaja, NPC-laskija tekee saman tarkasti.
 
 Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 
@@ -58,7 +71,7 @@ Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 | ↑ / ↓ (W / S), 1–2 | roolin valinta; johtajana pöytäkirjan luku; suuntaajana korotusruuvi |
 | ← / → (A / D) | johtajana pöytäkirjan solu; suuntaajana suuntaruuvi |
 | J / K | suuntaajana kallistus (sivukupla; ←/→ tekee saman kuplavaiheessa) |
-| Shift | nopeutus: suuntaajan rummut, putki ja kuplat; johtajan pöytäkirjan luvut |
+| Shift | lukemat (pöytäkirja, suuntaajan rummut, laskijan mittari): 10 piirua painalluksella, ilman 1; suuntauksessa putki rullaa nopeasti laatalle, ilman Shiftiä tähdätään tarkasti |
 | Välilyönti pohjassa | kiikari (johtaja) |
 | Esc | ohita cutscene; muulloin taukovalikko (jatka, uusi harjoitus, ääni, koko ruutu, grafiikka, lopeta peli) |
 
@@ -73,7 +86,7 @@ siirtyy kosketustilassa oikeaan yläkulmaan nuoliristin tieltä. Työpöydällä
 ## Turvallisuusrikkeet
 
 Lataus ennen kuin heitin on suunnattu ja suuntaaminen turvakulman
-(27-50 … 32-50) ulkopuolelle keskeyttävät harjoituksen.
+(ampumasektori: perussuunta 1 ± 300 piirua, sivu 27-00 … 33-00) ulkopuolelle keskeyttävät harjoituksen.
 
 ## Kehitystyökalut
 
@@ -82,7 +95,7 @@ tools/testit/tarkista.sh                                        # skriptit, tauk
 godot ./ -- --lapipeli=johtaja --kuvat=/tmp/vaiheet             # koko harjoitus läpi, kuva jokaisesta vaiheesta
 godot ./ -- --taukotesti                                        # taukovalikko
 godot ./ -- --kosketustesti                                     # puhelimen kosketusnapit
-godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta (--kirja: johtajan pöytäkirja auki)
+godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta (--kirja: pöytäkirja/taso auki, --koord: koordinaattimenetelmä, --tj: TJ/kiikari)
 godot ./ -- --mittaa=5                                          # ruutuaika, piirtokutsut, hahmojen asennonlaskenta
 ```
 

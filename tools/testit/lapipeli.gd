@@ -57,13 +57,15 @@ func _aja() -> void:
 			_nahdyt["mitali"] = 1
 			await _kuva("mitali")
 		match vaihe:
+			"menetelma":
+				peli.call("valitse_menetelma", "koord" if rooli == "laskija" else "suora")
 			"rooli":
 				peli.call("choose", rooli)
 			"kasky", "havainto":
 				if not peli.get("_wear_muffs"):
 					_vika("kuulosuojaimet eivät menneet päähän ammunnan alkaessa")
 					return _lopeta()
-				_komenna(peli)
+				await _komenna(peli)
 			"cutscene":
 				peli.call("skip_cutscene")
 			"suuntaus":
@@ -94,13 +96,18 @@ func _komenna(peli: Node) -> void:
 	if rooli == "suuntaaja":
 		peli.call("repeat")
 		return
-	if rooli == "laskija":  # neula maalin kohdalle, mittari neulaan, Enter
+	if rooli == "laskija":  # oikeilla Enter-painalluksilla kuten pelaaja: (ympyrä ->) neula -> mittari -> komento
 		if not peli.get("_annettu") and peli.call("kirja_auki"):
 			var m: Dictionary = G.TARGETS[int(peli.get("target_i"))]
+			if int(peli.get("_taso_vaihe")) == G.YMPYRA:
+				await _enter()
 			peli.set("_neula", G.taso_piste(float(m.s), float(m.r)))
+			await _enter()
+			if int(peli.get("_taso_vaihe")) != G.MITTARI:
+				_vika("Enter ei painanut neulaa tasolle")
+				return
 			peli.set("_varsi", float(m.s))
-			peli.set("_taso_vaihe", 1)
-			peli.call("johtaja_enter")
+			await _enter()
 		return
 	# Tähdätään oikein (maalin todelliset luvut), jotta osumat, kaatuvat hahmomaalit ja palkinto tulevat ajetuiksi.
 	# Komento vihkosta (anna_komento), sitten Enter: korjaus väärin toistettuun tai VALMIIN jälkeen tuli.
@@ -148,3 +155,17 @@ func _lopeta() -> void:
 			_vika("vaihe '%s' jäi käymättä" % pakollinen)
 	print("TESTI %s: vikoja %d" % ["HYLÄTTY" if vikoja > 0 else "OK", vikoja])
 	get_tree().quit(1 if vikoja > 0 else 0)
+
+
+## Enter kuten pelaaja: toiminto pohjaan pariksi ruuduksi (peli lukee Input.is_action_just_pressed).
+func _enter() -> void:
+	main.game.set("auto", false)  # näppäimet luetaan vain ilman automaattitilaa
+	for alas in [true, false]:  # tapahtumana kuten oikea näppäin: käsitellään seuraavan ruudun alussa
+		var e := InputEventAction.new()
+		e.action = "interact"
+		e.pressed = alas
+		Input.parse_input_event(e)
+		await get_tree().process_frame
+		await get_tree().process_frame
+	if is_instance_valid(main.game):
+		main.game.set("auto", true)
