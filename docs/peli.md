@@ -16,7 +16,8 @@
    osumat ja korjauksen kiikarissa (Välilyönti / KIIKARI); ruudulle niitä ei jätetä.
    Tuuli (0–7 m/s, suunta satunnainen) arvotaan joka tulitehtävälle ja näkyy tilanneruudussa; se siirtää osumaa
    (noin 2 m tuulen m/s kohden) ja kuljettaa räjähdysten savua. Viholliset (vanhan neuvostotyylin jalkaväkeä, pelin
-   omia tyyliteltyjä hahmoja) liikkuvat maastossa ryhmänsä alueella ja kaatuvat osumasta.
+   omia tyyliteltyjä hahmoja) liikkuvat maastossa ryhmänsä alueella ja kaatuvat osumasta. Jokaisella maalialueella
+   on kevyt sotilasajoneuvo (UAZ-tyylinen maastoauto), joka räjähtää ja syttyy palamaan lähelle osuneesta kranaatista.
 5. **Ruotu.** Tehtävien välissä ryhmä riviin; lopuksi mitali tai huutia arvosanan mukaan.
 
 ## Tulikomento
@@ -63,6 +64,9 @@ Tasolle on piirretty perussuunta 1 (kartalla 10-00, heittimen sivu 30-00) ja tul
 piirua) viivoina, joiden päässä hakaset tämän tulitehtävän panoksen suurimman kantaman kohdalla. Panoksia on 0–5;
 suurin kantama (koro 800) noin 550, 1 200, 2 200, 3 300, 4 500 ja 5 800 m (81 KRH 71:n kantama on noin 100–5 800 m;
 panostaulukkoa ei ole julkisesti, luvut ovat pelin omia).
+
+Taso on topografinen kartta samasta maastosta kuin 3D-maailma: metsä vihreänä puumerkein, avoin ampumasektori
+vaaleana, järvet sinisinä, korkeuskäyrät 2,5 m:n välein (joka neljäs vahvempi) ja tiet kaksoisviivoina.
 
 Sarjan jälkeen TJ korjaa omasta suunnastaan: vasemmalle/oikealle ja jatka/lyhennä metreinä (tason otsikossa).
 Laskija kääntää TJ:n kohdalle asetetun korjausympyrän akselin (←/→) maalin suuntaan, Enter; sitten neula askelletaan

@@ -13,7 +13,7 @@ maastopuvussa, joten järjestelmästä on jäljellä vain se osa, jota maastopuk
 | Paljaan vartalon lisäosat (`*_lisa.glb`), karvoitusmaski ja ihovarjostin | kaikki ovat puettuja; iho on vain kasvoissa ja käsissä |
 | Hatut, kampaukset, hameet, reput, rannekello, kassit | varusteina vain kypärä, kuulosuojaimet ja kiikari |
 | Hiusten heilahdus, rintojen ja vatsan hyllyntä, kontaktipainumat | näkyvät vain paljaalla iholla ja pitkillä hiuksilla |
-| Ajoneuvokirjasto (2 900 riviä) | maalialueen romuauto on nyt 30 riviä (`_romuauto`) |
+| Ajoneuvokirjasto (2 900 riviä) | maalialueen kevyt sotilasajoneuvo on noin 40 riviä (`_lisaa_ajoneuvo`) |
 | Pelaajan sininen tuulipuku ja vaihto maastopukuun, oma kangasmateriaali (`_cloth_mat`), lenkkarit | kaikki ovat maastopuvussa alusta asti; yksi kangasmateriaali vähemmän (piirtokutsuja 425 → 417) |
 
 Skriptejä 29 → 15, riviä noin 22 000 → 12 000, assetteja 100 MB+ → 14 MB (myös Quaterniuksen hahmomalli
@@ -85,3 +85,11 @@ Käynnistyksen rakennusvaiheet saa näkyviin diagnostiikka-ajossa (`LATAUS`-rivi
 - Vihollishahmo (`_build_jokko`): khakinruskea asu, sinelli, makuurulla, SSh-40-tyylinen kypärä ja pitkä kivääri;
   yhdistetty yhdeksi verkoksi (kolme versiota). Liike `_step_viholliset`: kävely ryhmän alueella, vain ammuttavan ja
   seuraavan maalin hahmot.
+
+## Maasto ja kartta
+
+- Maasto (`_h`): heitinasema tasainen, rinne 330 m:stä alkaen, mäkiä ja notkoja aseman takana ja sivuilla (ei
+  ampumasektorissa eikä maalien tasalla, jottei tulenjohdon näkölinja peity) ja kolme järveä (`JARVET`, vesi
+  `_build_water`).
+- Tuliasemataso piirtää saman maaston kartaksi (`kartta()`, laskettu kerran): korkeuskäyrät marching squares
+  -menetelmällä 25 m:n ruudukosta, järvet, tiet, avoin sektori ja puumerkit.
