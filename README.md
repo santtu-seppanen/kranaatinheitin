@@ -14,7 +14,7 @@ godot ./
 - **Johtaja** antaa tulikomennot (panos, sivuttaissuunta, koro, lataus, tulta) ja korjaa tulta kiikarista.
 - **Suuntaaja** toistaa komennon ja suuntaa heittimen kollimaattorilla: ristikko, suuntalaatta ja apukeppi
   symmetriaan, kuplat keskelle.
-- Turvallisuusrikkeet (lataus ennen suuntausta, laukaus ilman kuulosuojaimia, suunta turvakulman ulkopuolelle)
+- Turvallisuusrikkeet (lataus ennen suuntausta, suunta turvakulman ulkopuolelle)
   keskeyttävät harjoituksen.
 
 Pelin kulku, komentosanat ja ohjaus: `docs/peli.md`. Grafiikan ja hahmojen ratkaisut: `docs/grafiikka.md`.

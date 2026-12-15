@@ -7,22 +7,20 @@ const QUALITY := ["Erittäin matala", "Matala", "Keski", "Korkea"]
 const SLOTS := 2
 ## Toiminnot: [toiminnot, nimi asetuksissa, oletusnäppäimet]
 const KEY_ROWS := [
-	[["forward"], "Eteen", [KEY_W, KEY_UP]],
-	[["back"], "Taakse", [KEY_S, KEY_DOWN]],
-	[["left"], "Vasemmalle", [KEY_A, KEY_LEFT]],
-	[["right"], "Oikealle", [KEY_D, KEY_RIGHT]],
+	[["forward"], "Eteen", [KEY_UP, KEY_W]],
+	[["back"], "Taakse", [KEY_DOWN, KEY_S]],
+	[["left"], "Vasemmalle", [KEY_LEFT, KEY_A]],
+	[["right"], "Oikealle", [KEY_RIGHT, KEY_D]],
 	[["sprint"], "Hienosäätö", [KEY_SHIFT, 0]],
 	[["jump"], "Kiikari", [KEY_SPACE, 0]],
-	[["interact"], "Toiminto", [KEY_E, 0]],
-	[["mount"], "Lopeta", [KEY_F, 0]],
-	[["bell"], "Kuulosuojaimet", [KEY_Q, 0]],
+	[["interact"], "Toiminto", [KEY_ENTER, KEY_E]],  # Enter vahvistaa; E toimii yhä
 	[["punch"], "Valinta ylös", [KEY_J, 0]],
 	[["kick"], "Valinta alas", [KEY_K, 0]],
 ]
-const KEY_NAMES := {KEY_SPACE: "Välilyönti", KEY_UP: "Nuoli ylös", KEY_DOWN: "Nuoli alas", KEY_LEFT: "Nuoli vas.",
-	KEY_RIGHT: "Nuoli oik.", KEY_SHIFT: "Shift", KEY_CTRL: "Ctrl", KEY_ALT: "Alt", KEY_TAB: "Tab", KEY_ENTER: "Enter"}
+const KEY_NAMES := {KEY_SPACE: "Välilyönti", KEY_UP: "↑", KEY_DOWN: "↓", KEY_LEFT: "←",
+	KEY_RIGHT: "→", KEY_SHIFT: "Shift", KEY_CTRL: "Ctrl", KEY_ALT: "Alt", KEY_TAB: "Tab", KEY_ENTER: "Enter"}
 ## Ohjeteksteissä oletuskirjain hakasulkeissa ([E]) vaihtuu käyttäjän valitsemaan näppäimeen.
-const HINT_KEYS := {"E": "interact", "F": "mount", "Q": "bell", "J": "punch", "K": "kick"}
+const HINT_KEYS := {"E": "interact", "J": "punch", "K": "kick"}
 
 var values := {
 	"fullscreen": false,

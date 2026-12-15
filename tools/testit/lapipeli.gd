@@ -38,7 +38,6 @@ func _aja() -> void:
 		_vika("peli ei käynnistynyt")
 		return _lopeta()
 	peli.set("auto", true)  # ei näppäinten lukua: testi kutsuu toimintoja suoraan
-	var suojaimet := false
 	var viimeksi := ""
 	var jumi := 0
 	while Time.get_ticks_msec() / 1000.0 - _t0 < ODOTA:
@@ -57,13 +56,13 @@ func _aja() -> void:
 		if kuvat != "" and String(peli.get("_mitali")) != "" and not _nahdyt.has("mitali"):
 			_nahdyt["mitali"] = 1
 			await _kuva("mitali")
-		if not suojaimet and vaihe in ["rooli", "pystytys"]:
-			peli.call("toggle_muffs")  # kuulosuojaimet päähän ennen ensimmäistä laukausta
-			suojaimet = true
 		match vaihe:
 			"rooli":
 				peli.call("choose", rooli)
 			"kasky", "havainto":
+				if not peli.get("_wear_muffs"):
+					_vika("kuulosuojaimet eivät menneet päähän ammunnan alkaessa")
+					return _lopeta()
 				_komenna(peli)
 			"cutscene":
 				peli.call("skip_cutscene")

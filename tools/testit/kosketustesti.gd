@@ -1,7 +1,7 @@
 extends Node
 ## Kosketusnappien testi: `godot ./ -- --kosketustesti`. Napauttaa kosketus.gd:n nappeja oikeilla
-## kosketustapahtumilla ja tarkistaa, että harjoitus reagoi kuten näppäimiin: Q kuulosuojaimet, E eteenpäin
-## roolivalintaan, ↓ vaihtaa roolia, II avaa ja sulkee taukovalikon.
+## kosketustapahtumilla ja tarkistaa, että harjoitus reagoi kuten näppäimiin: Enter eteenpäin roolivalintaan,
+## ↓ vaihtaa roolia, II avaa ja sulkee taukovalikon.
 
 var main: Node
 var vikoja := 0
@@ -47,15 +47,13 @@ func _aja() -> void:
 	var peli: Node = main.get("game")
 	_ok(main.get("_kosketus") != null, "kosketusnapit näkyvissä")
 	_ok(String(peli.phase) == "varustus", "harjoitus alkaa varustuksesta")
-	var suojaimet: bool = peli.get("_wear_muffs")
-	_ok(await _napauta("bell") and peli.get("_wear_muffs") != suojaimet, "Q-nappi vaihtaa kuulosuojaimet")
 	_ok(_nappi("forward").size == Vector2.ZERO, "varustuksessa ei nuolia")
 	for i in 30:
 		if String(peli.phase) == "rooli":
 			break
 		await _napauta("interact")
 		await get_tree().create_timer(0.3).timeout
-	_ok(String(peli.phase) == "rooli", "E-nappi vie roolivalintaan")
+	_ok(String(peli.phase) == "rooli", "Enter-nappi vie roolivalintaan")
 	await get_tree().process_frame
 	var sel: int = peli.get("_sel")
 	_ok(await _napauta("back") and int(peli.get("_sel")) != sel, "↓-nappi vaihtaa roolia")
