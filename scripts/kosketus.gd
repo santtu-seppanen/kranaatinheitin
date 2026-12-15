@@ -61,7 +61,7 @@ func _asettele() -> void:
 	var lomake: bool = game != null and game.call("kirja_auki")
 	if (ruuvit and phase == "suuntaus") or lomake:  # nopeutus: suuntaajan ruuvit, johtajan lomakkeen luvut
 		_napit.append(["sprint", kaari.call(240.0)])
-	if johtaja and phase in ["kasky", "havainto"]:
+	if johtaja and not game.laskija and phase in ["kasky", "havainto"]:
 		_napit.append(["jump", kaari.call(200.0)])
 
 

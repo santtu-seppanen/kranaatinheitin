@@ -91,8 +91,16 @@ func _aja() -> void:
 
 ## Johtajan tulikomento: komento vihkosta oikeilla luvuilla, sitten Enter, kunnes tuli on annettu.
 func _komenna(peli: Node) -> void:
-	if rooli != "johtaja":
+	if rooli == "suuntaaja":
 		peli.call("repeat")
+		return
+	if rooli == "laskija":  # neula maalin kohdalle, mittari neulaan, Enter
+		if not peli.get("_annettu") and peli.call("kirja_auki"):
+			var m: Dictionary = G.TARGETS[int(peli.get("target_i"))]
+			peli.set("_neula", G.taso_piste(float(m.s), float(m.r)))
+			peli.set("_varsi", float(m.s))
+			peli.set("_taso_vaihe", 1)
+			peli.call("johtaja_enter")
 		return
 	# Tähdätään oikein (maalin todelliset luvut), jotta osumat, kaatuvat hahmomaalit ja palkinto tulevat ajetuiksi.
 	# Komento vihkosta (anna_komento), sitten Enter: korjaus väärin toistettuun tai VALMIIN jälkeen tuli.
