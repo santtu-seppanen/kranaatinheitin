@@ -58,9 +58,12 @@ const TARGETS := [
 	{"id": "tynnyrit", "desc": "vihollisryhmä tynnyrien takana vasemmalla", "s": 2880.0, "r": 480.0, "par": 120.0, "lay": 25.0, "p": 0, "teho": 2},
 	{"id": "taulu", "desc": "KIIREELLINEN: vihollisryhmä pressutaulun luona rinteen yläosassa", "s": 3040.0, "r": 760.0, "par": 90.0, "lay": 16.0, "p": 1, "teho": 3},
 ]
-## Panoksen kerroin kantamaan (pelin oma; panos 2 = range_of ennallaan). Lataajan toistossa panos järjestyssanana.
-const PANOS_K := [0.7, 1.0, 1.3, 1.6]  # panos 0 ja 1 ovat käytössä; 2 ja 3 menevät varoalueen yli (ammunta keskeytetään)
-const PANOS_ORD := ["nollannella", "ykkösellä", "kakkosella", "kolmosella"]
+## Panokset 0–5 ja kerroin kantamaan (pelin oma kaava). Suurin kantama (koro 800) panoksittain noin 550, 1 200, 2 200,
+## 3 300, 4 500 ja 5 800 m; 81 KRH 71:n kantama on noin 100–5 800 m (julkiset lähteet; panostaulukkoa ei ole julkisesti).
+## Lataajan toistossa panos järjestyssanana.
+const PANOS_K := [0.55, 1.2, 2.2, 3.3, 4.5, 5.8]
+const PANOS_MAX := 5
+const PANOS_ORD := ["nollannella", "ykkösellä", "kakkosella", "kolmosella", "nelosella", "viitosella"]
 ## Vihollisryhmän kokohahmomaalit maalin ympärillä (maalin avaruus: +Z kohti heitintä, +X sivulle) ja kaatosäde (m).
 const JOKOT := [Vector3(-6.0, 0, 1.0), Vector3(-3.0, 0, -2.5), Vector3(0.5, 0, 2.0), Vector3(3.5, 0, -1.5), Vector3(6.5, 0, 1.5), Vector3(1.5, 0, -5.0)]
 const JOKKO_R := 8.0
@@ -335,16 +338,16 @@ static func _h(x: float, z: float) -> float:
 
 ## Kantama (m) korosta (piirua pystysuorasta), pelin oma kaava: suurempi koro = matalampi putki = pidempi.
 static func range_of(e: float, p := 1) -> float:
-	return (1.5 * e - 200.0) * PANOS_K[clampi(p, 0, 3)]
+	return (1.5 * e - 200.0) * PANOS_K[clampi(p, 0, PANOS_MAX)]
 
 
 static func e_for(r: float, p := 1) -> float:
-	return (r / PANOS_K[clampi(p, 0, 3)] + 200.0) / 1.5
+	return (r / PANOS_K[clampi(p, 0, PANOS_MAX)] + 200.0) / 1.5
 
 
 ## Koron muutos, joka siirtää osumaa dr metriä lähemmäs (panoksella p): lähemmäs = pienempi koro.
 static func de_for(dr: float, p := 1) -> float:
-	return -dr / (1.5 * PANOS_K[clampi(p, 0, 3)])
+	return -dr / (1.5 * PANOS_K[clampi(p, 0, PANOS_MAX)])
 
 
 # --- Luvut sanoiksi ja suunnan merkintä ------------------------------------------------------------------------
@@ -407,7 +410,7 @@ static func koro_words(e: float) -> String:
 
 
 static func lataus_words(n: int, p: int) -> String:
-	return "Lataan %s %s" % [["kerran", "kaksi kertaa", "kolme kertaa", "neljä kertaa", "viisi kertaa"][clampi(n, 1, 5) - 1], PANOS_ORD[clampi(p, 0, 3)]]
+	return "Lataan %s %s" % [["kerran", "kaksi kertaa", "kolme kertaa", "neljä kertaa", "viisi kertaa"][clampi(n, 1, 5) - 1], PANOS_ORD[clampi(p, 0, PANOS_MAX)]]
 
 
 static func _dir(s: float) -> Vector3:
@@ -1643,7 +1646,7 @@ func _kirja_input(delta: float) -> void:
 		return
 	match KENTAT[_kentta]:
 		"ammus":
-			val_p = clampi(val_p + ax, 0, 3)
+			val_p = clampi(val_p + ax, 0, PANOS_MAX)
 		"suunta":  # piiru kerrallaan, Shift 10
 			val_s = clampf(val_s + ax * (10.0 if Input.is_action_pressed("sprint") else 1.0), 2500.0, 3500.0)
 		"korotus":
@@ -1877,7 +1880,7 @@ static func suunta_line(s: float) -> String:
 
 ## Johtajan toinen komento: vain panoksen järjestysluku ("nollas panos", "ensimmäinen panos"). 2 ja 3 ovat liian suuria.
 static func panos_cmd(p: int) -> String:
-	return ["Nollas panos", "Ensimmäinen panos", "Toinen panos", "Kolmas panos"][clampi(p, 0, 3)]
+	return ["Nollas panos", "Ensimmäinen panos", "Toinen panos", "Kolmas panos", "Neljäs panos", "Viides panos"][clampi(p, 0, PANOS_MAX)]
 
 
 static func koro_line(e: float) -> String:
@@ -1929,9 +1932,6 @@ func give(id: String) -> void:
 		"varoitus":
 			_after(0.7, func() -> void: _say("suuntaaja", "Tulikomentoja!", 2.2))
 		"ammus":
-			if val_p > 1:  # toinen tai kolmas panos: kranaatti menee varoalueen yli
-				_after(0.9, func() -> void: _rikos("Ammunta keskeytetty: %s menee varoalueen yli" % panos_cmd(val_p).to_lower()))
-				return
 			ordered_p = val_p
 			heard_p = ordered_p
 			_after(0.7, func() -> void: _say("ammusmies", panos_cmd(ordered_p) + "!", 2.2))
@@ -4271,8 +4271,20 @@ func _draw_taso(s: Vector2, k: float) -> void:
 		var pp := taso_piste(SECTOR.x + (SECTOR.y - SECTOR.x) * i / 12.0, 940.0)
 		sektori.append(ruutu.call(pp))
 	_view.draw_colored_polygon(sektori, Color(0.95, 0.75, 0.2, 0.08))
+	# Tulialueen rajat (PSS/SSS) viivoina; päähän hakaset suurimman kantaman kohdalle (tämän tulitehtävän panos, tason
+	# reunaan asti). Merkintätapa: Sotilasmerkistö ja -lyhenteet (tulialueen rajat nuolin/viivoin, kantamahakaset).
+	var kant := minf(range_of(E_MAX, int(t.p)), 940.0)
+	var punainen := Color(0.8, 0.15, 0.1, 0.85)
 	for rs in [SECTOR.x, SECTOR.y]:
-		_view.draw_dashed_line(c0, ruutu.call(taso_piste(rs, 940.0)), Color(0.8, 0.15, 0.1, 0.8), 1.5, 8.0)
+		var paa: Vector2 = ruutu.call(taso_piste(rs, kant))
+		_view.draw_line(c0, paa, punainen, 1.5)
+		var su := (paa - c0).normalized()
+		var sisaan := Vector2(-su.y, su.x) * (1.0 if rs == SECTOR.x else -1.0)
+		_view.draw_line(paa - sisaan * 7 * k, paa + sisaan * 7 * k, punainen, 2.0)
+		_view.draw_line(paa + sisaan * 7 * k, paa + sisaan * 7 * k - su * 9 * k, punainen, 2.0)
+		_view.draw_line(paa - sisaan * 7 * k, paa - sisaan * 7 * k - su * 9 * k, punainen, 2.0)
+		var nimi := "%s %s" % ["PSS" if rs == SECTOR.x else "SSS", suunta_text(rs)]
+		_view.draw_string(font, c0.lerp(paa, 0.6) + sisaan * -14 * k, nimi, HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * k), punainen)
 	var ps: Vector2 = ruutu.call(taso_piste(3000.0, 940.0))
 	_view.draw_line(c0, ps, Color(0.1, 0.1, 0.1, 0.85), 1.5)
 	_view.draw_string(font, c0.lerp(ps, 0.93) + Vector2(6, -6) * k, "PS 1  10-00", HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * k), musta)
@@ -4310,7 +4322,7 @@ func _draw_taso(s: Vector2, k: float) -> void:
 	MG.box(_view, Rect2(luku - Vector2(28, 10) * k, Vector2(56, 20) * k), Color(1, 1, 1, 0.95), int(4 * k), 0, kehys, 1)
 	_view.draw_string(font, luku + Vector2(-28 * k, 6 * k), suunta_text(roundf(_varsi)), HORIZONTAL_ALIGNMENT_CENTER, 56 * k, int(12 * k), musta)
 	# Viivain: suora osa pohjasta varren suuntaan, koroasteikko keskiviivalla.
-	var pituus := 1080.0 * ppm
+	var pituus := 960.0 * ppm  # paperin sisällä
 	var leveys := 48.0 * k
 	_view.draw_colored_polygon(PackedVector2Array([c + normaali * leveys, c + normaali * leveys + suunta * pituus,
 		c + suunta * pituus, c]), Color(1.0, 1.0, 0.92, 0.6))
@@ -4320,6 +4332,9 @@ func _draw_taso(s: Vector2, k: float) -> void:
 	var e := E_MAX
 	while e >= E_MIN:
 		var d := range_of(e, p) * ppm
+		if d > pituus:
+			e -= 10.0
+			continue
 		var q := c + suunta * d
 		var iso := int(e) % 50 == 0
 		_view.draw_line(q, q + normaali * (12.0 if iso else 6.0) * k, musta, 1.0)

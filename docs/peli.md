@@ -56,6 +56,11 @@ takaisin neulaan). Mittari on "saapas": viivain nousee heittimen kohdalta, ja se
 mukana. Viivain käännetään neulaan kiinni; sivu luetaan puoliympyrältä tason kiinteän merkin kohdalta heittimen alta ja
 koro viivaimen suoralta osalta neulan kohdalta. Enter antaa ampuma-arvot pöytäkirjaan.
 
+Tasolle on piirretty perussuunta 1 (kartalla 10-00, heittimen sivu 30-00) ja tulialueen rajat PSS ja SSS (± 300
+piirua) viivoina, joiden päässä hakaset tämän tulitehtävän panoksen suurimman kantaman kohdalla. Panoksia on 0–5;
+suurin kantama (koro 800) noin 550, 1 200, 2 200, 3 300, 4 500 ja 5 800 m (81 KRH 71:n kantama on noin 100–5 800 m;
+panostaulukkoa ei ole julkisesti, luvut ovat pelin omia).
+
 Sarjan jälkeen TJ korjaa omasta suunnastaan: vasemmalle/oikealle ja jatka/lyhennä metreinä (tason otsikossa).
 Laskija kääntää TJ:n kohdalle asetetun korjausympyrän akselin (←/→) maalin suuntaan, Enter; sitten neula askelletaan
 ympyrän asteikkoa pitkin (↑ jatka, ↓ lyhennä, ← vasemmalle, → oikealle) uuteen paikkaan, Enter; ja uudet arvot
