@@ -31,9 +31,8 @@ func _process(_delta: float) -> void:
 	_view.queue_redraw()
 
 
-## Napit tämän hetken vaiheen mukaan. Oikealla iso vahvistusnappi ja sen vieressä yksi pieni: suuntaajalla Shift
-## (ruuvien nopeus), johtajalla kiikari. Vasemmalla nuoliristi. J/K ja johtajan Shift (±1) eivät ole tarpeen:
-## luvut ja korjaukset ovat kymmenissä.
+## Napit tämän hetken vaiheen mukaan. Oikealla iso vahvistusnappi ja sen vieressä pienet: NOPEA (Shift: suuntaajan
+## ruuvit ja johtajan lomakkeen luvut) ja johtajalla KIIKARI. Vasemmalla nuoliristi. J/K:ta ei tarvita.
 func _asettele() -> void:
 	var s := _view.size
 	var k := s.y / 720.0
@@ -59,10 +58,11 @@ func _asettele() -> void:
 	var kaari := func(kulma: float) -> Rect2:
 		var p := e + Vector2.from_angle(deg_to_rad(kulma)) * 160 * k
 		return Rect2(p - Vector2(40, 40) * k, Vector2(80, 80) * k)
-	if ruuvit and phase == "suuntaus":  # suuntaajan nopeutus (rummut, putki, kuplat)
+	var lomake: bool = game != null and game.call("kirja_auki")
+	if (ruuvit and phase == "suuntaus") or lomake:  # nopeutus: suuntaajan ruuvit, johtajan lomakkeen luvut
 		_napit.append(["sprint", kaari.call(240.0)])
 	if johtaja and phase in ["kasky", "havainto"]:
-		_napit.append(["jump", kaari.call(240.0)])
+		_napit.append(["jump", kaari.call(200.0)])
 
 
 func _input(ev: InputEvent) -> void:
