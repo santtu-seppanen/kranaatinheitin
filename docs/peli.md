@@ -25,12 +25,14 @@ Suuntaaja toistaa suunnan ja koron, ammusmies panoksen ja lataaja latauksen.
 
 ### Tulikomentopöytäkirja (johtaja)
 
-Johtajan komento kirjoitetaan muistivihkoon, joka avautuu koko ruudulle. Vasemmalla sivulla on maali, kartta-arvio
-ja tämän maalin aiemmat komennot allekkain, oikealla uusi komento. Sen luvut on kirjattu valmiiksi: ensimmäisellä
-kerralla kartta-arvio, sitten edellinen komento. ↑/↓ valitsee kentän (panos, sivu, koro, lataus), ←/→ muuttaa sitä
-(sivu ja koro kymmenin, pohjassa pidettäessä nopeasti) ja Enter antaa komennon: johtaja huutaa osat järjestyksessä,
-ja vanhoilla arvoilla ammuttaessa vain muuttuneet. Vihko sulkeutuu, ja kun suuntaaja on ilmoittanut VALMIS, Enter
-antaa HUOMIO, TULTA!. Jos joku toisti komennon väärin, Enter antaa ensin korjauksen. Kiikari toimii vihkon päällä.
+Johtajan komennot kirjataan tulikomentopöytäkirjaan: vaaka-A4-lomake, jonka taulukossa ovat tuli/muoto (ISKU), panos,
+perussuunta (aina 1), sivu, koro, sivu- ja korokorjaus edelliseen, valmius- ja ampumiskomento ("2 KE AM" = kaksi
+kertaa ampukaa) ja a-kulutus. Ensimmäinen komento tulee annettuna kartta-arviosta. Seuraava rivi on edellisen
+kopio, jota korjataan: ←/→ siirtyy solusta toiseen (panos, sivu, koro, ampumiskomento), ↑/↓ muuttaa lukua (sivu ja
+koro kymmenin, Shift nopeuttaa, ampumiskomento 1–5) ja Enter hyväksyy solun; viimeinen Enter antaa komennon.
+Johtaja huutaa osat järjestyksessä (vanhoilla arvoilla vain muuttuneet) ja väärin toistetun korjataan heti. Komento
+on "suuntaa, lataa, ampukaa": heitin ampuu, kun suuntaaja on VALMIS. Kranaatteja on 5 tulitehtävää kohden.
+Kiikari toimii lomakkeen päällä. Lomakkeessa ei ole aputekstejä.
 
 Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 
@@ -38,11 +40,11 @@ Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 
 | Näppäin | Toiminto |
 |---|---|
-| Enter (tai E) | jatka; johtajana anna komento, korjaus ja tuli; suuntaajana toista komento ja VALMIS; ohita cutscene |
-| ↑ / ↓ (W / S), 1–2 | roolin valinta; johtajana vihkon kenttä; suuntaajana korotusruuvi |
-| ← / → (A / D) | johtajana kentän arvo; suuntaajana suuntaruuvi |
+| Enter (tai E) | jatka; johtajana hyväksy pöytäkirjan solu ja anna komento; suuntaajana toista komento ja VALMIS; ohita cutscene |
+| ↑ / ↓ (W / S), 1–2 | roolin valinta; johtajana pöytäkirjan luku; suuntaajana korotusruuvi |
+| ← / → (A / D) | johtajana pöytäkirjan solu; suuntaajana suuntaruuvi |
 | J / K | suuntaajana kallistus (sivukupla; ←/→ tekee saman kuplavaiheessa) |
-| Shift | suuntaajan nopeutus (rummut, putki ja kuplat) |
+| Shift | nopeutus: suuntaajan rummut, putki ja kuplat; johtajan pöytäkirjan luvut |
 | Välilyönti pohjassa | kiikari (johtaja) |
 | Esc | ohita cutscene; muulloin taukovalikko (jatka, uusi harjoitus, ääni, koko ruutu, grafiikka, lopeta peli) |
 
@@ -50,9 +52,8 @@ Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 
 Kosketusnäytöllä (`scripts/kosketus.gd`) ruudun kulmissa on napit, jotka painavat samoja toimintoja kuin näppäimet:
 nuoliristi vasemmalla, iso Enter oikealla ja tauko tilanneruudun alla. Enterin vieressä on johtajalla KIIKARI ja
-suuntaajalla suuntauksen aikana NOPEA (Shift). J/K:ta ei tarvita, koska luvut ja korjaukset ovat kymmenissä.
-Näppäinohjeriviä ei puhelimella näytetä, ja numeropikanäppäimiä ei ole: komento valitaan nuolilla, ja uusi
-harjoitus aloitetaan taukovalikosta. Nappien kuvat ovat Kenneyn Mobile Controls -paketista (`assets/kosketus/`). Suuntaajan kupla
+NOPEA (Shift) silloin, kun pöytäkirja on auki, ja suuntaajalla NOPEA suuntauksen aikana. J/K:ta ei tarvita.
+Näppäinohjeriviä ei puhelimella näytetä, ja uusi harjoitus aloitetaan taukovalikosta. Nappien kuvat ovat Kenneyn Mobile Controls -paketista (`assets/kosketus/`). Suuntaajan kupla
 siirtyy kosketustilassa oikeaan yläkulmaan nuoliristin tieltä. Työpöydällä napit saa näkyviin: `godot ./ -- --kosketus`.
 
 ## Turvallisuusrikkeet
@@ -67,7 +68,7 @@ tools/testit/tarkista.sh                                        # skriptit, tauk
 godot ./ -- --lapipeli=johtaja --kuvat=/tmp/vaiheet             # koko harjoitus läpi, kuva jokaisesta vaiheesta
 godot ./ -- --taukotesti                                        # taukovalikko
 godot ./ -- --kosketustesti                                     # puhelimen kosketusnapit
-godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta (--kirja: johtajan vihko auki)
+godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta (--kirja: johtajan pöytäkirja auki)
 godot ./ -- --mittaa=5                                          # ruutuaika, piirtokutsut, hahmojen asennonlaskenta
 ```
 
