@@ -85,8 +85,6 @@ func _shot_mode() -> void:
 			game.call("advance")
 			await get_tree().process_frame
 		game.call("choose", role)
-		if etene:
-			game.call("toggle_muffs")  # kuulosuojaimet päähän, muuten ensimmäinen laukaus on rike
 	var _komento_i := 0
 	if etene:  # painaa toimintonäppäintä, jotta harjoitus etenee vaiheesta toiseen
 		var t0 := Time.get_ticks_msec()

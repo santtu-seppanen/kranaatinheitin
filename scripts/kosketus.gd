@@ -1,11 +1,9 @@
 extends CanvasLayer
 ## Kosketusohjaus puhelimelle: ruudun reunoille piirretyt napit painavat samoja toimintoja kuin näppäimet
 ## (Input.action_press), joten harjoituksen ja taukovalikon logiikka ei tiedä kosketuksesta mitään.
-## Näkyvissä on vain se, mitä vaihe tarvitsee: E ja tauko aina, nuolet valinnoissa ja suuntauksessa, muut
-## johtajan komennoissa ja suuntaajan ruuveilla. Napeissa on näppäimen nimi, joten vihjerivi pätee sellaisenaan.
+## Näkyvissä on vain se, mitä vaihe tarvitsee: vahvistus (Enter) ja tauko aina, nuolet valinnoissa ja suuntauksessa,
+## muut johtajan komennoissa ja suuntaajan ruuveilla. Napeissa on näppäimen nimi, joten vihjerivi pätee sellaisenaan.
 ## Näkyy vain kosketusnäytöllä (tai `--kosketus`).
-
-const MG := preload("res://scripts/mg_draw.gd")
 
 var main: Node  # main.gd: game ja _tauko luetaan sieltä
 var _view: Control
@@ -33,7 +31,8 @@ func _process(_delta: float) -> void:
 	_view.queue_redraw()
 
 
-## Napit tämän hetken vaiheen mukaan.
+## Napit tämän hetken vaiheen mukaan. Oikealla iso vahvistusnappi ja sen ympärillä kaarella pienet napit, kukin
+## aina samalla paikallaan (J, K, Shift, kiikari); vasemmalla nuoliristi.
 func _asettele() -> void:
 	var s := _view.size
 	var k := s.y / 720.0
@@ -45,29 +44,29 @@ func _asettele() -> void:
 	var ruuvit := not johtaja and phase in ["kasky", "suuntaus"]
 	if game != null:
 		game.kosketus = true
-	if game != null and game.get("_keys") != null:  # vihjerivi napit väliin
-		game._keys.left = 280 * k
-		game._keys.right = 352 * k
+		if game.get("_keys") != null:  # vihjerivi nappien väliin
+			game._keys.left = 260 * k
+			game._keys.right = 320 * k
 	_napit.clear()
-	_napit.append(["esc", Rect2(14 * k, 142 * k, 72 * k, 60 * k)])  # tilanneruudun alla
-	_napit.append(["interact", Rect2(s.x - 164 * k, s.y - 164 * k, 150 * k, 150 * k)])
+	_napit.append(["esc", Rect2(18 * k, 142 * k, 64 * k, 64 * k)])  # tilanneruudun alla
+	var e := Vector2(s.x - 100 * k, s.y - 100 * k)
+	_napit.append(["interact", Rect2(e - Vector2(75, 75) * k, Vector2(150, 150) * k)])
 	if tauko or phase == "rooli" or komento or ruuvit:
-		var c := Vector2(136 * k, s.y - 136 * k)  # nuoliristi
-		var n := 86 * k
+		var c := Vector2(150 * k, s.y - 150 * k)  # nuoliristi: palojen kärjet kohti keskustaa
+		var n := 92 * k
 		for p: Array in [["forward", Vector2(0, -1)], ["back", Vector2(0, 1)], ["left", Vector2(-1, 0)], ["right", Vector2(1, 0)]]:
-			_napit.append([p[0], Rect2(c + p[1] * n - Vector2(n, n) * 0.47, Vector2(n, n) * 0.94)])
+			_napit.append([p[0], Rect2(c + p[1] * n * 0.56 - Vector2(n, n) * 0.5, Vector2(n, n))])
 	if tauko:
 		return
-	var pieni := func(sarake: int, rivi: int) -> Rect2:  # 2×2-ruudukko E:n vasemmalla puolella
-		return Rect2(s.x - (172 + 86 * (sarake + 1)) * k, s.y - (14 + 76 + 84 * rivi) * k, 80 * k, 76 * k)
-	if phase in ["varustus", "pystytys", "havainto_info", "kasky", "havainto", "ammunta"]:
-		_napit.append(["bell", pieni.call(0, 0)])
+	var kaari := func(kulma: float) -> Rect2:
+		var p := e + Vector2.from_angle(deg_to_rad(kulma)) * 160 * k
+		return Rect2(p - Vector2(40, 40) * k, Vector2(80, 80) * k)
 	if (komento and phase == "kasky") or (ruuvit and phase == "suuntaus"):
-		_napit.append(["sprint", pieni.call(1, 0)])
-		_napit.append(["punch", pieni.call(1, 1)])
-		_napit.append(["kick", pieni.call(0, 1)])
+		_napit.append(["punch", kaari.call(180.0)])
+		_napit.append(["kick", kaari.call(210.0)])
+		_napit.append(["sprint", kaari.call(240.0)])
 	if johtaja and phase in ["kasky", "havainto"]:
-		_napit.append(["jump", Rect2(s.x - 164 * k, s.y - 254 * k, 150 * k, 80 * k)])
+		_napit.append(["jump", kaari.call(270.0)])
 
 
 func _input(ev: InputEvent) -> void:
@@ -124,6 +123,18 @@ func _esc(alas: bool) -> void:
 	Input.parse_input_event(e)
 
 
+const KUVAT := {"forward": "dpad_element_north", "back": "dpad_element_south", "left": "dpad_element_west",
+	"right": "dpad_element_east"}
+var _kuvat := {}
+
+
+## Kenneyn Mobile Controls -kuvat (assets/kosketus, CC0): nuoliristin palat ja pyöreä nappi korostuksineen.
+func _kuva(nimi: String) -> Texture2D:
+	if not _kuvat.has(nimi):
+		_kuvat[nimi] = load("res://assets/kosketus/%s.png" % nimi)
+	return _kuvat[nimi]
+
+
 func _piirra() -> void:
 	var k := _view.size.y / 720.0
 	var font := ThemeDB.fallback_font
@@ -131,14 +142,27 @@ func _piirra() -> void:
 		var a: String = n[0]
 		var r: Rect2 = n[1]
 		var alhaalla := a in _sormet.values()
-		MG.box(_view, r, Color(0.95, 0.85, 0.4, 0.45) if alhaalla else Color(0.07, 0.08, 0.06, 0.55), int(14 * k), 0,
-			Color(0.8, 0.75, 0.45, 0.8), 2)
-		var teksti: String = {"esc": "II", "forward": "↑", "back": "↓", "left": "←", "right": "→"}.get(a, "")
-		if teksti == "":
-			teksti = Settings.action_key(a)
-		var koko := int((40 if a == "interact" or teksti.length() <= 2 else 18) * k)
-		if a != "interact" and teksti.length() > 5:  # "Välilyönti": pienempi, mahtuu nappiin
-			koko = int(15 * k)
+		var pohja: String = KUVAT.get(a, "button_circle")
+		var vari := Color(1.25, 1.25, 1.25, 0.95) if alhaalla else Color(1, 1, 1, 0.8)
+		_view.draw_texture_rect(_kuva(pohja), r, false, vari)
+		if alhaalla:
+			_view.draw_texture_rect(_kuva(pohja + "_highlight"), r, false)
+		if KUVAT.has(a):  # kuvan oma nuoli on pieni ja himmeä: selvä valkoinen kolmio päälle
+			var suunta: Vector2 = {"forward": Vector2.UP, "back": Vector2.DOWN, "left": Vector2.LEFT, "right": Vector2.RIGHT}[a]
+			var c := r.get_center() + suunta * r.size.x * 0.06
+			var p := suunta * r.size.x * 0.16
+			var q := Vector2(-p.y, p.x)
+			_view.draw_colored_polygon(PackedVector2Array([c + p, c - p * 0.6 + q, c - p * 0.6 - q]), Color(0.97, 0.95, 0.88, 0.95))
+			continue
+		if a == "esc":
+			_view.draw_texture_rect(_kuva("icon_pause"), r.grow(-r.size.x * 0.24), false, Color(0.97, 0.95, 0.88))
+			continue
+		var teksti := Settings.action_key(a)
+		var koko := int((30 if a == "interact" else 26) * k)
 		var w := font.get_string_size(teksti, HORIZONTAL_ALIGNMENT_LEFT, -1, koko).x
+		var mahtuu := r.size.x * 0.78
+		if w > mahtuu:  # pitkä nimi (Välilyönti) pienemmällä, mahtuu ympyrään
+			koko = int(koko * mahtuu / w)
+			w = font.get_string_size(teksti, HORIZONTAL_ALIGNMENT_LEFT, -1, koko).x
 		_view.draw_string(font, r.get_center() + Vector2(-w * 0.5, koko * 0.35), teksti, HORIZONTAL_ALIGNMENT_LEFT, -1,
 			koko, Color(0.97, 0.95, 0.88))

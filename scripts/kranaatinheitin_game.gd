@@ -11,7 +11,7 @@ extends CanvasLayer
 ## ("Lataan kaksi kertaa nollannella"); NPC:t toistavat joskus väärin (korjaus: sama komento uudelleen). Suuntaaja suuntaa kollimaattorilla: risti ja
 ## apukeppi yhtä kaukana laatan keskustasta (sight_picture). Jokaisen sarjan (1–3 laukausta) jälkeen cutscene maaliin:
 ## osumat yksi kerrallaan, kaatuneet hahmot ja suuntauksen tarkkuus.
-## Turvallisuusrikkeet (lataus ennen kuin heitin on suunnattu, laukaus ilman kuulosuojaimia, suunta turvakulman ulkopuolelle) keskeyttävät.
+## Turvallisuusrikkeet (lataus ennen kuin heitin on suunnattu, suunta turvakulman ulkopuolelle) keskeyttävät.
 ## Komentosanat ja piiruluvut ovat pelin omia (docs/peli.md), eivät ammuntataulukoita.
 ## Akselit: heitin origossa, -Z = maalin suunta ja kaikkien hahmojen etusuunta, +X oikealle. Suunta piiruina (6000 = täysi ympyrä):
 ## BASE_S = -Z, suurempi = oikealle. Korotus piiruina, kantama pelin omalla kaavalla range_of (panoksen mukaan).
@@ -161,7 +161,6 @@ var _cam_fov := 50.0
 var _kiikari_hold := false  # kiikari silmillä (johtaja pitää hyppynäppäintä pohjassa)
 var _wear_muffs := false  # pelaajan kuulosuojaimet päässä
 var _rike := ""
-var _uniform := false  # pelaajan hahmo maastopuvussa
 var _sign_root: Node3D
 var _sign_plate: Node3D
 
@@ -998,10 +997,8 @@ func _round() -> Node3D:
 
 # --- Hahmot ----------------------------------------------------------------------------------------------------
 
-func _look(r: String, uniform := true) -> Dictionary:
+func _look(r: String) -> Dictionary:
 	var me := r == role or r == "pelaaja"
-	if me and not uniform:
-		return Looks.player()  # oma asu ennen varusvarastoa
 	var base: Dictionary = RESERVISTS.get(r, RESERVISTS.suuntaaja).duplicate()
 	if me:
 		base = {"skin": Color(1.0, 0.92, 0.84), "hair": "Hair_Buzzed", "hair_color": Looks.PLAYER_HAIR, "height": 1.8, "belly": 0.75,
@@ -1019,8 +1016,7 @@ func _build_people() -> void:
 func _spawn(r: String) -> void:
 	if _people.has(r):
 		_people[r].queue_free()
-	var mine := r == role or r == "pelaaja"
-	var ch: Node3D = Looks.make(_stage, _look(r, _uniform or not mine))
+	var ch: Node3D = Looks.make(_stage, _look(r))
 	ch.name = r
 	ch.set_meta("rooli", r)
 	for lr in ["_l", "_r"]:
@@ -1029,8 +1025,7 @@ func _spawn(r: String) -> void:
 	ch.position = sp[0]
 	ch.rotation.y = sp[1]
 	_people[r] = ch
-	if not mine or _uniform:
-		_dress(ch, r)
+	_dress(ch, r)
 	if r == "lataaja":
 		_kneel.call_deferred(ch)
 	else:
@@ -1176,8 +1171,8 @@ func _give_binoculars() -> void:
 
 const INTRO := [
 	"Tervetuloa kertaukseen! Kertaus on kuin luokkakokous, mutta kypärä päässä.",
-	"Varusvarastosta: M91-maastopuku, kypärä ja kuulosuojaimet. Takasin ne tuuaan, ei oo lahja.",
-	"Suojaimet päähän ennen ku mikään paukkuu. Ilman niitä ei ammuta, ei edes Kainuussa.",
+	"M91 päällä ja kypärä päässä, hyvä. Suojaimet saa kaulalle, päähän ne laitetaan käskystä.",
+	"Suojaimet roikkuu kaulalla, kunnes käsken. Ilman niitä ei ammuta, ei edes Kainuussa.",
 ]
 
 
@@ -1291,11 +1286,9 @@ func _read_input(delta: float) -> void:
 	if esc_new and esc_tauko:
 		tauko.emit()
 		return
-	if esc_new or Input.is_action_just_pressed("mount"):
+	if esc_new:
 		_finish(true)
 		return
-	if Input.is_action_just_pressed("bell"):
-		toggle_muffs()
 	_kiikari_hold = Input.is_action_pressed("jump") and role == "johtaja" and phase in ["kasky", "havainto"]
 	match phase:
 		"varustus", "pystytys", "havainto_info", "tulos", "rike":
@@ -1372,10 +1365,6 @@ func advance() -> void:
 	match phase:
 		"varustus":
 			_line += 1
-			if _line == 1:
-				_uniform = true
-				_spawn_player_uniform()
-				Sfx.play("cloth", -2.0)
 			if _line < INTRO.size():
 				_say("valvoja", INTRO[_line], 6.0)
 			else:
@@ -1399,17 +1388,15 @@ func advance() -> void:
 			_finish(false)
 
 
-func toggle_muffs() -> void:
-	_wear_muffs = not _wear_muffs
+## Vääpeli komentaa suojaimet päähän ensimmäisen maalin alussa (kovapanosammunta alkaa); pelaaja ei pue niitä itse.
+func muffs_on() -> void:
+	if _wear_muffs:
+		return
+	_wear_muffs = true
 	for r in [role, "pelaaja"]:
 		if _earmuffs.has(r) and is_instance_valid(_earmuffs[r]):
 			_earmuffs[r].visible = _wear_muffs
 	Sfx.play("cloth", -6.0, 1.2)
-
-
-## Varusvarasto: pelaajan hahmo vaihtuu omasta asusta maastopukuun (kypärä, suojaimet kädessä kunnes Q).
-func _spawn_player_uniform() -> void:
-	_spawn("pelaaja" if role == "" else role)
 
 
 var _parts_shown := 0
@@ -1466,6 +1453,9 @@ func _start_target() -> void:
 	val_e = roundf(e_for(t.est_r, val_p) / 10.0) * 10.0
 	_misload = false
 	_misread = false
+	if not _wear_muffs:  # ensimmäinen maali: vääpeli komentaa suojaimet päähän koko ryhmälle
+		_say("valvoja", "Kovapanosammunta alkaa, suojatkaa kuulonne!", 4.0)
+		muffs_on()
 	_narrate("Maali %d/3: %s. Kartalta suunta n. %s, etäisyys n. %d m (panos %d riittää)." % [target_i + 1, t.desc, suunta_text(t.est_s), int(t.est_r), int(t.p)], 99.0)
 	_set_cam("wide")
 	if role == "suuntaaja":
@@ -1864,10 +1854,10 @@ func repeat() -> void:
 func _step_text() -> String:
 	match _lay_step:
 		0:
-			return "1/3 Rummut: aseta suuntaimeen sivu %s (←→) ja koro %d (↑↓). Shift nopea. E = valmis." % [suunta_text(ordered_s), int(ordered_e)]
+			return "1/3 Rummut: aseta suuntaimeen sivu %s (←→) ja koro %d (↑↓). Shift nopea. %s = valmis." % [suunta_text(ordered_s), int(ordered_e), Settings.action_key("interact")]
 		1:
-			return "2/3 Suuntaa: käännä putkea ←→, kunnes risti ja apukeppi ovat yhtä kaukana laatan keskustasta. Shift hidas. E = valmis."
-	return "3/3 Kuplat: tuo kupla keskelle (↑↓ koro, ←→ sivu, Shift hidas). E = VALMIS."
+			return "2/3 Suuntaa: käännä putkea ←→, kunnes risti ja apukeppi ovat yhtä kaukana laatan keskustasta. Shift hidas. %s = valmis." % Settings.action_key("interact")
+	return "3/3 Kuplat: tuo kupla keskelle (↑↓ koro, ←→ sivu, Shift hidas). %s = VALMIS." % Settings.action_key("interact")
 
 
 ## E suuntauksessa: seuraava vaihe, viimeinen on VALMIS.
@@ -1975,9 +1965,6 @@ func report_ready() -> void:
 
 func _try_fire() -> void:
 	if _done or not _valmis or not _fire_wanted or phase == "ammunta":
-		return
-	if not _wear_muffs:
-		_rikos("Laukaus ilman kuulosuojaimia")
 		return
 	phase = "ammunta"
 	_fire_wanted = false
@@ -2877,7 +2864,6 @@ func _rikos(why: String) -> void:
 	_people.valvoja.rotation.y = 0.6
 	_people.valvoja.play("Idle_Talking", 0.2)
 	var line := "Kuka käski lataamaan? Täällä ei ladata omasta päästä!" if why.begins_with("Lataus") else \
-		"Suojaimet päähän! Korvat on sulla vain kaks, eikä varusvarastossa oo uusia." if why.contains("kuulosuoj") else \
 		"Turvakulma on punainen syystä! Rinteen takana on Kuhmon tie ja mustikkamättäät."
 	_say("valvoja", line, 99.0)
 	_set_cam("rike")
@@ -3561,27 +3547,24 @@ func _update_cam(delta: float) -> void:
 # --- Ruutu ----------------------------------------------------------------------------------------------------
 
 func _update_hint() -> void:
-	var muff := "%s kuulosuojaimet %s" % [Settings.cap("bell"), "pois" if _wear_muffs else "päähän"]
-	var quit := "%s %s" % [Settings.cap("mount"), "alusta" if alone else "lopeta"]
-	if esc_tauko:
-		quit += "   Esc tauko"
+	var quit := "Esc tauko" if esc_tauko else "Esc lopeta"
 	var t := ""
 	match phase:
 		"varustus":
-			t = "%s jatka   %s   %s" % [Settings.cap("interact"), muff, quit]
+			t = "%s jatka   %s" % [Settings.cap("interact"), quit]
 		"rooli":
 			t = "%s [1/2] valitse   %s valitse rooli   %s" % [Settings.pair("forward", "back"), Settings.cap("interact"), quit]
 		"pystytys":
-			t = ("%s tasaa kuplat   %s   %s" % [Settings.cap("interact"), muff, quit]) if _parts_shown >= 5 else "%s   %s" % [muff, quit]
+			t = ("%s tasaa kuplat   %s" % [Settings.cap("interact"), quit]) if _parts_shown >= 5 else quit
 		"havainto_info":
-			t = "%s komentoon   %s   %s" % [Settings.cap("interact"), muff, quit]
+			t = "%s komentoon   %s" % [Settings.cap("interact"), quit]
 		"kasky", "havainto", "ammunta":
 			if role == "johtaja":
-				t = "%s [1–0] komento   %s luku ±10 (panos ±1)   %s ±1   %s suunnan satoja ±1   %s anna   %s kiikari   %s   %s" % [
+				t = "%s [1–0] komento   %s luku ±10 (panos ±1)   %s ±1   %s suunnan satoja ±1   %s anna   %s kiikari   %s" % [
 					Settings.pair("forward", "back"), Settings.pair("left", "right"), Settings.cap("sprint"), Settings.pair("punch", "kick"),
-					Settings.cap("interact"), Settings.cap("jump"), muff, quit]
+					Settings.cap("interact"), Settings.cap("jump"), quit]
 			else:
-				t = "%s toista komento   %s   %s" % [Settings.cap("interact"), muff, quit]
+				t = "%s toista komento   %s" % [Settings.cap("interact"), quit]
 		"suuntaus":
 			t = ["←→ sivu  ↑↓ koro   %s nopea   %s seuraava   %s", "←→ käännä putkea   %s hidas   %s seuraava   %s", "kupla keskelle: ↑↓ koro  ←→ sivu   %s hidas   %s VALMIS   %s"][_lay_step] % [
 				Settings.cap("sprint"), Settings.cap("interact"), quit]
@@ -3810,11 +3793,9 @@ func _draw_status(s: Vector2, k: float) -> void:
 	MG.box(_view, r, Color(0.07, 0.08, 0.06, 0.85), int(10 * k), int(4 * k), Color(0.6, 0.6, 0.45), 1)
 	var t: Dictionary = TARGETS[mini(target_i, TARGETS.size() - 1)]
 	var rows := ["MAALI %d/3: %s" % [mini(target_i + 1, 3), String(t.id).to_upper()], "Laukauksia: %d   Aika: %d s" % [_shots, int(_tt)],
-		("Suojaimet: PÄÄSSÄ" if _wear_muffs else "Suojaimet: EI PÄÄSSÄ!"), "Pisteet nyt: %d" % int(score())]
+		"Pisteet nyt: %d" % int(score())]
 	for i in rows.size():
 		var col := Color(0.95, 0.93, 0.85)
-		if i == 2:
-			col = Color(0.5, 1.0, 0.5) if _wear_muffs else Color(1.0, 0.4, 0.3)
 		_view.draw_string(font, r.position + Vector2(12 * k, (24 + i * 24) * k), rows[i], HORIZONTAL_ALIGNMENT_LEFT, -1, int(16 * k), col)
 
 

@@ -9,3 +9,5 @@
   Characters ja Universal Animation Library, **CC0** (lisenssit kansiossa `assets/characters/`).
 - Äänet: CC0- ja public domain -äänitteitä OpenGameArtista, Kenneyltä ja Wikimedia Commonsista
   (lähteet: `assets/sounds/LICENSE.md`).
+- Kosketusnappien kuvat (`assets/kosketus/`): [Kenney](https://kenney.nl) — Mobile Controls 1.0
+  ([OpenGameArt](https://opengameart.org/content/onscreen-controls-8-styles)), **CC0** (lisenssi kansiossa).
