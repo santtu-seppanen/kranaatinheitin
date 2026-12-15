@@ -3,6 +3,8 @@
 Kevyen kranaatinheittimen kertausharjoitus: reserviläinen astuu Kainuun kankaalle, valitsee roolin
 (heittimenjohtaja tai suuntaaja) ja ampuu kolme tulitehtävää. Peli alkaa suoraan heittimeltä.
 
+Pelaa selaimessa: https://santtu-seppanen.github.io/kranaatinheitin/
+
 Peli on Godot 4.7 -projekti. Käynnistys:
 
 ```sh
