@@ -77,3 +77,11 @@ Käynnistyksen rakennusvaiheet saa näkyviin diagnostiikka-ajossa (`LATAUS`-rivi
 - M91-maastokuvio on valmis kuva `assets/characters/maastokuvio.png` (`tools/tee_maastokuvio.gd`); paistaminen
   GDScriptillä vei ~90 ms joka käynnistyksessä.
 - Hahmojen rakennus: 400 ms → 136 ms.
+
+## Räjähdys ja viholliset
+
+- Räjähdys (`_explosion`): välähdys, nouseva oranssi tulipallo ja tulipatsas tummine ytimineen, multapatsas,
+  pölyrengas, kipinät, sirpaleet ja paksut tummanharmaat savupilvet, jotka ajautuvat tuulen (`_tuuli`) mukana.
+- Vihollishahmo (`_build_jokko`): khakinruskea asu, sinelli, makuurulla, SSh-40-tyylinen kypärä ja pitkä kivääri;
+  yhdistetty yhdeksi verkoksi (kolme versiota). Liike `_step_viholliset`: kävely ryhmän alueella, vain ammuttavan ja
+  seuraavan maalin hahmot.

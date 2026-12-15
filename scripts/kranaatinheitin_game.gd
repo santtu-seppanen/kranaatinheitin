@@ -146,6 +146,22 @@ var _held: Node3D  # kranaatti lataajan käsissä
 var _flying: Array = []  # [solmu, alku, loppu, t, kesto, s, r]
 var _props: Array = []  # per maali: {"barrels": [...], "sheet": [...]}
 var _debris: Array = []  # [solmu, nopeus, pyöriminen, ikä, kesto, maassa]
+## Tuuli (m/s, vaakatasossa): arvotaan joka tulitehtävälle. Siirtää osumaa (lentoaikana kranaatti ajautuu) ja kuljettaa
+## räjähdysten savua; pysyy samana koko tehtävän, joten korjaukset kumoavat sen.
+var _tuuli := Vector3(0.9, 0, 0.3)
+const TUULI_AJO := 2.2  # osuman siirtymä (m) tuulen m/s kohden
+
+
+func tuuli_teksti() -> String:
+	var v := Vector2(_tuuli.x, _tuuli.z)
+	if v.length() < 0.5:
+		return "Tuuli: tyyntä"
+	# Mistä tuulee heittimeltä katsoen (eteen = -Z): sivulta tai edestä/takaa.
+	var mista := -v.normalized()
+	var puoli := "oikealta" if mista.x > 0.38 else ("vasemmalta" if mista.x < -0.38 else ("edestä" if mista.y < 0.0 else "takaa"))
+	return "Tuuli: %d m/s %s" % [int(roundf(v.length())), puoli]
+
+
 var _puffs: Array = []  # [solmu, materiaali, ikä, kesto, kasvu, nopeus, alkukoko, alfa, väri alussa, väri lopussa, vastus, myöhäinen hiipuminen]
 var _streaks: Array = []  # kipinäviirut [solmu, materiaali, nopeus, ikä, kesto]
 var _flash: OmniLight3D
@@ -198,7 +214,7 @@ var _keppi: Node3D
 var _scope_eye := Vector3.ZERO
 var _q := 15.0  # laatan ja kepin näennäinen kulmaväli (piirua) tässä suuntauksessa
 # Vihollisryhmät (maalin indeksi -> pahvihahmot) ja sarjan cutscene.
-var _jokot: Array = []  # per maali: [solmu, kaatunut]
+var _jokot: Array = []  # per maali: [solmu, kaatunut, kohde, odotus]
 var _series: Array = []  # tämän sarjan osumat [paikka, käsketty piste]
 var _series_log: Array = []  # kaikki sarjat (testi ja tulos): {target, rounds, fallen, total, cmd_miss, acc}
 var _cut_t := 0.0
@@ -657,7 +673,7 @@ func _build_forest() -> void:
 		_stage.add_child(mmi)
 
 
-## Maalit rinteessä: vihollisryhmä (kuusi pahvista kokohahmomaalia JOKOT, kaatuvat osumasta kuten ampumaradalla) ja maamerkki
+## Maalit rinteessä: vihollisryhmä (kuusi hahmomaalia JOKOT, liikkuvat maastossa ja kaatuvat osumasta) ja maamerkki
 ## ryhmän takana: puupino, tynnyriryhmä tai pressutaulu renkaineen kohti asemaa.
 func _build_targets() -> void:
 	for t: Dictionary in TARGETS:
@@ -672,7 +688,7 @@ func _build_targets() -> void:
 			var w := root.to_global(off)
 			j.position = off + Vector3(0, _h(w.x, w.z) - root.position.y, 0)
 			j.rotation.y = (i % 3 - 1) * 0.12
-			group.append([j, false])
+			group.append([j, false, off, rng.randf_range(0.0, 3.0)])  # [solmu, kaatunut, kohde (paikallinen), odotus]
 		_jokot.append(group)
 		var prop := Node3D.new()
 		prop.position = Vector3(0, 0, -10.0)  # maamerkki ryhmän takana
@@ -776,39 +792,37 @@ func _build_jokko(parent: Node3D, i: int) -> Node3D:
 		valmis.material_override = B.vcol_srgb_mat()
 		body.add_child(valmis)
 		return j
-	var cloth := Color(0.36, 0.4, 0.3).darkened(0.05 * (i % 3))
-	var dark := cloth.darkened(0.25)
-	var leather := Color(0.3, 0.2, 0.1)
+	# Vanhan neuvostotyylin jalkaväkimies: khakinruskea asu ja polviin ulottuva sinelli, saappaat, olan yli kierretty
+	# makuurulla, pyöreä SSh-40-tyylinen kypärä ja pitkä kivääri. Pelin oma tyylitelty hahmo.
+	var cloth := Color(0.47, 0.42, 0.28).darkened(0.06 * (i % 3))
+	var coat := Color(0.4, 0.37, 0.3).darkened(0.05 * (i % 3))
+	var dark := cloth.darkened(0.28)
+	var leather := Color(0.28, 0.18, 0.1)
 	var skin := Color(0.85, 0.66, 0.52)
-	var steel := Color(0.14, 0.15, 0.13)
+	var helmet := Color(0.28, 0.33, 0.22)
 	for sx in [-1.0, 1.0]:
-		B.mesh(body, B.boxm(Vector3(0.12, 0.12, 0.28)), Vector3(sx * 0.1, 0.06, 0.05), Color(0.06, 0.05, 0.04))  # saappaat
-		B.mesh(body, B.cyl(0.062, 0.07, 0.8, 10), Vector3(sx * 0.1, 0.52, 0.0), dark)  # lahkeet
-		B.mesh(body, B.sphere(0.07, 10), Vector3(sx * 0.1, 0.9, 0.0), dark)
-		B.tube(body, Vector3(sx * 0.235, 1.42, 0.0), Vector3(sx * 0.27, 1.18, 0.1), 0.05, cloth)  # olkavarret
-		B.tube(body, Vector3(sx * 0.27, 1.18, 0.1), Vector3(sx * 0.1 if sx < 0.0 else -0.04, 1.28 if sx < 0.0 else 1.42, 0.28), 0.042, cloth)  # kyynärvarret
+		B.mesh(body, B.boxm(Vector3(0.12, 0.3, 0.26)), Vector3(sx * 0.1, 0.15, 0.04), Color(0.07, 0.06, 0.05))  # saappaanvarret
+		B.mesh(body, B.cyl(0.062, 0.068, 0.5, 10), Vector3(sx * 0.1, 0.55, 0.0), dark)  # housut
+		B.tube(body, Vector3(sx * 0.235, 1.42, 0.0), Vector3(sx * 0.27, 1.18, 0.1), 0.055, coat)  # olkavarret
+		B.tube(body, Vector3(sx * 0.27, 1.18, 0.1), Vector3(sx * 0.1 if sx < 0.0 else -0.04, 1.28 if sx < 0.0 else 1.42, 0.28), 0.046, coat)  # kyynärvarret
 		B.mesh(body, B.sphere(0.045, 8), Vector3(sx * 0.1 if sx < 0.0 else -0.04, 1.28 if sx < 0.0 else 1.42, 0.29), skin)  # kädet
-		B.mesh(body, B.sphere(0.07, 10), Vector3(sx * 0.24, 1.44, 0.0), cloth)  # olkapäät
-	B.mesh(body, B.boxm(Vector3(0.4, 0.5, 0.22)), Vector3(0, 1.2, 0), cloth)  # vartalo
-	B.mesh(body, B.boxm(Vector3(0.42, 0.07, 0.24)), Vector3(0, 0.95, 0), leather)  # vyö
-	B.mesh(body, B.boxm(Vector3(0.06, 0.07, 0.03)), Vector3(0, 0.95, 0.125), Color(0.75, 0.65, 0.3))  # solki
-	for sx in [-1.0, 1.0]:  # rintataskut ja ristikkäiset hihnat
-		B.mesh(body, B.boxm(Vector3(0.11, 0.1, 0.03)), Vector3(sx * 0.1, 1.28, 0.115), dark)
-	B.tube(body, Vector3(-0.17, 1.42, 0.115), Vector3(0.17, 0.98, 0.115), 0.018, leather)
-	B.tube(body, Vector3(0.17, 1.42, 0.115), Vector3(-0.17, 0.98, 0.115), 0.018, leather)
-	B.mesh(body, B.boxm(Vector3(0.3, 0.4, 0.14)), Vector3(0, 1.22, -0.18), dark)  # reppu
-	B.mesh(body, B.cyl(0.07, 0.07, 0.04, 12), Vector3(0.0, 1.0, -0.28), Color(0.28, 0.3, 0.22), Vector3(90, 0, 0))  # tuluskuppi
+		B.mesh(body, B.sphere(0.075, 10), Vector3(sx * 0.24, 1.44, 0.0), coat)  # olkapäät
+	B.mesh(body, B.boxm(Vector3(0.42, 0.52, 0.24)), Vector3(0, 1.2, 0), coat)  # sinellin yläosa
+	B.mesh(body, B.cyl(0.21, 0.27, 0.5, 12), Vector3(0, 0.72, 0), coat)  # sinellin helma polviin
+	B.mesh(body, B.boxm(Vector3(0.44, 0.07, 0.26)), Vector3(0, 0.95, 0), leather)  # vyö
+	B.mesh(body, B.boxm(Vector3(0.06, 0.07, 0.03)), Vector3(0, 0.95, 0.135), Color(0.6, 0.55, 0.3))  # solki
+	var rulla := B.mesh(body, B.cyl(0.06, 0.06, 0.72, 10), Vector3(0, 1.26, 0.0), Color(0.36, 0.33, 0.26))  # makuurulla olan yli
+	rulla.rotation = Vector3(0, 0, 0.85)
+	B.mesh(body, B.boxm(Vector3(0.26, 0.3, 0.12)), Vector3(0, 1.15, -0.18), cloth.darkened(0.15))  # selkäreppu
 	B.mesh(body, B.cyl(0.05, 0.05, 0.1, 10), Vector3(0.2, 0.98, -0.1), Color(0.3, 0.32, 0.2))  # kenttäpullo
 	B.mesh(body, B.cyl(0.045, 0.05, 0.08, 8), Vector3(0, 1.49, 0.0), skin)  # kaula
 	B.mesh(body, B.sphere(0.105, 14), Vector3(0, 1.6, 0.01), skin)  # pää
-	B.mesh(body, B.sphere(0.135, 14), Vector3(0, 1.66, 0.0), steel.lerp(cloth, 0.35)).scale = Vector3(1.0, 0.82, 1.08)  # kypärä
-	B.mesh(body, B.cyl(0.165, 0.165, 0.016, 18), Vector3(0, 1.63, 0.015), steel.lerp(cloth, 0.35))  # lieri
+	B.mesh(body, B.sphere(0.14, 14), Vector3(0, 1.655, -0.005), helmet).scale = Vector3(1.0, 0.9, 1.05)  # SSh-40-kypärä
+	B.mesh(body, B.cyl(0.152, 0.152, 0.012, 18), Vector3(0, 1.62, 0.0), helmet.darkened(0.15))  # kapea lieri
 	B.mesh(body, B.boxm(Vector3(0.05, 0.016, 0.01)), Vector3(-0.035, 1.605, 0.1), Color(0.1, 0.07, 0.05))  # kulmat
 	B.mesh(body, B.boxm(Vector3(0.05, 0.016, 0.01)), Vector3(0.035, 1.605, 0.1), Color(0.1, 0.07, 0.05))
-	B.tube(body, Vector3(0.12, 1.12, 0.2), Vector3(-0.12, 1.55, 0.34), 0.022, Color(0.4, 0.27, 0.13))  # kiväärin puuosa
-	B.tube(body, Vector3(-0.04, 1.4, 0.3), Vector3(-0.16, 1.7, 0.4), 0.014, steel)  # piippu
-	for sx in [-0.22, 0.22]:  # maalitelineen tukijalat taakse (hahmo seisoo kaatuvalla alustalla)
-		B.tube(body, Vector3(sx, 0.5, -0.1), Vector3(sx, 0.0, -0.45), 0.02, Color(0.42, 0.32, 0.2))
+	B.tube(body, Vector3(0.14, 1.08, 0.2), Vector3(-0.14, 1.6, 0.36), 0.022, Color(0.38, 0.24, 0.12))  # pitkä kivääri: tukki
+	B.tube(body, Vector3(-0.06, 1.46, 0.3), Vector3(-0.2, 1.8, 0.43), 0.013, Color(0.12, 0.12, 0.11))  # piippu
 	# Hahmomaali kaatuu yhtenä kappaleena, joten sen n. 35 palaa yhdistetään yhdeksi verkoksi: 18 maalia
 	# (kolme maalia x kuusi) oli 630 solmua ja piirtokutsua, nyt 18.
 	B.merge(body)
@@ -1573,6 +1587,7 @@ func _start_target() -> void:
 	_npc_bracket = Vector2.ZERO
 	_est_s = t.s + snappedf(rng.randf_range(-EST_SIVU, EST_SIVU), 10.0)
 	_est_r = t.r + snappedf(rng.randf_range(-EST_MATKA, EST_MATKA), 10.0)
+	_tuuli = Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU) * rng.randf_range(0.0, 7.0)
 	if menetelma == "koord":
 		_ilmoita_tahystys()
 	val_s = _est_s
@@ -2106,6 +2121,7 @@ func _step_world(delta: float) -> void:
 			_flying.remove_at(i)
 			_impact(b)
 	_step_debris(delta)
+	_step_viholliset(delta)
 	for i in range(_puffs.size() - 1, -1, -1):
 		var pf: Array = _puffs[i]
 		pf[2] += delta
@@ -2126,6 +2142,38 @@ func _step_world(delta: float) -> void:
 	if _flash != null:
 		_flash_t -= delta
 		_flash.visible = _flash_t > 0.0
+
+
+## Viholliset liikkuvat maastossa: kävelevät rauhallisesti satunnaisiin paikkoihin ryhmänsä alueella (säde 16 m),
+## pysähtyvät hetkeksi ja jatkavat. Kaatuneet jäävät paikalleen. Vain maali, jota ammutaan (ja seuraava näkyvissä).
+const KAVELY := 1.1  # m/s
+
+
+func _step_viholliset(delta: float) -> void:
+	for ti in _jokot.size():
+		if ti < target_i or ti > target_i + 1:
+			continue
+		for jk: Array in _jokot[ti]:
+			if jk[1]:
+				continue
+			var n: Node3D = jk[0]
+			if jk[3] > 0.0:
+				jk[3] -= delta
+				continue
+			var kohde: Vector3 = jk[2]
+			var ero := kohde - n.position
+			ero.y = 0.0
+			if ero.length() < 0.3:
+				var a := rng.randf() * TAU
+				jk[2] = Vector3(cos(a), 0, sin(a)) * rng.randf_range(2.0, 16.0)
+				jk[3] = rng.randf_range(1.0, 5.0)
+				continue
+			var askel := ero.normalized() * minf(KAVELY * delta, ero.length())
+			n.position += askel
+			var w: Vector3 = (n.get_parent() as Node3D).to_global(n.position)
+			n.position.y = _h(w.x, w.z) - (n.get_parent() as Node3D).position.y
+			n.rotation.y = atan2(ero.x, ero.z)
+			n.get_child(0).position.y = absf(sin(_t * 7.0 + float(n.get_instance_id() % 7))) * 0.04  # askeleen nousu
 
 
 func _perp(v: Vector3) -> Vector3:
@@ -2411,6 +2459,12 @@ func _shoot() -> void:
 	var ensimmainen := _shots <= 1
 	var s_eff := tube_s + tilt * 0.9 + (rng.randfn(0.0, 4.0 * _spread) if ensimmainen else 0.0)
 	var r_eff := range_of(tube_e, heard_p) + (rng.randfn(0.0, 12.0 * _spread) if ensimmainen else 0.0)
+	# Tuuli: ajautuma ampumasuunnassa (pidentää/lyhentää) ja sivulle (piiruiksi etäisyyden mukaan).
+	var ta := (s_eff - BASE_S) * MIL
+	var eteen := Vector3(sin(ta), 0, -cos(ta))
+	var oik := Vector3(cos(ta), 0, sin(ta))
+	r_eff += _tuuli.dot(eteen) * TUULI_AJO
+	s_eff += (_tuuli.dot(oik) * TUULI_AJO / maxf(r_eff, 50.0)) / MIL
 	var to := ground_at(s_eff, r_eff)
 	_series.append([to, ground_at(ordered_s, range_of(ordered_e, ordered_p)), false])
 	var rnd := _round()
@@ -2820,14 +2874,20 @@ func _explosion(at: Vector3) -> void:
 	lt.parallel().tween_property(lamp, "light_color", Color(1.0, 0.45, 0.12), 0.25)
 	lt.tween_property(lamp, "light_energy", 0.0, 1.0).set_ease(Tween.EASE_OUT)
 	lt.tween_callback(lamp.queue_free)
-	var wind := Vector3(0.9, 0, 0.3)
+	var wind := _tuuli
 	# (1) Välähdys
 	_fx(at + Vector3(0, 0.8, 0), Color(1.0, 0.97, 0.85), Color(1.0, 0.8, 0.4), 2.6, 0.09, 4.0, Vector3.ZERO, true)
-	# (2) Tulipallo: kuumat ytimet ensin, laajenevat ja jäähtyvät.
-	for k in 11:
-		var dir := Vector3(rng.randf_range(-1, 1), rng.randf_range(0.3, 1.2), rng.randf_range(-1, 1)).normalized()
-		_fx(at + Vector3(0, 0.5, 0) + dir * 0.4, Color(1.0, 0.93, 0.6), Color(0.75, 0.16, 0.03), rng.randf_range(0.7, 1.1), rng.randf_range(0.3, 0.6),
-			rng.randf_range(2.2, 3.4), dir * rng.randf_range(4.0, 8.0), true, 5.0, true)
+	# (2) Tulipallo: kuumat ytimet laajenevat, nousevat patsaana ja jäähtyvät oranssista punaiseksi; tumma ydin sisällä.
+	for k in 18:
+		var dir := Vector3(rng.randf_range(-1, 1), rng.randf_range(0.4, 1.6), rng.randf_range(-1, 1)).normalized()
+		_fx(at + Vector3(0, 0.8, 0) + dir * 0.6, Color(1.0, 0.58, 0.16), Color(0.7, 0.14, 0.02), rng.randf_range(1.0, 1.6), rng.randf_range(0.5, 1.0),
+			rng.randf_range(3.0, 4.8), dir * rng.randf_range(5.0, 10.0) + Vector3(0, 3.0, 0), true, 3.0, true, 0.5)
+	for k in 6:  # nouseva tulipatsas
+		_fx(at + Vector3(rng.randf_range(-0.8, 0.8), 1.0 + k * 0.9, rng.randf_range(-0.8, 0.8)), Color(1.0, 0.5, 0.1), Color(0.55, 0.1, 0.02),
+			rng.randf_range(1.4, 2.0), rng.randf_range(0.7, 1.1), rng.randf_range(2.5, 3.5), Vector3(0, rng.randf_range(8.0, 12.0), 0), true, 2.0, true, 0.55)
+	for k in 5:  # tumma ydin tulen keskellä
+		_fx(at + Vector3(rng.randf_range(-1, 1), rng.randf_range(1.0, 3.0), rng.randf_range(-1, 1)), Color(0.12, 0.1, 0.09, 0.9), Color(0.25, 0.24, 0.23, 0.8),
+			rng.randf_range(1.0, 1.6), rng.randf_range(1.5, 2.2), rng.randf_range(3.0, 4.0), Vector3(0, rng.randf_range(4.0, 7.0), 0), false, 1.5, false)
 	# (3) Multapatsas: tumma maa ja savu nousee kartiona, hidastuu ja vaalenee.
 	for k in 16:
 		var a := rng.randf() * TAU
@@ -2850,7 +2910,7 @@ func _explosion(at: Vector3) -> void:
 	tm.ring_segments = 4
 	ring.mesh = tm
 	var rm := StandardMaterial3D.new()
-	rm.albedo_color = Color(1.0, 0.95, 0.85, 0.45)
+	rm.albedo_color = Color(0.7, 0.65, 0.55, 0.16)  # hento pölyrengas, ei valkoinen kaari
 	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ring.material_override = rm
@@ -2883,11 +2943,14 @@ func _explosion(at: Vector3) -> void:
 		var a4 := rng.randf() * TAU
 		var sp3 := rng.randf_range(9.0, 24.0)
 		_debris_piece(at + Vector3(0, 0.4, 0), Vector3(0.14, 0.03, 0.06), Color(0.24, 0.24, 0.26), Vector3(cos(a4) * sp3, rng.randf_range(2.0, 9.0), sin(a4) * sp3), 2.4, true)
-	# (7) Savuverho: jää leijumaan ja ajautuu tuulen mukana.
-	for k in 9:
-		var tone := rng.randf_range(0.3, 0.45)
-		_fx(at + Vector3(rng.randf_range(-2.0, 2.0), rng.randf_range(1.0, 3.5), rng.randf_range(-2.0, 2.0)), Color(tone, tone * 0.97, tone * 0.93, 0.0),
-			Color(0.6, 0.6, 0.6, 0.0), 1.6, rng.randf_range(6.0, 8.0), rng.randf_range(4.0, 6.0), wind + Vector3(0, rng.randf_range(0.6, 1.2), 0), false, 0.0, false, 0.75)
+	# (7) Savupilvet: paksut tummanharmaat pilvet nousevat ja leviävät sivuille, jäävät leijumaan ja ajautuvat tuulen mukana.
+	for k in 16:
+		var tone := rng.randf_range(0.22, 0.42)
+		var a5 := rng.randf() * TAU
+		var sivu := Vector3(cos(a5), 0, sin(a5)) * rng.randf_range(0.5, 3.5)
+		_fx(at + sivu + Vector3(0, rng.randf_range(1.0, 5.0), 0), Color(tone, tone * 0.97, tone * 0.94, 0.0), Color(0.55, 0.55, 0.54, 0.0),
+			rng.randf_range(2.0, 3.2), rng.randf_range(7.0, 11.0), rng.randf_range(6.0, 10.0),
+			wind + sivu * 0.5 + Vector3(0, rng.randf_range(1.0, 2.6), 0), false, 0.0, false, 0.85)
 	# (8) Palojälki maahan
 	var dec := Decal.new()
 	dec.texture_albedo = _soft_tex()
@@ -3862,6 +3925,7 @@ func _update_cam(delta: float) -> void:
 		_cam.global_transform = Transform3D(Basis.from_euler(Vector3(pitch, scope_yaw(), 0.0)), _scope_eye + _stage.global_position)
 		return
 	_cam.near = 0.05
+	(_parts["laatta"] as Node3D).visible = not _kiikari_hold  # kiinnityspiste edessä ei peitä kiikarin kuvaa
 	if _kiikari_hold:
 		_cam.fov = 4.5
 		var silma := KIIKARI_EYE
@@ -4145,7 +4209,7 @@ func _draw_status(s: Vector2, k: float) -> void:
 	MG.box(_view, r, Color(0.07, 0.08, 0.06, 0.85), int(10 * k), int(4 * k), Color(0.6, 0.6, 0.45), 1)
 	var t: Dictionary = TARGETS[mini(target_i, TARGETS.size() - 1)]
 	var rows := ["MAALI %d/3: %s" % [mini(target_i + 1, 3), String(t.id).to_upper()], "Laukauksia: %d   Aika: %d s" % [_shots, int(_tt)],
-		"Pisteet nyt: %d" % int(score())]
+		tuuli_teksti(), "Pisteet nyt: %d" % int(score())]
 	for i in rows.size():
 		var col := Color(0.95, 0.93, 0.85)
 		_view.draw_string(font, r.position + Vector2(12 * k, (24 + i * 24) * k), rows[i], HORIZONTAL_ALIGNMENT_LEFT, -1, int(16 * k), col)
