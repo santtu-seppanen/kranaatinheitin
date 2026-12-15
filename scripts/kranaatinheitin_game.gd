@@ -122,6 +122,7 @@ var force_forget := -1
 var force_q := 0.0  # testi: suuntalaatan ja apukepin näennäinen väli (piirua), 0 = arvotaan
 var auto := false  # testi: ei Input-lukua
 var esc_tauko := false  # Esc avaa taukovalikon (main.gd) sen sijaan, että lopettaisi harjoituksen
+var kosketus := false  # puhelimen napit (kosketus.gd) vasemmassa alakulmassa: kupla oikeaan yläkulmaan
 var alone := true  # harjoitus on koko peli: lopetus ja harjoituksen loppu aloittavat sen alusta (main.gd)
 var rng := RandomNumberGenerator.new()
 
@@ -3901,8 +3902,9 @@ func _draw_sight(s: Vector2, k: float) -> void:
 		var mr := Rect2(c.x - mw * 0.5, 70 * k, mw, 40 * k)
 		MG.box(_view, mr, Color(0.07, 0.08, 0.06, 0.92), int(10 * k), int(3 * k), Color(1.0, 0.85, 0.3), 2)
 		_view.draw_string(font, mr.position + Vector2(0, 27 * k), msg, HORIZONTAL_ALIGNMENT_CENTER, mr.size.x, int(18 * k), Color(1.0, 0.9, 0.5))
-	# Kuplat vasemmalla alhaalla.
-	_draw_round_level(Vector2(top.position.x - 110 * k, top.position.y + 40 * k), 62 * k, tilt / 8.0, -(tube_e - sight_e) / 12.0, k)
+	# Kuplat vasemmalla alhaalla (kosketusnappien kanssa oikealla ylhäällä, nuoliristin tieltä).
+	var kc := Vector2(s.x - 90 * k, 150 * k) if kosketus else Vector2(top.position.x - 110 * k, top.position.y + 40 * k)
+	_draw_round_level(kc, 62 * k, tilt / 8.0, -(tube_e - sight_e) / 12.0, k)
 	var lim: float = TARGETS[target_i].lay if target_i < TARGETS.size() else 30.0
 	var f := clampf(_lay_clock / lim, 0, 1)
 	var tr := Rect2(top.position.x, top.position.y - 14 * k, top.size.x, 8 * k)

@@ -37,6 +37,14 @@ Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 | F | aloita harjoitus alusta (ei palkintoa) |
 | Esc | ohita cutscene; muulloin taukovalikko (jatka, uusi harjoitus, ääni, koko ruutu, grafiikka, lopeta peli) |
 
+### Puhelin
+
+Kosketusnäytöllä (`scripts/kosketus.gd`) ruudun kulmissa on napit, jotka painavat samoja toimintoja kuin näppäimet:
+nuoliristi vasemmalla, iso E oikealla ja II (tauko) tilanneruudun alla. Muut napit (Q, J, K, Shift, Välilyönti)
+näkyvät vain vaiheessa, jossa niitä tarvitaan, ja niissä on näppäimen nimi, joten vihjerivi pätee sellaisenaan.
+Numeropikanäppäimiä ja F:ää ei ole: komento valitaan nuolilla ja uusi harjoitus taukovalikosta. Suuntaajan kupla
+siirtyy kosketustilassa oikeaan yläkulmaan nuoliristin tieltä. Työpöydällä napit saa näkyviin: `godot ./ -- --kosketus`.
+
 ## Turvallisuusrikkeet
 
 Lataus ennen kuin heitin on suunnattu, laukaus ilman kuulosuojaimia ja suuntaaminen turvakulman
@@ -48,6 +56,7 @@ Lataus ennen kuin heitin on suunnattu, laukaus ilman kuulosuojaimia ja suuntaami
 tools/testit/tarkista.sh                                        # skriptit, taukovalikko ja läpipeli
 godot ./ -- --lapipeli=johtaja --kuvat=/tmp/vaiheet             # koko harjoitus läpi, kuva jokaisesta vaiheesta
 godot ./ -- --taukotesti                                        # taukovalikko
+godot ./ -- --kosketustesti                                     # puhelimen kosketusnapit
 godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta
 godot ./ -- --mittaa=5                                          # ruutuaika, piirtokutsut, hahmojen asennonlaskenta
 ```
