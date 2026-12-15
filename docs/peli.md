@@ -4,12 +4,14 @@
 
 1. **Varustus.** Ryhmä on alusta asti M91-maastopuvussa ja kypärässä, suojaimet kaulalla. Kun ensimmäinen tulitehtävä alkaa, vääpeli
    komentaa "Kovapanosammunta alkaa, suojatkaa kuulonne!" ja suojaimet menevät päähän.
-2. **Rooli.** Heittimenjohtaja tai suuntaaja. Toisen roolin hoitaa NPC, joka toistaa komennon joskus väärin.
+2. **Rooli.** Heittimenjohtaja, suuntaaja tai laskija. Muut roolit hoitaa NPC, joka toistaa komennon joskus väärin.
 3. **Pystytys.** Vastin, putki, tuki, suuntain, suuntalaatta ja apukeppi paikoilleen, kuplat tasataan.
 4. **Kolme tulitehtävää:** haarukointi puupinon luona, toinen suunta tynnyreillä ja kiireellinen tehtävä
    pressutaululla. Jokaisen sarjan jälkeen nähdään osumat maalissa ja kaatuneet hahmomaalit.
    Kartta-arvio maalista arvotaan joka kerta (sivu ±40 piirua, etäisyys ±110 m), joten ensimmäinen sarja osuu
-   sattumanvaraisesti ja voi osua heti; laukauksilla on lisäksi hajontaa, joten korjaukset vaihtelevat. Johtaja näkee
+   sattumanvaraisesti ja voi osua heti. Heitin on tarkka: hajonta arvotaan vain tulitehtävän ensimmäiseen
+   laukaukseen, sen jälkeen osuma on siellä, minne arvot osoittavat. Pelaaja suuntaajana vaikuttaa omalla
+   tarkkuudellaan; NPC-suuntaaja suuntaa käsketyt arvot tarkasti, joten silloin ratkaisevat arvot. Johtaja näkee
    osumat ja korjauksen kiikarissa (Välilyönti / KIIKARI); ruudulle niitä ei jätetä.
 5. **Ruotu.** Tehtävien välissä ryhmä riviin; lopuksi mitali tai huutia arvosanan mukaan.
 
@@ -25,14 +27,26 @@ Suuntaaja toistaa suunnan ja koron, ammusmies panoksen ja lataaja latauksen.
 
 ### Tulikomentopöytäkirja (johtaja)
 
-Johtajan komennot kirjataan tulikomentopöytäkirjaan: vaaka-A4-lomake, jonka taulukossa ovat tuli/muoto (ISKU), panos,
+Johtajan komennot kirjataan tulikomentopöytäkirjaan: vaaka-A4-lomake, jonka taulukossa ovat korjaus (mitä muuttunut
+sivu ja koro tekevät maastossa, esim. "oik. 30 / pid. 50" metreinä), panos,
 perussuunta (aina 1), sivu, koro, sivu- ja korokorjaus edelliseen, valmius- ja ampumiskomento ("2 KE AM" = kaksi
-kertaa ampukaa) ja a-kulutus. Ensimmäinen komento tulee annettuna kartta-arviosta. Seuraava rivi on edellisen
-kopio, jota korjataan: ←/→ siirtyy solusta toiseen (panos, sivu, koro, ampumiskomento), ↑/↓ muuttaa lukua (sivu ja
+kertaa ampukaa) ja a-kulutus. Ensimmäinen komento on kirjattu valmiiksi kartta-arviosta ja lähtee vasta
+Enterillä. Seuraava rivi on edellisen kopio, jota korjataan: ←/→ siirtyy solusta toiseen (panos, sivu, koro, ampumiskomento), ↑/↓ muuttaa lukua (sivu ja
 koro kymmenin, Shift nopeuttaa, ampumiskomento 1–5) ja Enter hyväksyy solun; viimeinen Enter antaa komennon.
 Johtaja huutaa osat järjestyksessä (vanhoilla arvoilla vain muuttuneet) ja väärin toistetun korjataan heti. Komento
 on "suuntaa, lataa, ampukaa": heitin ampuu, kun suuntaaja on VALMIS. Kranaatteja on 5 tulitehtävää kohden.
 Kiikari toimii lomakkeen päällä. Lomakkeessa ei ole aputekstejä.
+
+### Laskija
+
+Laskija saa tähystyksen koordinaatteina (P = pohjoinen, I = itä, metreinä) tuliasematasolle. Taso on
+koordinaattiruudukko 100 m:n viivoin, ja heitin on sen alaosassa. Ensin nuolet siirtävät neulaa (10 m, Shift 50 m) ja
+Enter painaa sen koordinaattien kohtaan. Sitten ←/→ kääntää mittaria (1 piiru, Shift 10; ↑/↓ takaisin neulaan).
+Mittari on kuin kenkä: viivain nousee heittimen kohdalta, ja sen pohja on puoliympyrä, joka kääntyy mukana.
+Viivain käännetään neulaan kiinni; sivu luetaan puoliympyrältä tason kiinteän merkin kohdalta heittimen alta ja koro
+viivaimen suoralta osalta neulan kohdalta. Enter antaa ampuma-arvot pöytäkirjaan ja johtaja huutaa ne miehistölle.
+Sarjan jälkeen tähystys ilmoittaa tarkentuneet koordinaatit. Esikuvana on kranaatinheitinjoukkueen tasoryhmän laskija
+ja mittarina amerikkalaisen M16/M19-ampumatason kaltainen viivain.
 
 Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 
