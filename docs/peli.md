@@ -14,6 +14,9 @@
    laukaukseen, sen jälkeen osuma on siellä, minne arvot osoittavat. Pelaaja suuntaajana vaikuttaa omalla
    tarkkuudellaan; NPC-suuntaaja suuntaa käsketyt arvot tarkasti, joten silloin ratkaisevat arvot. Johtaja näkee
    osumat ja korjauksen kiikarissa (Välilyönti / KIIKARI); ruudulle niitä ei jätetä.
+   Tuuli (0–7 m/s, suunta satunnainen) arvotaan joka tulitehtävälle ja näkyy tilanneruudussa; se siirtää osumaa
+   (noin 2 m tuulen m/s kohden) ja kuljettaa räjähdysten savua. Viholliset (vanhan neuvostotyylin jalkaväkeä, pelin
+   omia tyyliteltyjä hahmoja) liikkuvat maastossa ryhmänsä alueella ja kaatuvat osumasta.
 5. **Ruotu.** Tehtävien välissä ryhmä riviin; lopuksi mitali tai huutia arvosanan mukaan.
 
 ## Tulikomento
