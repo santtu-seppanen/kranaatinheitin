@@ -33,7 +33,6 @@ var born_frame := 0  # setup-kutsun ruutu
 var profile_key := ""
 var body_mi: MeshInstance3D  # vartalon verkko
 var body_shape := {}
-var hair_mis: Array = []  # hiusverkot (Pose.limb_points)
 var shoe_type := "lenkkari"
 
 var _overrides := {}  # luu -> [akseli hahmon avaruudessa, kulma]
@@ -95,7 +94,6 @@ func _setup_mpfb(look: Dictionary) -> void:
 			show = nm == hair_name
 			if show:
 				mi.material_override = _hair_mat(Mpfb.mesh_key(mi), hair_color)
-				hair_mis.append(mi)
 		elif nm.begins_with("shoes"):
 			show = nm == "shoes%02d" % shoe_n
 			if show:
@@ -186,29 +184,6 @@ func _hair_mat(mesh_key: String, color: Color) -> Material:
 		sm.set_shader_parameter("tex", Mpfb.texture_for(mesh_key, kind))
 		sm.set_shader_parameter("color", color)
 		return sm)
-
-
-## Uusi ulkonäkö paikallaan (pelaajan asun vaihto, looks.gd restyle_player): malli vaihdetaan, mutta tämä solmu,
-## sen lapset (kassit) ja luiden ohitukset ja IK-ketjut säilyvät, joten viittaukset hahmoon pysyvät voimassa.
-## Luihin kiinnitetyt (attach) lähtevät mallin mukana; kutsuja lisää ne uudelleen.
-func restyle(look: Dictionary) -> void:
-	var cur := _current
-	var spd := anim.speed_scale if anim != null else 1.0
-	var pos := anim.current_animation_position if anim != null and anim.is_playing() else 0.0
-	var layers := 0
-	for mi in model.find_children("*", "VisualInstance3D", true, false):
-		layers = (mi as VisualInstance3D).layers
-		break
-	remove_child(model)
-	model.free()
-	_current = ""
-	setup(look)
-	if layers != 0 and layers != 1:
-		for mi in model.find_children("*", "VisualInstance3D", true, false):
-			(mi as VisualInstance3D).layers = layers
-	if cur != "":
-		play(cur, 0.0, spd)
-		anim.seek(pos, true)
 
 
 func play(anim_name: String, blend := 0.2, speed := 1.0) -> void:
@@ -603,7 +578,7 @@ func _lapimeno_nyt() -> bool:
 
 
 ## Nivelrajat (Nivelet) luille, joita koodi on kääntänyt animaation päälle: IK-ketjut, otteet ja ohitukset. Animaatiot
-## itse on mitattu (tools/testit/nivelet.tscn), joten niitä ei rajata joka ruudulla. Palauttaa korjattujen luiden määrän.
+## itse on mitattu valmiiksi (docs/nivelet.md), joten niitä ei rajata joka ruudulla. Palauttaa korjattujen luiden määrän.
 func _rajaa_nivelet() -> int:
 	if _ik.is_empty() and _grip.is_empty() and _overrides.is_empty():
 		return 0

@@ -12,7 +12,7 @@ extends RefCounted
 ## Olkanivel ei ole laatikko: sen sallittu suuntien alue on SHOULDER-ehto (taakse enintään 60°, rinnan yli rajattu).
 ##
 ## Rajat asteina [koukistus min, max, sivu min, max, kierto min, max]: ihmisen normaalit liikelaajuudet (AAOS, docs/nivelet.md)
-## yhdistettynä animaatioiden mitattuihin ääripäihin (tools/testit/nivelet.tscn, +5°), koska lepoasento ei ole anatominen
+## yhdistettynä animaatioiden mitattuihin ääripäihin (+5°), koska lepoasento ei ole anatominen
 ## nolla-asento (esim. kaula on levossa etukenossa, nilkka koukussa) ja rajaus ei saa nykäistä animaatiota, kun luuhun lisätään
 ## ohitus. Poikkeus: ranteen sivutaivutus pidetään lähellä anatomista (animaatioissa jopa 65°, ks. V-228).
 
@@ -70,7 +70,7 @@ const SHOULDER_ACROSS := 45.0
 const SHOULDER_DOWN_IN := 25.0
 
 ## NIVEL_LOKI-ympäristömuuttuja: jokainen rajaus tulostetaan kerran hahmoa ja luuta kohti (NIVELRAJA-rivit), jotta
-## nähdään, mikä koodi vie nivelen yli (testiajot: NIVEL_LOKI=1 tools/testit/aja.sh ...).
+## nähdään, mikä koodi vie nivelen yli (NIVEL_LOKI=1 godot ./).
 static var loki := OS.has_environment("NIVEL_LOKI")
 ## NIVEL_POIS: rajaus pois kaikilta (vertailukuvat ennen ja jälkeen).
 static var pois := OS.has_environment("NIVEL_POIS")

@@ -18,7 +18,9 @@ const PLAYER := {
 ## M91-maastopuvun värit: vaalea ja tumma vihreä, ruskea ja musta täplä.
 const M91 := [Color(0.5, 0.55, 0.34), Color(0.33, 0.41, 0.22), Color(0.17, 0.24, 0.13), Color(0.33, 0.25, 0.15),
 	Color(0.07, 0.08, 0.06)]
-const CAMO_PX := 1024  # maastokuvion tekstuurin koko (kuvio toistuu kankaassa UV:n mukaan)
+## Maastokuvion tekstuurin koko. Kuvio on suurilaikkuinen, joten 512 riittää (läiskä on noin 20 kuvapistettä);
+## paistaminen on GDScriptiä ja maksaa kerran käynnistyksessä: 1024 vei 344 ms, 512 vie 86 ms.
+const CAMO_PX := 512
 
 const SKULL_REF := Vector3(0, 0.088, -0.01)  # vertailumallin kallon keskipiste: asusteiden kiinteät offsetit
 const SKULL_MALE := Vector3(0, 0.1, -0.014)  # miehen MPFB-kallon keskipiste pituudella 1,8 (skull_fit)

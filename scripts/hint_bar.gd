@@ -2,7 +2,7 @@ extends Control
 ## Toimintovihjeet ruudun alaosassa keskellä, samaan tyyliin kuin puhevihje (talk_prompt.gd): näppäimet
 ## näppäinhattuina, toiminto valkoisella, hinnat ja lisätiedot harmaalla. Lukee vanhan vihjerivin tekstin muodossa
 ## "Tietoa   [E] Toiminto (lisä)   [Q] Toinen – selitys"; rivinvaihto tekee uuden rivin, ja liian leveä rivi
-## jaetaan useammalle. main.gd antaa tekstin set_text:llä joka ruutu (näppäimet jo asetusten mukaisina).
+## jaetaan useammalle. Peli antaa tekstin set_text:llä (näppäimet jo asetusten mukaisina).
 ## compact = näppäinohjerivi vasemmassa alakulmassa: pienemmät näppäinhatut, kevyempi tausta.
 
 const BOTTOM := 150.0  # keskikohdan etäisyys ruudun alareunasta (px), sama kuin puhevihjeellä
@@ -11,8 +11,8 @@ const GAP := 22.0  # toimintojen väli rivillä
 var compact := false  # näppäinohjerivi vasemmassa alakulmassa (aseta ennen add_child)
 var centered := false  # compact keskelle alareunaan (tappelun ohjeet, fight.gd)
 var middle := false  # isona alareunassa keskellä (tappelun alun ohjeet ennen ROUND 1:tä, fight.gd): ei peitä tappelijoita
-var left := 0.0  # vasen raja (lappu auki: main.gd _avoid_note)
-var right := 0.0  # varattu oikealta (minikartta: main.gd _avoid_note)
+var left := 0.0  # vasen raja (varattu vasemmalta)
+var right := 0.0  # varattu oikealta
 var _text := ""
 var _shown := "-"
 var _built_w := 0.0  # leveys, jolle rivit jaettiin (alue muuttui: jaetaan uudelleen)

@@ -11,6 +11,7 @@ func _ready() -> void:
 	_start()
 	_shot_mode()
 	_measure_mode()
+	_test_mode()
 
 
 func _start() -> void:
@@ -111,3 +112,14 @@ func _measure_mode() -> void:
 	print("MITTAUS fps %.0f, skripti %.2f ms, ruutuja %d, %.2f ms/ruutu, piirtokutsuja %d, kolmioita %d, solmuja %d" % [Engine.get_frames_per_second(), proc / maxi(frames, 1) * 1000.0, frames, ms,
 		calls / maxi(frames, 1), tris / maxi(frames, 1), get_tree().get_node_count()])
 	get_tree().quit()
+
+
+## Läpipelitesti: `godot ./ -- --lapipeli=johtaja` ajaa harjoituksen tulosruutuun asti (tools/testit/lapipeli.gd).
+func _test_mode() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--lapipeli="):
+			var t: Node = preload("res://tools/testit/lapipeli.gd").new()
+			t.main = self
+			t.rooli = a.substr(11)
+			add_child(t)
+			return

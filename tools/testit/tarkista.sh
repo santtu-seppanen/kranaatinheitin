@@ -1,0 +1,21 @@
+#!/bin/sh
+# Tarkistaa kaikki skriptit (jäsennys ja varoitukset) ja ajaa läpipelitestin.
+# Ajo: tools/testit/tarkista.sh
+set -e
+cd "$(dirname "$0")/../.."
+vikoja=0
+for f in scripts/*.gd tools/testit/*.gd; do
+	# Autoloadit (Sfx, Settings) eivät ole käytössä --check-only -ajossa, joten niiden "Identifier not found"
+	# ja siitä seuraava "Failed to compile depended scripts" eivät ole virheitä.
+	out=$(godot --headless --check-only --script "res://$f" 2>&1 \
+		| grep -E "Parse Error|Compile Error" \
+		| grep -vE "Identifier not found: (Sfx|Settings)|Failed to compile depended scripts" || true)
+	if [ -n "$out" ]; then
+		echo "VIRHE $f"
+		echo "$out"
+		vikoja=$((vikoja + 1))
+	fi
+done
+echo "--- skriptit tarkistettu, virheitä: $vikoja"
+echo "--- läpipeli (johtaja)"
+godot ./ -- --lapipeli=johtaja 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true

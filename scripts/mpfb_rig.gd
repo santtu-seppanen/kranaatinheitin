@@ -21,7 +21,7 @@ const HAIR := {"Hair_Buzzed": "short03", "short": "short02", "parted": "short02"
 ## look.shoe -> MPFB-kenkä (1..6)
 const SHOE := {"saapas": 1, "lenkkari": 5}
 ## Runkoon ja päähän kiinnitettyjen asusteiden luut: paikka on absoluuttinen Quaterniuksen mukaan (attach_shift).
-const CORE_BONES := ["Head", "neck_01", "spine_03", "spine_02", "spine_01", "pelvis"]
+const CORE_BONES := ["Head", "neck_01", "spine_03", "spine_02", "spine_01", "pelvis"]  # ks. Q_ORIGINS
 const LEAF_FINGERS := ["thumb", "index", "middle", "ring", "pinky"]
 
 static var _libs := {}  # tyyppi -> AnimationLibrary
@@ -236,23 +236,15 @@ static func mesh_key(mi: MeshInstance3D) -> String:
 	return String(mi.name).trim_prefix("Human_")
 
 
-## Pään ja kaulan asusteiden (lippis, hatut) mitat on sovitettu Quaterniuksen hahmomallin (male/female) luiden
-## lepopaikkoihin; MPFB:n pääluu on eri korkeudella. Kohde on absoluuttinen (Quaterniuksen paikka), joten siirtymä on
-## Q-luun paikka - M-luun paikka (luuston siirto mukana).
-static var _model_origins := {}  # "male"/"female" -> {luu: origo}
-
-
-static func _origins_for(sex: String) -> Dictionary:
-	if Lukko.on(_model_origins, sex):
-		return Lukko.hae(_model_origins, sex)
-	var s: Node = load("res://assets/characters/Superhero_%s_FullBody.gltf" % sex.capitalize()).instantiate()
-	var usk: Skeleton3D = s.find_children("*", "Skeleton3D")[0]
-	var d := {}
-	for b in CORE_BONES:
-		d[b] = usk.get_bone_global_rest(usk.find_bone(b)).origin
-	s.free()
-	Lukko.aseta(_model_origins, sex, d)
-	return d
+## Pään ja kaulan asusteiden (kypärä, kuulosuojaimet) mitat on sovitettu Quaterniuksen hahmomallin luiden
+## lepopaikkoihin; MPFB:n pääluu on eri korkeudella. Kohde on absoluuttinen (Quaterniuksen paikka), joten siirtymä
+## on Q-luun paikka - M-luun paikka (luuston siirto mukana). Paikat on mitattu kerran Quaterniuksen Superhero-
+## miesmallista (Universal Base Characters, CC0, pituus 1,8 m) eikä mallia tarvitse enää ladata pelin mukana.
+const Q_ORIGINS := {
+	"Head": Vector3(0.0, 1.5998, -0.0174), "neck_01": Vector3(0.0, 1.5205, -0.0414),
+	"spine_03": Vector3(0.0, 1.3109, 0.0069), "spine_02": Vector3(0.0, 1.1778, 0.0039),
+	"spine_01": Vector3(0.0, 1.0720, -0.0069), "pelvis": Vector3(0.0, 0.9491, -0.0430),
+}
 
 
 static func attach_shift(sk: Skeleton3D, bone: String, kind: String) -> Vector3:
@@ -261,7 +253,7 @@ static func attach_shift(sk: Skeleton3D, bone: String, kind: String) -> Vector3:
 	var i := sk.find_bone(bone)
 	if i < 0:
 		return Vector3.ZERO
-	var q: Vector3 = _origins_for("male")[bone]
+	var q: Vector3 = Q_ORIGINS[bone]
 	# Quaternius-hahmo on skaalattu look.height / 1,8 ja MPFB-hahmo look.height / runkopituus: Q-paikka muunnetaan MPFB:n mittakaavaan.
 	q *= float(HEIGHT.get(kind, 1.8)) / 1.8
 	return q - sk.transform * sk.get_bone_global_rest(i).origin

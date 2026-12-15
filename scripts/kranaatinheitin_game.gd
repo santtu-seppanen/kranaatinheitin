@@ -1,6 +1,6 @@
 extends CanvasLayer
-## Kevyen kranaatinheittimen kertausharjoitus (Kainuun prikaati, Hoikankangas; main.gd _start_kranaatinheitin). Oma 3D-lavastus
-## SubViewportissa (CLAUDE.md malli 2, kuten kolmio_kohtaus.gd): heitinasema ampuma-alueella, mäntykangas, avoin rinne 400–900 m
+## Kevyen kranaatinheittimen kertausharjoitus (Kainuun prikaati, Hoikankangas): koko peli. Lavastus on omassa
+## SubViewportissa (oma maailma, valo ja sumu): heitinasema ampuma-alueella, mäntykangas, avoin rinne 400–900 m
 ## päässä ja kolme maalia: vihollisryhmä (pahviset kokohahmomaalit, kaatuvat osumasta) maamerkin (romuauto, tynnyrit,
 ## pressutaulu) edessä. Heitin on 81 KRH 71 -tyyppinen "kevyt heitin" (putki, kaksijalkainen tuki korotus- ja suuntaruuveineen,
 ## pyöreä vastin, suuntain kollimaattorin ja kahden kuplan kera), takana suuntalaatta (ampumahiihtotaulun kaltainen, viisi
@@ -12,7 +12,7 @@ extends CanvasLayer
 ## apukeppi yhtä kaukana laatan keskustasta (sight_picture). Jokaisen sarjan (1–3 laukausta) jälkeen cutscene maaliin:
 ## osumat yksi kerrallaan, kaatuneet hahmot ja suuntauksen tarkkuus.
 ## Turvallisuusrikkeet (lataus ennen kuin heitin on suunnattu, laukaus ilman kuulosuojaimia, suunta turvakulman ulkopuolelle) keskeyttävät.
-## Komentosanat ja piiruluvut ovat pelin omia (docs/pelin-sisalto.md), eivät ammuntataulukoita.
+## Komentosanat ja piiruluvut ovat pelin omia (docs/peli.md), eivät ammuntataulukoita.
 ## Akselit: heitin origossa, -Z = maalin suunta ja kaikkien hahmojen etusuunta, +X oikealle. Suunta piiruina (6000 = täysi ympyrä):
 ## BASE_S = -Z, suurempi = oikealle. Korotus piiruina, kantama pelin omalla kaavalla range_of (panoksen mukaan).
 ## finished(r): {quit, rike, role, grade, pass, score}.
@@ -110,7 +110,7 @@ const SIGN_CAMS := ["wide", "johtaja", "lataus"]
 const SIGN_OPTIONAL := ["lataus"]  # lähikuva: kyltti joko kokonaan kuvassa tai kokonaan sen ulkopuolella (testi)
 
 var role := ""  # "johtaja" tai "suuntaaja" (valinnan jälkeen)
-var drunk := 0.0  # käden huojunta (main.gd _hand_shake)
+var drunk := 0.0  # käden huojunta suuntauksessa (0 = vakaa käsi)
 var misread_p := 0.3  # NPC-suuntaajan väärän toiston todennäköisyys maalin alkukomennossa (Normaali)
 var misload_p := 0.2  # NPC-lataaja toistaa panoksen väärin
 var forget_p := 0.12  # NPC-suuntaaja unohtaa kuplan
@@ -119,7 +119,7 @@ var force_misload := -1
 var force_forget := -1
 var force_q := 0.0  # testi: suuntalaatan ja apukepin näennäinen väli (piirua), 0 = arvotaan
 var auto := false  # testi: ei Input-lukua
-var alone := false  # /sota (main.gd _sota_start): pelkkä harjoitus ilman pelimaailmaa, lopetus ja loppu aloittavat alusta
+var alone := true  # harjoitus on koko peli: lopetus ja harjoituksen loppu aloittavat sen alusta (main.gd)
 var rng := RandomNumberGenerator.new()
 
 var _vp: SubViewport
@@ -4034,7 +4034,7 @@ func _draw_result(s: Vector2, k: float) -> void:
 		_view.draw_string(font, Vector2(r.position.x + 30 * k, y + (40 + j * 23) * k), cl[j], HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * k), Color(0.85, 0.95, 1.0))
 
 
-## Palkintorivi (main.gd kirjaa saman: _on_kranaatinheitin_finished).
+## Palkintorivi tulosruutuun.
 func reward_text() -> String:
 	var g := grade()
 	if g == "Hylätty":
