@@ -85,21 +85,19 @@ func _shot_mode() -> void:
 			game.call("advance")
 			await get_tree().process_frame
 		game.call("choose", role)
-	var _komento_i := 0
 	if etene:  # painaa toimintonäppäintä, jotta harjoitus etenee vaiheesta toiseen
 		var t0 := Time.get_ticks_msec()
 		while (Time.get_ticks_msec() - t0) < wait * 1000.0:
 			if not is_instance_valid(game):
 				break
-			if role == "johtaja" and game.get("phase") == "kasky":
-				# Tulikomento järjestyksessä; lataus ja tuli vasta, kun suuntaaja on ilmoittanut VALMIS.
-				var osat := ["varoitus", "ammus", "suunta", "korotus", "kaksi", "tuli"]
-				var osa: String = osat[mini(_komento_i, osat.size() - 1)]
-				if osa in ["kaksi", "tuli"] and not game.get("_valmis"):
-					pass
+			if role == "johtaja" and game.get("phase") == "kasky" and "--kirja" in OS.get_cmdline_user_args():
+				pass  # kuva tulikomentopöytäkirjasta: jäädään komennon kirjoitukseen
+			elif role == "johtaja" and game.get("phase") == "kasky":
+				# Komento vihkosta, sitten Enter (korjaus tai VALMIIN jälkeen tuli).
+				if not game.get("_annettu"):
+					game.call("anna_komento")
 				else:
-					game.call("give", osa)
-					_komento_i = mini(_komento_i + 1, osat.size() - 1)
+					game.call("johtaja_enter")
 			else:
 				game.call("advance")
 			await get_tree().create_timer(1.6).timeout
