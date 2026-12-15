@@ -346,7 +346,8 @@ func _build_world() -> void:
 	_build_pit()
 	_aika("  kuoppa")
 	_build_roads()
-	_aika("  tiet")
+	_build_water()
+	_aika("  tiet ja vesi")
 	_build_forest()
 	_aika("  metsä")
 	_build_targets()
@@ -354,11 +355,25 @@ func _build_world() -> void:
 	_build_truck(Vector3(-9.0, 0, 9.0), 0.9)
 
 
+## Järvet (x, z, säde m): maasto painuu niiden kohdalla, ja vesi on tasaisena pintana (_build_water). Tasaisella
+## maalla, ei ampumasektorissa eikä teiden kohdalla.
+const JARVET := [Vector3(-380, 260, 130), Vector3(460, 420, 95), Vector3(-560, -60, 90)]
+const JARVI_PINTA := -0.9  # vedenpinta (m)
+
+
 static func _h(x: float, z: float) -> float:
 	var d := -z
 	var rise := clampf((d - 330.0) / 640.0, 0.0, 1.0)
-	var near := smoothstep(30.0, 90.0, Vector2(x, z).length())
-	return rise * rise * 40.0 + (sin(x * 0.011 + 1.0) * 2.0 * rise + sin(x * 0.07 + z * 0.05) * 0.35) * near
+	var r := Vector2(x, z).length()
+	var near := smoothstep(30.0, 90.0, r)
+	var h := rise * rise * 40.0 + (sin(x * 0.011 + 1.0) * 2.0 * rise + sin(x * 0.07 + z * 0.05) * 0.35) * near
+	# Mäkiä ja notkoja aseman takana ja sivuilla (ei ampumasektorissa eikä tulenjohdon näkölinjoilla maalien tasalla).
+	var maki := smoothstep(150.0, 320.0, r) * smoothstep(-120.0, 60.0, z)
+	h += (sin(x * 0.0085 + 0.7) * cos(z * 0.0072 - 0.4) * 7.0 + sin(x * 0.019 + z * 0.013) * 2.5) * maki
+	for j: Vector3 in JARVET:
+		var dj := Vector2(x - j.x, z - j.y).length()
+		h = lerpf(h, JARVI_PINTA - 2.0, smoothstep(j.z * 1.25, j.z * 0.75, dj))
+	return h
 
 
 ## Kantama (m) korosta (piirua pystysuorasta), pelin oma kaava: suurempi koro = matalampi putki = pidempi.
@@ -563,6 +578,37 @@ static func _tien_etaisyys(p: Vector2) -> float:
 	return d
 
 
+## Järvien vesi: tasainen tummansininen pinta (yksi verkko kaikille).
+func _build_water() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j: Vector3 in JARVET:
+		var n := 40
+		for i in n:
+			var a0 := TAU * i / n
+			var a1 := TAU * (i + 1) / n
+			for v: Vector3 in [Vector3(j.x, JARVI_PINTA, j.y), Vector3(j.x + cos(a1) * j.z * 1.05, JARVI_PINTA, j.y + sin(a1) * j.z * 1.05),
+					Vector3(j.x + cos(a0) * j.z * 1.05, JARVI_PINTA, j.y + sin(a0) * j.z * 1.05)]:
+				st.set_normal(Vector3.UP)
+				st.add_vertex(v)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.16, 0.27, 0.34)
+	m.roughness = 0.08
+	m.metallic_specular = 0.9
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_stage.add_child(mi)
+
+
+static func jarvessa(x: float, z: float, vara := 6.0) -> bool:
+	for j: Vector3 in JARVET:
+		if Vector2(x - j.x, z - j.y).length() < j.z * 1.1 + vara:
+			return true
+	return false
+
+
 ## Sorateiden nauhat maaston pinnassa, kaikki yhtenä verkkona (verteksivärit: sora, reunoilla tummempi pientare).
 func _build_roads() -> void:
 	var st := SurfaceTool.new()
@@ -629,7 +675,7 @@ func _build_forest() -> void:
 			continue  # kuorma-auto
 		if p.z < 0.0 and absf(p.x - p.z * 0.03) < 3.5 and -p.z < LAATTA_D + 8.0:
 			continue  # kollimaattorin näkölinja suuntalaattaan (edessä)
-		if _tien_etaisyys(Vector2(p.x, p.z)) < 5.0:
+		if _tien_etaisyys(Vector2(p.x, p.z)) < 5.0 or jarvessa(p.x, p.z):
 			continue
 		p.y = _h(p.x, p.z)
 		puita += 1
@@ -748,25 +794,9 @@ func _build_targets() -> void:
 		if String(t.id) == "taulu":
 			for bp3: Vector3 in [Vector3(-2.6, 0, 1.0), Vector3(2.4, 0, 1.2)]:  # bensatynnyrit taulun kummallakin puolella
 				palat.append(_bensatynnyri(root, bp3))
-			# Romutettu siviiliauto taulun viereen (_romuauto; osat erillisinä, jotta kranaatti pirstaloi sen
-			# osumakohdasta). Nokka maalialueelta poispäin, hieman kallellaan.
-			var car := Node3D.new()
-			# Auto lähellä maalin keskustaa (n. 4,3 m, jottei se jää osumien ulkopuolelle), pituussuunta kohti heitintä jokkojen
-			# (3,5 / −1,5) ja (6,5 / 1,5) sekä tynnyrin (2,4 / 1,2) väliin: kylkiin jää väh. 0,3 m.
-			car.position = Vector3(3.95, 0, 1.75)
-			car.position.y = _h(root.to_global(car.position).x, root.to_global(car.position).z) - root.position.y
-			car.rotation = Vector3(0.0, 0.12, 0.05)
-			root.add_child(car)
-			for w in _romuauto(car, Color(0.62, 0.58, 0.46)):  # haalistunut beige romu
-				pyorat.append(w)
-			for c in car.get_children():
-				if c is MeshInstance3D and (c as Node3D).get_child_count() == 0:
-					palat.append(c)
-			# Polttoainetankki takapyörien edessä: sen osuminen sytyttää auton (muualle osunut kranaatti vain
-			# pirstaloi peltiä). Tankki on piilossa korin alla, joten se ei näy ehjässä autossa.
-			var tankki := B.mesh(car, B.boxm(Vector3(0.9, 0.25, 0.7)), Vector3(0, 0.3, 1.1), Color(0.25, 0.24, 0.22))
-			tankki.set_meta("bensa", 1.3)
-			palat.append(tankki)
+		# Kevyt sotilasajoneuvo (UAZ-tyylinen maastoauto) ryhmän sivulla: osuma lähelle räjäyttää sen (tankki keskellä).
+		var paikka: Vector3 = {"puupino": Vector3(9.0, 0, -5.0), "tynnyrit": Vector3(-9.5, 0, -4.0), "taulu": Vector3(3.95, 0, 1.75)}.get(String(t.id), Vector3(9, 0, -5))
+		_lisaa_ajoneuvo(parent, paikka, 0.12 if String(t.id) == "taulu" else rng.randf_range(-0.8, 0.8), palat, pyorat)  # ryhmän keskeltä
 		_props.append({"barrels": barrels, "sheet": sheet, "palat": palat, "pyorat": pyorat})
 		root = parent
 
@@ -830,46 +860,45 @@ func _build_jokko(parent: Node3D, i: int) -> Node3D:
 	return j
 
 
-## Romuautо maalialueella: 70-luvun perheauto, josta on jäljellä haalistunut kori. Osat ovat erillisiä palasia,
-## jotta kranaatti pirstaloi sen osumakohdasta (_pirstaloi); pyörät palautetaan erikseen (ne lennähtävät irti).
-## Mitat kuten pelimaailman autossa: kori 1,8 x 4,3 m, katto 1,45 m.
-func _romuauto(parent: Node3D, col: Color) -> Array:
-	var lasi := Color(0.1, 0.12, 0.12)
-	var musta := Color(0.09, 0.09, 0.09)
-	var kromi := Color(0.55, 0.56, 0.58)
-	B.mesh(parent, B.boxm(Vector3(1.8, 0.5, 4.3)), Vector3(0, 0.6, 0), col)  # kori
-	B.mesh(parent, B.boxm(Vector3(1.82, 0.12, 4.32)), Vector3(0, 0.4, 0), musta)  # helma
-	var pelti := B.mesh(parent, B.boxm(Vector3(1.76, 0.1, 1.3)), Vector3(0, 0.89, -1.55), col)  # konepelti
-	pelti.rotation.x = -0.06
-	B.mesh(parent, B.boxm(Vector3(1.76, 0.1, 0.8)), Vector3(0, 0.93, 1.75), col)  # takaluukku
-	B.mesh(parent, B.boxm(Vector3(1.5, 0.44, 1.8)), Vector3(0, 1.18, 0.25), lasi)  # ohjaamon lasit
-	B.mesh(parent, B.boxm(Vector3(1.56, 0.07, 1.45)), Vector3(0, 1.45, 0.25), col)  # katto
-	var tuuli := B.mesh(parent, B.boxm(Vector3(1.52, 0.72, 0.04)), Vector3(0, 1.2, -0.72), lasi)
-	tuuli.rotation.x = -0.65
-	var taka := B.mesh(parent, B.boxm(Vector3(1.52, 0.62, 0.04)), Vector3(0, 1.2, 1.2), lasi)
-	taka.rotation.x = 0.6
-	for sx in [-0.77, 0.77]:
-		B.mesh(parent, B.boxm(Vector3(0.06, 0.46, 0.1)), Vector3(sx, 1.18, 0.3), col)  # B-pilari
-		B.mesh(parent, B.boxm(Vector3(0.06, 0.035, 1.9)), Vector3(sx, 0.96, 0.22), kromi)  # ikkunalista
-		B.mesh(parent, B.boxm(Vector3(0.01, 0.46, 0.012)), Vector3(sx * 1.52, 0.65, 0.3), musta)  # ovisauma
-	B.mesh(parent, B.boxm(Vector3(0.9, 0.2, 0.04)), Vector3(0, 0.68, -2.16), musta)  # maski
-	for sx in [-0.62, 0.62]:
-		B.mesh(parent, B.boxm(Vector3(0.38, 0.13, 0.05)), Vector3(sx, 0.74, -2.16), Color(0.7, 0.7, 0.62))  # ajovalot
-		B.mesh(parent, B.boxm(Vector3(0.36, 0.1, 0.05)), Vector3(sx, 0.76, 2.16), Color(0.4, 0.07, 0.06))  # takavalot
-	for bz in [-2.18, 2.18]:
-		B.mesh(parent, B.boxm(Vector3(1.84, 0.18, 0.12)), Vector3(0, 0.45, bz), kromi)  # puskurit
-	var pyorat: Array = []
-	for sx in [-0.84, 0.84]:
-		for wz in [-1.35, 1.35]:
+## Kevyt sotilasajoneuvo maalialueella (UAZ-tyylinen maastoauto, pelin oma tyylitelty malli): oliivinvihreä kori,
+## pressukatto, vararengas takana. Osat erillisinä, jotta kranaatti pirstaloi ne (_pirstaloi); polttoainetankki korin
+## keskellä, joten lähelle osuva kranaatti sytyttää auton (meta "bensa": _bensa_roihu).
+func _lisaa_ajoneuvo(root: Node3D, pos: Vector3, yaw: float, palat: Array, pyorat: Array) -> void:
+	var car := Node3D.new()
+	car.position = pos
+	car.position.y = _h(root.to_global(pos).x, root.to_global(pos).z) - root.position.y
+	car.rotation.y = yaw
+	root.add_child(car)
+	var oliivi := Color(0.29, 0.33, 0.2)
+	var pressu := Color(0.36, 0.35, 0.26)
+	var musta := Color(0.08, 0.08, 0.08)
+	var lasi := Color(0.12, 0.14, 0.14)
+	B.mesh(car, B.boxm(Vector3(1.75, 0.55, 3.9)), Vector3(0, 0.75, 0), oliivi)  # kori
+	B.mesh(car, B.boxm(Vector3(1.6, 0.14, 1.1)), Vector3(0, 1.08, -1.35), oliivi)  # konepelti
+	B.mesh(car, B.boxm(Vector3(1.1, 0.3, 0.05)), Vector3(0, 0.85, -1.96), musta)  # säleikkö
+	B.mesh(car, B.boxm(Vector3(1.6, 0.5, 0.05)), Vector3(0, 1.35, -0.75), lasi)  # tuulilasi
+	B.mesh(car, B.boxm(Vector3(1.7, 0.75, 2.2)), Vector3(0, 1.4, 0.55), pressu)  # pressukatto
+	B.mesh(car, B.boxm(Vector3(1.86, 0.1, 3.95)), Vector3(0, 0.52, 0), musta)  # puskurit ja helma
+	var vara := B.mesh(car, B.cyl(0.36, 0.36, 0.22, 14), Vector3(0, 1.0, 2.07), musta)  # vararengas takana
+	vara.rotation.x = PI / 2.0
+	for sx in [-0.55, 0.55]:
+		B.mesh(car, B.boxm(Vector3(0.2, 0.14, 0.05)), Vector3(sx, 0.95, -1.97), Color(0.7, 0.7, 0.6))  # valot
+	for sx in [-0.86, 0.86]:
+		for wz in [-1.25, 1.25]:
 			var w := Node3D.new()
-			w.position = Vector3(sx, 0.34, wz)
-			parent.add_child(w)
-			var rengas := B.mesh(w, B.cyl(0.34, 0.34, 0.22, 14), Vector3.ZERO, musta)
+			w.position = Vector3(sx, 0.38, wz)
+			car.add_child(w)
+			var rengas := B.mesh(w, B.cyl(0.38, 0.38, 0.26, 14), Vector3.ZERO, musta)
 			rengas.rotation.z = PI / 2.0
-			var vanne := B.mesh(w, B.cyl(0.2, 0.2, 0.23, 12), Vector3.ZERO, kromi)
+			var vanne := B.mesh(w, B.cyl(0.2, 0.2, 0.27, 10), Vector3.ZERO, oliivi.darkened(0.3))
 			vanne.rotation.z = PI / 2.0
 			pyorat.append(w)
-	return pyorat
+	for c in car.get_children():
+		if c is MeshInstance3D and (c as Node3D).get_child_count() == 0:
+			palat.append(c)
+	var tankki := B.mesh(car, B.boxm(Vector3(0.9, 0.3, 0.9)), Vector3(0, 0.55, 0.2), Color(0.25, 0.24, 0.22))  # korin sisällä
+	tankki.set_meta("bensa", 1.6)
+	palat.append(tankki)
 
 
 ## Sisu-tyyppinen maastokuorma-auto taustalla: ohjaamo, lavan pressukuomu ja pyörät.
@@ -4311,6 +4340,135 @@ func _draw_kirja(s: Vector2, k: float) -> void:
 const TASO_ALUE := Rect2(-380, -320, 1380, 1180)  # tason näkyvä alue (m heittimestä): sektori, TJ ja mittarin pohja
 
 
+## Maailman piste (x, z) tason koordinaatteihin ja takaisin (taso: x itään, y pohjoiseen; maailma: sivu 30-00 = -Z).
+static func maailma_tasoon(x: float, z: float) -> Vector2:
+	return taso_piste(BASE_S + atan2(x, -z) / MIL, Vector2(x, z).length())
+
+
+static func taso_maailmaan(p: Vector2) -> Vector2:
+	var sm := taso_sivu_matka(p)
+	var d := _dir(sm.x) * sm.y
+	return Vector2(d.x, d.z)
+
+
+## Kartan sisältö tason koordinaateissa, laskettu kerran: korkeuskäyrät (2,5 m välein, joka neljäs vahvempi), järvet,
+## tiet, avoin ampumasektori (muualla metsää) ja puumerkit. Sama maasto kuin 3D-maailmassa (_h, TIET, JARVET).
+static var _kartta := {}
+
+
+static func kartta() -> Dictionary:
+	if not _kartta.is_empty():
+		return _kartta
+	var askel := 25.0
+	var nx := int(TASO_ALUE.size.x / askel) + 1
+	var ny := int(TASO_ALUE.size.y / askel) + 1
+	var hk := PackedFloat32Array()
+	hk.resize(nx * ny)
+	for iy in ny:
+		for ix in nx:
+			var tp := TASO_ALUE.position + Vector2(ix, iy) * askel
+			var w := taso_maailmaan(tp)
+			hk[iy * nx + ix] = _h(w.x, w.y)
+	var kayrat: Array = []  # [PackedVector2Array viivapareina, vahva]
+	var taso := 2.5
+	while taso <= 45.0:
+		var viivat := PackedVector2Array()
+		for iy in ny - 1:
+			for ix in nx - 1:
+				var p0 := TASO_ALUE.position + Vector2(ix, iy) * askel
+				var v := [hk[iy * nx + ix], hk[iy * nx + ix + 1], hk[(iy + 1) * nx + ix + 1], hk[(iy + 1) * nx + ix]]
+				var kulmat := [p0, p0 + Vector2(askel, 0), p0 + Vector2(askel, askel), p0 + Vector2(0, askel)]
+				var leikkaus := PackedVector2Array()
+				for e in 4:
+					var a: float = v[e]
+					var b: float = v[(e + 1) % 4]
+					if (a < taso) != (b < taso):
+						leikkaus.append((kulmat[e] as Vector2).lerp(kulmat[(e + 1) % 4], (taso - a) / (b - a)))
+				if leikkaus.size() >= 2:
+					viivat.append(leikkaus[0])
+					viivat.append(leikkaus[1])
+				if leikkaus.size() == 4:
+					viivat.append(leikkaus[2])
+					viivat.append(leikkaus[3])
+		kayrat.append([viivat, fmod(taso, 10.0) < 0.01])
+		taso += 2.5
+	var jarvet: Array = []
+	for j: Vector3 in JARVET:
+		var reuna := PackedVector2Array()
+		for i in 36:
+			var a := TAU * i / 36.0
+			reuna.append(maailma_tasoon(j.x + cos(a) * j.z, j.y + sin(a) * j.z))
+		jarvet.append(reuna)
+	var tiet: Array = []
+	for tie: Array in TIET:
+		var viiva := PackedVector2Array()
+		for i in tie.size() - 1:
+			for k in 8:
+				var q: Vector2 = (tie[i] as Vector2).lerp(tie[i + 1], k / 8.0)
+				viiva.append(maailma_tasoon(q.x, q.y))
+		viiva.append(maailma_tasoon((tie[-1] as Vector2).x, (tie[-1] as Vector2).y))
+		tiet.append(viiva)
+	var avoin := PackedVector2Array([Vector2.ZERO])  # ampumasektori (metsä raivattu, ks. _build_forest)
+	for i in 21:
+		avoin.append(taso_piste(BASE_S - 267.0 + 534.0 * i / 20.0, 1300.0))
+	var puut := PackedVector2Array()
+	var r := RandomNumberGenerator.new()
+	r.seed = 77
+	var y := TASO_ALUE.position.y
+	while y < TASO_ALUE.end.y:
+		var x := TASO_ALUE.position.x
+		while x < TASO_ALUE.end.x:
+			var tp := Vector2(x, y) + Vector2(r.randf_range(-15, 15), r.randf_range(-15, 15))
+			var w := taso_maailmaan(tp)
+			var sm := taso_sivu_matka(tp)
+			if absf(sm.x - BASE_S) > 290.0 and sm.y > 30.0 and not jarvessa(w.x, w.y, 4.0) and _tien_etaisyys(w) > 12.0:
+				puut.append(tp)
+			x += 55.0
+		y += 55.0
+	_kartta = {"kayrat": kayrat, "jarvet": jarvet, "tiet": tiet, "avoin": avoin, "puut": puut}
+	return _kartta
+
+
+## Karttamerkinnät paperille (tason koordinaateista ruudulle: ruutu), rajattuna paperin sisälle.
+func _draw_kartta(ruutu: Callable, raja: Rect2, k: float) -> void:
+	var kt := kartta()
+	var raja_poly := PackedVector2Array([raja.position, Vector2(raja.end.x, raja.position.y), raja.end, Vector2(raja.position.x, raja.end.y)])
+	_view.draw_rect(raja, Color(0.83, 0.9, 0.76))  # metsä
+	var avoin := PackedVector2Array()
+	for p: Vector2 in kt.avoin:
+		avoin.append(ruutu.call(p))
+	for osa in Geometry2D.intersect_polygons(avoin, raja_poly):
+		_view.draw_colored_polygon(osa, Color(0.97, 0.96, 0.9))  # avoin kangas ja rinne
+	for p: Vector2 in kt.puut:
+		var q: Vector2 = ruutu.call(p)
+		if raja.has_point(q):
+			_view.draw_circle(q, 2.2 * k, Color(0.35, 0.55, 0.3, 0.7))
+	for reuna: PackedVector2Array in kt.jarvet:
+		var poly := PackedVector2Array()
+		for p in reuna:
+			poly.append(ruutu.call(p))
+		for osa in Geometry2D.intersect_polygons(poly, raja_poly):
+			_view.draw_colored_polygon(osa, Color(0.62, 0.8, 0.93))
+			_view.draw_polyline(osa + PackedVector2Array([osa[0]]), Color(0.2, 0.45, 0.7), 1.2)
+	for kayra: Array in kt.kayrat:
+		var viivat: PackedVector2Array = kayra[0]
+		var vari := Color(0.62, 0.38, 0.18, 0.75 if kayra[1] else 0.45)
+		var i := 0
+		while i < viivat.size() - 1:
+			var a: Vector2 = ruutu.call(viivat[i])
+			var b: Vector2 = ruutu.call(viivat[i + 1])
+			if raja.has_point(a) and raja.has_point(b):
+				_view.draw_line(a, b, vari, 1.4 if kayra[1] else 0.8)
+			i += 2
+	for viiva: PackedVector2Array in kt.tiet:
+		var ruudulla := PackedVector2Array()
+		for p in viiva:
+			ruudulla.append(ruutu.call(p))
+		for osa in Geometry2D.intersect_polyline_with_polygon(ruudulla, raja_poly):
+			_view.draw_polyline(osa, Color(0.35, 0.25, 0.15), 4.0 * k)
+			_view.draw_polyline(osa, Color(0.98, 0.85, 0.55), 2.2 * k)
+
+
 ## Tuliasemataso: koordinaattiruudukko (100 m), heitin, neula ja mittari (puoliympyrä heittimen kohdalla, siitä nouseva
 ## viivain koroasteikkoineen). Yläreunassa tähystyksen koordinaatit. Valittu osa (neula tai mittari) korostettuna.
 func _draw_taso(s: Vector2, k: float) -> void:
@@ -4325,6 +4483,7 @@ func _draw_taso(s: Vector2, k: float) -> void:
 	var o := Vector2(paperi.position.x + 20 * k, paperi.position.y + 56 * k)  # alueen vasen yläkulma ruudulla
 	var ruutu := func(p: Vector2) -> Vector2:
 		return o + Vector2(p.x - alue.position.x, alue.end.y - p.y) * ppm
+	_draw_kartta(ruutu, Rect2(o, alue.size * ppm), k)
 	var musta := Color(0.15, 0.15, 0.15)
 	var t: Dictionary = TARGETS[target_i]
 	var otsikko := ("TULIASEMATASO   Tulitehtävä %d/3   TJ: %s" % [target_i + 1, korjaus_teksti()]) if _on_korjaus else \
