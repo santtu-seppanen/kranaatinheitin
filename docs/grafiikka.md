@@ -96,3 +96,14 @@ Käynnistyksen rakennusvaiheet saa näkyviin diagnostiikka-ajossa (`LATAUS`-rivi
   `_build_water`).
 - Tuliasemataso piirtää saman maaston kartaksi (`kartta()`, laskettu kerran): korkeuskäyrät marching squares
   -menetelmällä 25 m:n ruudukosta, järvet, tiet, avoin sektori ja puumerkit.
+
+## Sujuvuus (selain)
+
+Selaimen Compatibility-renderöijällä nykäykset mitattiin pelin omalla ruutuaikalokilla (`--rendering-method
+gl_compatibility`):
+
+- Uuden materiaalin luonti maksoi ~130 ms, kun räjähdys loi kymmeniä kerralla. Efektien materiaalit kierrätetään
+  poolista (`_fx_materiaali`), sirpaleiden värit pyöristetään palettiin, räjähdyksen valo on yksi pysyvä valo ja
+  rengasverkko jaettu. Esilämmitys (`_esilammita`) luo poolit ja katsoo latauksessa koko alueen yli.
+- Laukauksen nykäys poistui, leikkauskohtauksen 140 → ~70 ms.
+- Pysähtyneen lepoasennon hahmoja (ilman IK:ta) ei lasketa uudelleen: asennonlaskenta 1,83 → 1,47 ms/ruutu.

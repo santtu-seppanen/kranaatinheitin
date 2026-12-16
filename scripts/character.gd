@@ -181,6 +181,7 @@ var _lepo_t := 0.0  # aika animaation alusta
 var _lepo_seuraava := 0.0  # seuraavan liikahduksen alku
 var _lepo_liike := 0.0  # liikahdusta jäljellä
 var _nopeus := 1.0
+var _pysahtynyt_laskettu := false
 
 
 func _lepo(delta: float) -> void:
@@ -508,6 +509,12 @@ func _process(delta: float) -> void:
 	delta = _pending
 	_pending = 0.0
 	_lepo(delta)
+	# Pysähtynyt lepoasento ilman IK:ta ja ohituksia: asento ei muutu, joten sitä ei lasketa uudelleen (läpimenot ja
+	# nivelrajat ovat asennon kallein osa). Ensimmäinen pysähtynyt ruutu lasketaan vielä.
+	var pysahtynyt := _current in LEPO and anim.speed_scale == 0.0 and _ik.is_empty() and _overrides.is_empty()
+	if pysahtynyt and _pysahtynyt_laskettu:
+		return
+	_pysahtynyt_laskettu = pysahtynyt
 	_update_pose(delta)
 
 

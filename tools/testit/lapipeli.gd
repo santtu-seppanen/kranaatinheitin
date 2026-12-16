@@ -58,7 +58,7 @@ func _aja() -> void:
 			await _kuva("mitali")
 		match vaihe:
 			"menetelma":
-				peli.call("valitse_menetelma", "koord" if rooli == "laskija" else "suora")
+				peli.call("valitse_menetelma", "koord" if rooli == "laskija" or "--koord" in OS.get_cmdline_user_args() else "suora")
 			"rooli":
 				peli.call("choose", rooli)
 			"kasky", "havainto":

@@ -310,6 +310,13 @@ func _ready() -> void:
 var _esilammitys := 0  # ruutuja jäljellä: kamera katsoo koko ampuma-alueen yli (metsä, maalit, vesi, tiet, efektit)
 
 
+func _explosion_valo_valmiiksi() -> void:
+	_rajahdysvalo = OmniLight3D.new()
+	_rajahdysvalo.omni_range = 45.0
+	_rajahdysvalo.light_energy = 0.0
+	_stage.add_child(_rajahdysvalo)
+
+
 func _esilammita() -> void:
 	_esilammitys = 3
 	# Efektit yleiskameran edessä (30 m), hieman näkyvinä: sävytin käännetään vasta, kun partikkeli oikeasti piirtyy.
@@ -329,6 +336,7 @@ func _esilammita() -> void:
 	dec.size = Vector3(0.01, 0.01, 0.01)
 	dec.position = eteen
 	_stage.add_child(dec)
+	_explosion_valo_valmiiksi()
 	var lamp := OmniLight3D.new()
 	lamp.position = Vector3(0, 20, 0)
 	lamp.light_energy = 0.0005
@@ -1835,7 +1843,7 @@ var _ympyra := 3000.0  # korjausympyrän akselin suunta TJ:ltä (piirua)
 var _taso_vaihe := NEULA
 var _tahystys := Vector2.ZERO  # TJ:n ilmoittama maalin paikka (m heittimestä)
 var _tj := Vector2.ZERO  # tulenjohdon paikka tasolla
-var _korjaus := Vector2.ZERO  # TJ:n korjaus: x + oikealle, y + jatka (m, TJ:n suunnasta)
+var _korjaus := Vector2.ZERO  # TJ:n korjaus: x + oikealle (piirua katselinjasta), y + jatka (m katselinjaa pitkin)
 var _on_korjaus := false  # tämä komento on korjaus (korjausympyrä käytössä)
 var _kohde := Vector2.ZERO  # NPC-laskijan neula (kun pelaaja on suuntaaja)
 
@@ -1855,15 +1863,23 @@ func koord_teksti(p: Vector2) -> String:
 	return "P %d  I %d" % [int(roundf(c.y / 10.0) * 10.0), int(roundf(c.x / 10.0) * 10.0)]
 
 
+## TJ:n korjauskomento kirjoitettuna (TUKOM O/V piirua, J/L metriä), esim. "TUKOM V30 J40".
 func korjaus_teksti() -> String:
 	if _korjaus == Vector2.ZERO:
-		return "MAALISSA" if _hit else "sama"
-	var osat: Array[String] = []
+		return "MAALISSA, TEHOA" if _hit else "TUKOM sama"
+	var osat: Array[String] = ["TUKOM"]
 	if _korjaus.x != 0.0:
-		osat.append("%s %d" % ["oikealle" if _korjaus.x > 0.0 else "vasemmalle", int(absf(_korjaus.x))])
+		osat.append("%s%d" % ["O" if _korjaus.x > 0.0 else "V", int(absf(_korjaus.x))])
 	if _korjaus.y != 0.0:
-		osat.append("%s %d" % ["jatka" if _korjaus.y > 0.0 else "lyhennä", int(absf(_korjaus.y))])
-	return ", ".join(osat)
+		osat.append("%s%d" % ["J" if _korjaus.y > 0.0 else "L", int(absf(_korjaus.y))])
+	return " ".join(osat)
+
+
+## Siirtää tason pistettä TJ:n katselinjan mukaan: sivu piiruina TJ:n ympäri, pituus metreinä katselinjaa pitkin.
+func _tj_siirto(p: Vector2, sivu_piirua: float, pituus_m: float) -> Vector2:
+	var v := p - _tj
+	var r := maxf(v.length() + pituus_m, 1.0)
+	return _tj + v.normalized().rotated(-sivu_piirua * MIL) * r  # tasolla y pohjoiseen: oikealle = myötäpäivään
 
 
 ## Neulan etäisyys viivainta pitkin (projektio varren suunnalle).
@@ -1895,7 +1911,8 @@ func _ilmoita_tahystys() -> void:
 	_taso_vaihe = NEULA
 
 
-## Sarjan jälkeen TJ korjaa omasta suunnastaan: keskiosuman poikkeama maalista TJ–maali-suunnassa, 10 m:iin.
+## Sarjan jälkeen TJ korjaa omasta suunnastaan: sivu piiruina katselinjasta (10 piirun tarkkuudella) ja pituus
+## metreinä katselinjaa pitkin (20 m:n tarkkuudella), kuten TUKOM O50 J40.
 func _tj_korjaa() -> void:
 	var t: Dictionary = TARGETS[target_i]
 	var oikea := taso_piste(t.s, t.r)
@@ -1905,11 +1922,12 @@ func _tj_korjaa() -> void:
 		var at: Vector3 = sr[0]
 		keski += taso_piste(t.s + _lateral_mils(at, tp), Vector2(at.x, at.z).length())
 	keski /= maxf(1.0, _series.size())
-	var ot := (oikea - _tj).normalized()
-	var oik := Vector2(ot.y, -ot.x)
-	var d := keski - oikea
-	_korjaus = Vector2.ZERO if _hit else (Vector2(-d.dot(oik), -d.dot(ot)) / 10.0).round() * 10.0
-	_kohde += oik * _korjaus.x + ot * _korjaus.y
+	var vm := oikea - _tj
+	var vo := keski - _tj
+	var sivu := -vm.angle_to(vo) / MIL  # vo myötäpäivään maalista (oikealla) -> korjaus vasempaan (-); angle_to + = vastapäivään
+	var pituus := vm.length() - vo.length()
+	_korjaus = Vector2.ZERO if _hit else Vector2(snappedf(-sivu, 10.0), snappedf(pituus, 20.0))
+	_kohde = _tj_siirto(_kohde, _korjaus.x, _korjaus.y)
 	_on_korjaus = true
 	_taso_vaihe = YMPYRA
 
@@ -1926,9 +1944,8 @@ func _taso_input(delta: float) -> void:
 				(1 if _painettu("forward", delta) else 0) - (1 if _painettu("back", delta) else 0))
 			if d != Vector2.ZERO:
 				var askel := 50.0 if nopea else 10.0
-				if _on_korjaus:
-					var ot := taso_piste(_ympyra, 1.0)
-					_neula += (Vector2(ot.y, -ot.x) * d.x + ot * d.y) * askel
+				if _on_korjaus:  # ympyrän asteikolla: ←/→ kiertää TJ:n ympäri (10 piirua, Shift 50), ↑/↓ katselinjaa pitkin
+					_neula = _tj_siirto(_neula, d.x * (50.0 if nopea else 10.0), d.y * askel)
 				else:
 					_neula += d * askel
 				_neula = _neula.clamp(TASO_ALUE.position, TASO_ALUE.end)
@@ -2943,18 +2960,29 @@ func _pirstaloi(mi: MeshInstance3D, at: Vector3) -> void:
 ## pitkin: pölyrengas, joka lähtee nopeasti ja hidastuu (vastus), ja hetken näkyvä painerengas; (5) kipinät nopeusvektorin
 ## suuntaan venytettyinä viiruina; (6) roskat: multakokkareet (osa savuvanoineen), lastut ja sirpaleet; (7) savuverho, joka
 ## jää leijumaan ja ajautuu tuulen mukana (tavallinen sekoitus: tumma savu ei voi olla additiivinen); (8) palojälki maahan.
+## Räjähdyksen valo: yksi pysyvä valo, jota siirretään (uuden valon luonti joka räjähdykselle nyki selaimessa).
+var _rajahdysvalo: OmniLight3D
+var _rajahdysvalo_tw: Tween
+static var _torus: TorusMesh
+
+
 func _explosion(at: Vector3) -> void:
-	var lamp := OmniLight3D.new()
+	if _rajahdysvalo == null:
+		_rajahdysvalo = OmniLight3D.new()
+		_rajahdysvalo.omni_range = 45.0
+		_stage.add_child(_rajahdysvalo)
+	var lamp := _rajahdysvalo
+	if _rajahdysvalo_tw != null and _rajahdysvalo_tw.is_valid():
+		_rajahdysvalo_tw.kill()
+	lamp.visible = true
 	lamp.position = at + Vector3(0, 2.0, 0)
 	lamp.light_color = Color(1.0, 0.85, 0.6)
 	lamp.light_energy = 16.0
-	lamp.omni_range = 45.0
-	_stage.add_child(lamp)
 	var lt := lamp.create_tween()
+	_rajahdysvalo_tw = lt
 	lt.tween_property(lamp, "light_energy", 4.0, 0.08)
 	lt.parallel().tween_property(lamp, "light_color", Color(1.0, 0.45, 0.12), 0.25)
 	lt.tween_property(lamp, "light_energy", 0.0, 1.0).set_ease(Tween.EASE_OUT)
-	lt.tween_callback(lamp.queue_free)
 	var wind := _tuuli
 	# (1) Välähdys
 	_fx(at + Vector3(0, 0.8, 0), Color(1.0, 0.97, 0.85), Color(1.0, 0.8, 0.4), 2.6, 0.09, 4.0, Vector3.ZERO, true)
@@ -2984,12 +3012,13 @@ func _explosion(at: Vector3) -> void:
 		_fx(at + d * 0.8 + Vector3(0, 0.35, 0), Color(0.5, 0.43, 0.33, 0.8), Color(0.62, 0.6, 0.56, 0.6), rng.randf_range(0.6, 0.9),
 			rng.randf_range(1.8, 2.6), 2.4, d * rng.randf_range(13.0, 18.0) + Vector3(0, 0.4, 0), false, 3.2, false)
 	var ring := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.92
-	tm.outer_radius = 1.0
-	tm.rings = 48
-	tm.ring_segments = 4
-	ring.mesh = tm
+	if _torus == null:
+		_torus = TorusMesh.new()
+		_torus.inner_radius = 0.92
+		_torus.outer_radius = 1.0
+		_torus.rings = 48
+		_torus.ring_segments = 4
+	ring.mesh = _torus
 	var rm := _rengas_pohja().duplicate() as StandardMaterial3D
 	rm.albedo_color = Color(0.7, 0.65, 0.55, 0.16)  # hento pölyrengas, ei valkoinen kaari
 	ring.material_override = rm
