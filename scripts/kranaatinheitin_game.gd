@@ -285,6 +285,12 @@ func _ready() -> void:
 	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_view.draw.connect(_draw_ui)
 	add_child(_view)
+	_taso_leike = Control.new()
+	_taso_leike.clip_contents = true
+	_taso_leike.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_taso_leike.visible = false
+	_taso_leike.draw.connect(_draw_taso_leike)
+	_view.add_child(_taso_leike)
 	_keys = HintBar.new()
 	_keys.compact = true
 	_keys.centered = true
@@ -1859,6 +1865,7 @@ var _vanha_neula := Vector2.ZERO  # neula ennen korjausta: siitä korjataan (ruu
 var _taso_o := Vector2.ZERO  # tason piirron muunnos (hiiren paikasta tason pisteeksi)
 var _taso_ppm := 1.0
 var _taso_kartta := Rect2()
+var _taso_alue := TASO_ALUE  # piirretty alue (korjatessa zoomattu)
 
 
 ## Tason piste sivusta ja matkasta: suunta kartalla = perussuunta + (sivu - 30-00); x itään, y pohjoiseen.
@@ -1963,7 +1970,7 @@ func _input(ev: InputEvent) -> void:
 	for napit in get_tree().get_nodes_in_group("kosketus"):
 		if String(napit.call("_osuma", paikka)) != "":
 			return
-	var tp := Vector2((paikka.x - _taso_o.x) / _taso_ppm + TASO_ALUE.position.x, TASO_ALUE.end.y - (paikka.y - _taso_o.y) / _taso_ppm)
+	var tp := Vector2((paikka.x - _taso_o.x) / _taso_ppm + _taso_alue.position.x, _taso_alue.end.y - (paikka.y - _taso_o.y) / _taso_ppm)
 	_neula = (tp / 10.0).round() * 10.0  # 10 m:n tarkkuus kuten nuolilla
 	get_viewport().set_input_as_handled()
 
@@ -4262,6 +4269,7 @@ func _draw_ui() -> void:
 		_draw_box(Rect2(nx, 14 * k, s.x - nx - nx, 0), _note, k)
 	if _obs_korjaus != "" and phase in ["havainto", "kasky", "ammunta"] and _kiikari_hold:  # tähystys näkyy vain kiikarissa
 		_draw_havainto(s, k)
+	_taso_leike.visible = kirja_auki() and laskija
 	if kirja_auki():
 		if laskija:
 			_draw_taso(s, k)
@@ -4691,29 +4699,55 @@ func _draw_kartta(ruutu: Callable, raja: Rect2, k: float) -> void:
 
 ## Tuliasemataso: koordinaattiruudukko (100 m), heitin, neula ja mittari (puoliympyrä heittimen kohdalla, siitä nouseva
 ## viivain koroasteikkoineen). Yläreunassa tähystyksen koordinaatit. Valittu osa (neula tai mittari) korostettuna.
-func _draw_taso(s: Vector2, k: float) -> void:
+## Taso piirretään kahdessa osassa: paperi ja otsikko ruudulle, kartan sisältö leikkaavalle pinnalle (_taso_leike), jotta
+## zoomattu ympyrä, viivain ja mittarin pohja eivät valu paperin yli.
+var _taso_leike: Control
+
+
+func _draw_taso_leike() -> void:
+	var s := _size()
+	var k := s.y / 720.0
+	var vanha := _view
+	_view = _taso_leike
+	_taso_leike.draw_set_transform(-_taso_leike.position)
+	_draw_taso(s, k, true)
+	_view = vanha
+
+
+func _draw_taso(s: Vector2, k: float, sisalto := false) -> void:
 	var font := ThemeDB.fallback_font
-	_view.draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.6))
+	if not sisalto:
+		_view.draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.6))
 	var h := s.y - 24 * k
 	var alue := TASO_ALUE
+	if _on_korjaus and _taso_vaihe != MITTARI:  # korjatessa zoomaus iskemään (vanha neula keskellä); mittarille koko taso
+		alue = Rect2(_vanha_neula - TASO_ALUE.size * 0.25, TASO_ALUE.size * 0.5)
+	_taso_alue = alue
 	var ppm := (h - 70 * k) / alue.size.y
 	var w := alue.size.x * ppm + 40 * k
 	var paperi := Rect2(s.x * 0.5 - w * 0.5, 12 * k, w, h)
-	MG.box(_view, paperi, Color(0.96, 0.97, 0.93), int(3 * k), int(10 * k))
+	if not sisalto:
+		MG.box(_view, paperi, Color(0.96, 0.97, 0.93), int(3 * k), int(10 * k))
 	var o := Vector2(paperi.position.x + 20 * k, paperi.position.y + 56 * k)  # alueen vasen yläkulma ruudulla
 	_taso_o = o
 	_taso_ppm = ppm
 	_taso_kartta = Rect2(o, alue.size * ppm)
 	var ruutu := func(p: Vector2) -> Vector2:
 		return o + Vector2(p.x - alue.position.x, alue.end.y - p.y) * ppm
-	_draw_kartta(ruutu, Rect2(o, alue.size * ppm), k)
 	var musta := Color(0.15, 0.15, 0.15)
 	var t: Dictionary = TARGETS[target_i]
-	var otsikko := ("TULIASEMATASO   Tulitehtävä %d/3   TJ: %s   (TJ–maali n. %d m)" % [target_i + 1, korjaus_teksti(),
-		int(roundf((_vanha_neula - _tj).length() / 10.0) * 10.0)]) if _on_korjaus else \
-		("TULIASEMATASO   Tulitehtävä %d/3   TJ %s   Maali %s" % [target_i + 1, koord_teksti(_tj), koord_teksti(_tahystys)])
-	_view.draw_string(font, paperi.position + Vector2(20 * k, 36 * k), otsikko, HORIZONTAL_ALIGNMENT_LEFT, -1,
-		_mahtuva(otsikko, int(18 * k), paperi.size.x - 40 * k), musta)
+	if not sisalto:  # otsikko paperille ja kartan sisältö leikkaavalle pinnalle
+		var otsikko := ("TULIASEMATASO   Tulitehtävä %d/3   TJ: %s   (TJ–maali n. %d m)" % [target_i + 1, korjaus_teksti(),
+			int(roundf((_vanha_neula - _tj).length() / 10.0) * 10.0)]) if _on_korjaus else \
+			("TULIASEMATASO   Tulitehtävä %d/3   TJ %s   Maali %s" % [target_i + 1, koord_teksti(_tj), koord_teksti(_tahystys)])
+		_view.draw_string(font, paperi.position + Vector2(20 * k, 36 * k), otsikko, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			_mahtuva(otsikko, int(18 * k), paperi.size.x - 40 * k), musta)
+		_taso_leike.position = o
+		_taso_leike.size = alue.size * ppm
+		_taso_leike.visible = true
+		_taso_leike.queue_redraw()
+		return
+	_draw_kartta(ruutu, Rect2(o, alue.size * ppm), k)
 	# Ruudukko absoluuttisin koordinaatein: viivat 100 m:n välein, luvut reunoilla.
 	var x_alku := ceilf((HEITIN_KOORD.x + alue.position.x) / 100.0) * 100.0
 	var y_alku := ceilf((HEITIN_KOORD.y + alue.position.y) / 100.0) * 100.0
@@ -4837,9 +4871,9 @@ func _draw_taso(s: Vector2, k: float) -> void:
 		MG.box(_view, Rect2(ik - Vector2(34, 11) * k, Vector2(68, 22) * k), Color(1, 1, 1, 0.95), int(4 * k), 0, kehys, 1)
 		_view.draw_string(font, ik + Vector2(-34 * k, 5 * k), "P%d: %s" % [_mittari_panos, lukema], HORIZONTAL_ALIGNMENT_CENTER,
 			68 * k, int(11 * k), musta)
-	# Korjausympyrä TJ:n kohdalla, darts- ja tikkataulun yhdistelmä: sektoriviivat 100 piirun välein (sivukorjaus
-	# V/O akselista, joka käännetään TJ:ltä maaliin) ja renkaat 100 m:n välein (J/L säteen suunnassa). Vanhan neulan
-	# kohdalla tarkat merkit: kaarella 10 piirua, säteellä 10 m. Ruutu vanhan neulan kohdalla: siitä korjataan.
+	# Korjausympyrä TJ:n kohdalla, darts- ja tikkataulun yhdistelmä: täysi ympyrä 6000 piirua (kuten saappaan pohja),
+	# sektoriviivat 100 piirun välein (V/O akselista, joka käännetään TJ:ltä maaliin) ja renkaat yhtenäisinä 100 m:n
+	# välein, katkoviivat 50 m:n kohdalla (J/L säteen suunnassa). Ruutu vanhan neulan kohdalla: siitä korjataan.
 	var tjp: Vector2 = ruutu.call(_tj)
 	if _on_korjaus:
 		var aktiivi := _taso_vaihe == YMPYRA
@@ -4850,12 +4884,18 @@ func _draw_taso(s: Vector2, k: float) -> void:
 		var r_max := (floorf(r_vanha / 100.0) + 2.0) * 100.0
 		var ys := r_max * ppm
 		_view.draw_circle(tjp, ys, Color(0.85, 0.92, 1.0, 0.22))
-		var rengas := 100.0
-		while rengas <= r_max:  # tikkataulun renkaat
-			_view.draw_arc(tjp, rengas * ppm, 0, TAU, 96, Color(yv, 0.85 if aktiivi else 0.6), 1.5 if rengas == r_max else 1.0)
-			_view.draw_string(font, tjp + ak.rotated(0.06) * rengas * ppm + Vector2(3, -3) * k, "%d" % int(rengas),
-				HORIZONTAL_ALIGNMENT_LEFT, -1, int(9 * k), yv)
-			rengas += 100.0
+		var rengas := 50.0
+		while rengas <= r_max:  # tikkataulun renkaat: yhtenäinen 100 m:n välein (TJ:n käsky), katkoviiva 50 m:n kohdalla
+			if int(rengas) % 100 == 0:
+				_view.draw_arc(tjp, rengas * ppm, 0, TAU, 128, Color(yv, 0.85 if aktiivi else 0.6), 1.5)
+				_view.draw_string(font, tjp + ak.rotated(0.06) * rengas * ppm + Vector2(3, -3) * k, "%d" % int(rengas),
+					HORIZONTAL_ALIGNMENT_LEFT, -1, int(9 * k), yv)
+			else:
+				var osia := 72
+				for i in osia:
+					if i % 2 == 0:
+						_view.draw_arc(tjp, rengas * ppm, TAU * i / osia, TAU * (i + 1) / osia, 4, Color(yv, 0.5), 1.0)
+			rengas += 50.0
 		var mil := 0
 		while mil < 6000:  # darts-taulun sektorit
 			var dvec := ak.rotated(mil * MIL)
@@ -4868,19 +4908,9 @@ func _draw_taso(s: Vector2, k: float) -> void:
 			mil += 100
 		_view.draw_colored_polygon(PackedVector2Array([tjp + ak * ys, tjp + ak * (ys - 14 * k) + Vector2(-ak.y, ak.x) * 6 * k,
 			tjp + ak * (ys - 14 * k) - Vector2(-ak.y, ak.x) * 6 * k]), yv)
-		# Tarkat merkit vanhan neulan kohdalla: kaari ±100 piirua (10 piirun välein), säde ±100 m (10 m:n välein).
+		# Vanhan neulan ruutu: siitä korjataan (tarkemmat kuin 50 m / 100 piirua arvioidaan silmämääräisesti).
 		var vp: Vector2 = ruutu.call(_vanha_neula)
-		var vsuunta := (vp - tjp).normalized() if vp.distance_to(tjp) > 1.0 else ak
 		var mv := Color(0.55, 0.1, 0.45)
-		for dm in range(-100, 101, 10):
-			var kp := tjp + vsuunta.rotated(dm * MIL) * r_vanha * ppm
-			var pit := (6.0 if dm % 50 == 0 else 3.0) * k
-			_view.draw_line(kp - vsuunta.rotated(dm * MIL) * pit, kp + vsuunta.rotated(dm * MIL) * pit, Color(mv, 0.85), 1.0)
-		for dr in range(-100, 101, 10):
-			var rp := vp + vsuunta * dr * ppm
-			var nt := Vector2(-vsuunta.y, vsuunta.x)
-			var pit2 := (6.0 if dr % 50 == 0 else 3.0) * k
-			_view.draw_line(rp - nt * pit2, rp + nt * pit2, Color(mv, 0.85), 1.0)
 		_view.draw_rect(Rect2(vp - Vector2(6, 6) * k, Vector2(12, 12) * k), mv, false, 2.0)
 	# Tulenjohdon paikka (merkitty tasolle ilmoituksen mukaan).
 	_view.draw_colored_polygon(PackedVector2Array([tjp + Vector2(0, -9) * k, tjp + Vector2(-8, 6) * k, tjp + Vector2(8, 6) * k]), Color(0.1, 0.35, 0.75))

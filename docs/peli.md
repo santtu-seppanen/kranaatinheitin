@@ -76,8 +76,10 @@ vaaleana, järvet sinisinä, korkeuskäyrät 2,5 m:n välein (joka neljäs vahve
 Sarjan jälkeen TJ korjaa omasta suunnastaan korjauskomennolla, esim. "TUKOM V30 J40": sivu (O = oikealle, V =
 vasempaan) piiruina TJ:n katselinjasta 10 piirun tarkkuudella ja pituus (J = jatka, L = lyhennä) metreinä katselinjaa
 pitkin 20 m:n tarkkuudella; otsikossa myös TJ:n etäisyys maaliin. Korjausympyrä on TJ:n kohdalla kuin darts- ja
-tikkataulu yhdessä: sektoriviivat 100 piirun välein (V/O akselista) ja renkaat 100 m:n välein (J/L). Vanhan neulan
-kohdalle piirretään ruutu (mistä korjataan) ja tarkat merkit (kaarella 10 piirua, säteellä 10 m). Laskija kääntää
+tikkataulu yhdessä: täysi ympyrä 6000 piirua (kuten saappaan pohja), sektoriviivat 100 piirun välein (V/O
+akselista) ja renkaat yhtenäisinä 100 m:n välein, katkoviivat 50 m:n kohdalla (J/L); tarkemmat korjaukset
+arvioidaan silmämääräisesti. Korjattaessa taso zoomaa iskemään (vanha neula keskellä; mittarivaiheessa koko taso).
+Vanhan neulan kohdalle piirretään ruutu: siitä korjataan. Laskija kääntää
 ympyrän akselin (←/→) maalin suuntaan, Enter; siirtää neulan korjauksen verran (nuolet kuten koordinaattia
 asetettaessa, 10 m / Shift 50 m, tai hiirellä: painallus tai veto kartalla), Enter; ja lukee uudet arvot mittarilta.
 Jos pelaaja on suuntaaja, NPC-laskija tekee saman tarkasti.
