@@ -28,8 +28,9 @@ TULIKOMENTOJA! – ENSIMMÄINEN <panos> – <sivuttaissuunta> – <koro> – <N>
 ```
 
 Sivuttaissuunta kirjoitetaan kahtena lukuna väliviivalla ("31-50" = 3150 piirua) ja sanotaan satojen osa lukuna ja
-loppuosa numero kerrallaan ("kolmekymmentäyksi-viisi-nolla"). Koro sanotaan kokonaisena ("viisisataakymmenen"). Koro on piiruina pystysuorasta: pieni koro = putki
-pystyssä, suuri koro = matalampi putki, joka ampuu kauemmas (pelin arvot 200–800).
+loppuosa numero kerrallaan ("kolmekymmentäyksi-viisi-nolla"). Koro sanotaan kokonaisena ("viisisataakymmenen"). Piiru on 1/6000 ympyrää. Koro on piiruina pystysuorasta:
+pieni koro = putki pystyssä, suuri koro = matalampi putki, joka ampuu kauemmas (pelin arvot 200–750; 750 = 45° =
+suurin kantama).
 Suuntaaja toistaa suunnan ja koron, ammusmies panoksen ja lataaja latauksen.
 
 ### Tulikomentopöytäkirja (johtaja)
@@ -58,14 +59,15 @@ Laskija merkitsee tasolle tulenjohdon paikan ja maalin koordinaatit (P = pohjoin
 koordinaattiruudukko 100 m:n viivoin, ja heitin on sen alaosassa. Ensimmäinen komento: nuolet siirtävät neulaa
 (10 m, Shift 50 m) ja Enter painaa sen maalin kohtaan. Sitten ←/→ kääntää mittaria (1 piiru, Shift 10) ja ↑/↓
 valitsee panoksen. Mittari on "saapas": viivain nousee heittimen kohdalta, ja sen pohja on puoliympyrä, joka kääntyy
-mukana. Viivaimessa on rinnakkain oma koroasteikko jokaiselle panokselle 0–5 (panoksen numero sarakkeen alussa).
+mukana. Viivaimessa on jokaisella panoksella oma koroasteikko kantama-alueellaan peräkkäin: panos 0 lähimpänä, sitten
+1, 2...; parilliset vasemmassa ja parittomat oikeassa laidassa, jolloin vierekkäiset limittyvät.
 Viivain käännetään neulaan kiinni; sivu luetaan puoliympyrältä tason kiinteän merkin kohdalta heittimen alta, ja koro
-valitun panoksen sarakkeesta neulan kohdalta (lukuikkuna "P1: 480"; "ei kanna", jos panoksen asteikko ei ulotu).
+valitun panoksen asteikosta neulan kohdalta (lukuikkuna "P1: 480"; "ei kanna", jos panoksen asteikko ei ulotu).
 Enter antaa panoksen, sivun ja koron pöytäkirjaan.
 
 Tasolle on piirretty perussuunta 1 (kartalla 10-00, heittimen sivu 30-00) ja tulialueen rajat PSS ja SSS (± 300
 piirua) viivoina, joiden päässä hakaset tämän tulitehtävän panoksen suurimman kantaman kohdalla. Panoksia on 0–5;
-suurin kantama (koro 800) noin 550, 1 200, 2 200, 3 300, 4 500 ja 5 800 m (81 KRH 71:n kantama on noin 100–5 800 m;
+suurin kantama (koro 750) 320, 840, 1 500, 2 200, 4 000 ja 5 800 m (kukin panos kattaa 38–100 % omastaan) (81 KRH 71:n kantama on noin 100–5 800 m;
 panostaulukkoa ei ole julkisesti, luvut ovat pelin omia).
 
 Taso on topografinen kartta samasta maastosta kuin 3D-maailma: metsä vihreänä puumerkein, avoin ampumasektori
@@ -73,10 +75,12 @@ vaaleana, järvet sinisinä, korkeuskäyrät 2,5 m:n välein (joka neljäs vahve
 
 Sarjan jälkeen TJ korjaa omasta suunnastaan korjauskomennolla, esim. "TUKOM V30 J40": sivu (O = oikealle, V =
 vasempaan) piiruina TJ:n katselinjasta 10 piirun tarkkuudella ja pituus (J = jatka, L = lyhennä) metreinä katselinjaa
-pitkin 20 m:n tarkkuudella. Laskija kääntää TJ:n kohdalle asetetun korjausympyrän akselin (←/→) maalin suuntaan, Enter;
-sitten neula askelletaan ympyrän asteikolla: ←/→ kiertää TJ:n ympäri 10 piirua (Shift 50), ↑/↓ siirtää katselinjaa
-pitkin 10 m (Shift 50), Enter; ja uudet arvot luetaan mittarilta. Jos pelaaja on suuntaaja, NPC-laskija tekee saman
-tarkasti.
+pitkin 20 m:n tarkkuudella; otsikossa myös TJ:n etäisyys maaliin. Korjausympyrä on TJ:n kohdalla kuin darts- ja
+tikkataulu yhdessä: sektoriviivat 100 piirun välein (V/O akselista) ja renkaat 100 m:n välein (J/L). Vanhan neulan
+kohdalle piirretään ruutu (mistä korjataan) ja tarkat merkit (kaarella 10 piirua, säteellä 10 m). Laskija kääntää
+ympyrän akselin (←/→) maalin suuntaan, Enter; siirtää neulan korjauksen verran (nuolet kuten koordinaattia
+asetettaessa, 10 m / Shift 50 m, tai hiirellä: painallus tai veto kartalla), Enter; ja lukee uudet arvot mittarilta.
+Jos pelaaja on suuntaaja, NPC-laskija tekee saman tarkasti.
 
 Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 

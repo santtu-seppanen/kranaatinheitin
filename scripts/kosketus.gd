@@ -13,6 +13,7 @@ var _vapauta: Array = []  # [toiminto, ruutuja jäljellä]: nopea napautus pidet
 
 
 func _ready() -> void:
+	add_to_group("kosketus")  # laskijan hiiriasettelu ohittaa nappien kohdat
 	layer = 30
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_view = Control.new()
