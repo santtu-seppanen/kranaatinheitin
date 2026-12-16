@@ -5,8 +5,10 @@ config_version=5
 [application]
 
 config/name="Kranaatinheitin"
-config/description="Kevyen kranaatinheittimen kertausharjoitus: johda tai suuntaa, kolme maalia."
+config/description="Kevyen kranaatinheittimen kertausharjoitus: johda, suuntaa tai laske, kolme tulitehtävää."
 run/main_scene="res://main.tscn"
+boot_splash/bg_color=Color(0.11, 0.13, 0.09, 1)
+boot_splash/show_image=false
 config/features=PackedStringArray("4.7")
 
 [autoload]
