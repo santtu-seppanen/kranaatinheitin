@@ -299,8 +299,44 @@ func _ready() -> void:
 	_stage.add_child(_cam)
 	_cam.current = true
 	_set_cam("wide")
+	_esilammita()
 	_line = 0
 	_say("valvoja", INTRO[0])
+
+
+## Efektien sävyttimet käännetään heti alussa (selaimen Compatibility-renderöijä kääntää ne vasta ensimmäisellä
+## näkymisellä, jolloin ensimmäinen räjähdys nyki): savu ja tuli, kipinä, palojälki ja räjähdyksen valo pieninä kameran
+## edessä muutaman ruudun ajan.
+var _esilammitys := 0  # ruutuja jäljellä: kamera katsoo koko ampuma-alueen yli (metsä, maalit, vesi, tiet, efektit)
+
+
+func _esilammita() -> void:
+	_esilammitys = 3
+	# Efektit yleiskameran edessä (30 m), hieman näkyvinä: sävytin käännetään vasta, kun partikkeli oikeasti piirtyy.
+	var eteen := Vector3(0, 60, 120) + (ground_at(BASE_S, 450.0) - Vector3(0, 60, 120)).normalized() * 30.0
+	# Materiaalipoolit valmiiksi ja piirretyksi (räjähdys tarvitsee ~90 savua ja tulta, ~30 kipinää).
+	for i in 150:
+		var lisaa := i % 3 == 0
+		var col := Color(1, 0.5, 0.1) if lisaa else Color(0.3, 0.3, 0.3)
+		_fx(eteen + Vector3(randf_range(-2, 2), randf_range(-1, 1), 0), Color(col, 0.02), Color(col, 0.0), 0.05, 0.25, 0.0, Vector3.ZERO,
+			lisaa, 0.0, lisaa, 0.02, i % 5 != 4)
+	for i in 30:
+		_streak(eteen, Vector3.ZERO, 0.25)
+	_streak(eteen, Vector3.ZERO, 0.2)
+	var dec := Decal.new()
+	dec.texture_albedo = _soft_tex()
+	dec.modulate = Color(0, 0, 0, 0.001)
+	dec.size = Vector3(0.01, 0.01, 0.01)
+	dec.position = eteen
+	_stage.add_child(dec)
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(0, 20, 0)
+	lamp.light_energy = 0.0005
+	lamp.omni_range = 700.0  # valaisee kaikki materiaalit: niiden pistevaloversiot käännetään nyt
+	_stage.add_child(lamp)
+	_after(0.3, func() -> void:
+		dec.queue_free()
+		lamp.queue_free())
 
 
 # --- Rakennus --------------------------------------------------------------------------------------------------
@@ -2166,6 +2202,7 @@ func _step_world(delta: float) -> void:
 		var k: float = pf[2] / pf[3]
 		var n: Node3D = pf[0]
 		if k >= 1.0:
+			_palauta("lisaava" if (pf[1] as StandardMaterial3D).blend_mode == BaseMaterial3D.BLEND_MODE_ADD else "savu", pf[1])
 			n.queue_free()
 			_puffs.remove_at(i)
 			continue
@@ -2523,9 +2560,11 @@ func _shoot() -> void:
 func _impact(at: Vector3) -> void:
 	_impacts.append(at)
 	var landed := 0
+	var merkitty := false
 	for sr: Array in _series:
-		if sr[0].distance_to(at) < 0.01:
-			sr[2] = true
+		if not merkitty and not sr[2] and sr[0].distance_to(at) < 0.01:
+			sr[2] = true  # vain yksi: tarkassa sarjassa kaikki osumat ovat samassa kohdassa
+			merkitty = true
 		if sr[2]:
 			landed += 1
 	if landed >= _rounds and phase == "ammunta":
@@ -2596,7 +2635,7 @@ func _launch(n: Node3D, vel: Vector3, life := 3.0, off := 0.03, shard := false, 
 
 
 func _debris_piece(at: Vector3, size: Vector3, col: Color, vel: Vector3, life := 3.0, shard := false) -> void:
-	var mi := B.mesh(_stage, B.boxm(size), at, col)
+	var mi := B.mesh(_stage, B.boxm(size), at, _sirpaleen_materiaali(col).albedo_color)  # sama materiaali paletista
 	mi.rotation = Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)
 	_launch(mi, vel, life, size.y * 0.5, shard)
 
@@ -2797,7 +2836,8 @@ func _bensa_roihu(at: Vector3, teho := 1.0) -> void:
 		if not jk[1]:
 			_topple(jk, at)
 		var viive := 0.1 + d * 0.07
-		_after(viive, func() -> void: _sytyta(n, rng.randf_range(9.0, 18.0)))
+		var wn: WeakRef = weakref(n)  # solmu voi pirstoutua ennen sytytystä
+		_after(viive, func() -> void: _sytyta(wn.get_ref(), rng.randf_range(9.0, 18.0)))
 	if target_i < _props.size():
 		for pv in _props[target_i].get("palat", []):
 			if not is_instance_valid(pv):
@@ -2806,7 +2846,8 @@ func _bensa_roihu(at: Vector3, teho := 1.0) -> void:
 			var d2 := osa.global_position.distance_to(at)
 			if d2 > 9.0 * teho or osa.has_meta("rikki"):
 				continue
-			_after(0.15 + d2 * 0.08, func() -> void: _sytyta(osa, rng.randf_range(8.0, 16.0)))
+			var wo: WeakRef = weakref(osa)
+			_after(0.15 + d2 * 0.08, func() -> void: _sytyta(wo.get_ref(), rng.randf_range(8.0, 16.0)))
 	if _roihu_syvyys < ROIHU_KETJU:  # painevaikutus pirstaloi lähimmät esineet heti
 		_roihu_syvyys += 1
 		_after(0.25, func() -> void:
@@ -2816,16 +2857,18 @@ func _bensa_roihu(at: Vector3, teho := 1.0) -> void:
 
 ## Kohde syttyy palamaan: liekkejä ja savua nousee sen kohdalta kesto sekunnin ajan (_step_world piirtää). Palava
 ## bensatynnyri tai auton tankki räjähtää hetken kuluttua omaan roihuunsa, jolloin palo leviää siitä eteenpäin.
-func _sytyta(n: Node3D, kesto := 12.0) -> void:
-	if n == null or not is_instance_valid(n) or n.has_meta("palaa"):
+func _sytyta(n: Object, kesto := 12.0) -> void:
+	if n == null or not is_instance_valid(n) or not (n is Node3D) or n.has_meta("palaa"):
 		return
 	n.set_meta("palaa", true)
 	_palavat.append({"n": n, "t": 0.0, "kesto": kesto, "seur": rng.randf() * 0.1})
 	if n.has_meta("bensa") and not n.has_meta("rikki"):
+		var wn: WeakRef = weakref(n)
 		_after(rng.randf_range(0.5, 1.5), func() -> void:
-			if is_instance_valid(n) and not n.has_meta("rikki"):
-				n.set_meta("rikki", true)
-				_pirstaloi(n, n.global_position - Vector3(0, 0.4, 0)))
+			var o: Node3D = wn.get_ref()
+			if o != null and not o.has_meta("rikki"):
+				o.set_meta("rikki", true)
+				_pirstaloi(o, o.global_position - Vector3(0, 0.4, 0)))
 
 
 ## Palavien kohteiden liekit: pieni tulikieleke ja mustaa savua muutaman kerran sekunnissa, kunnes palo sammuu.
@@ -2839,7 +2882,7 @@ func _step_palot(delta: float) -> void:
 		e.t += delta
 		e.seur -= delta
 		if e.seur <= 0.0:
-			e.seur = rng.randf_range(0.1, 0.2)
+			e.seur = rng.randf_range(0.1, 0.2) * maxf(1.0, _palavat.size() / 6.0)  # monta palavaa: harvemmin (partikkeleita rajallisesti)
 			var loppu := clampf(1.0 - e.t / maxf(1.0, e.kesto), 0.15, 1.0)  # liekki hiipuu loppua kohti
 			var p: Vector3 = n.global_position + Vector3(rng.randf_range(-0.3, 0.3), 0.35, rng.randf_range(-0.3, 0.3))
 			_puff(p, Color(1.0, 0.62 - rng.randf() * 0.25, 0.12, 0.85 * loppu), 0.4 * loppu, 0.55, 2.2,
@@ -2947,10 +2990,8 @@ func _explosion(at: Vector3) -> void:
 	tm.rings = 48
 	tm.ring_segments = 4
 	ring.mesh = tm
-	var rm := StandardMaterial3D.new()
+	var rm := _rengas_pohja().duplicate() as StandardMaterial3D
 	rm.albedo_color = Color(0.7, 0.65, 0.55, 0.16)  # hento pölyrengas, ei valkoinen kaari
-	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ring.material_override = rm
 	ring.position = at + Vector3(0, 0.25, 0)
 	ring.scale = Vector3(0.5, 0.3, 0.5)
@@ -3005,14 +3046,8 @@ func _streak(at: Vector3, vel: Vector3, life: float) -> void:
 	var bm := BoxMesh.new()
 	bm.size = Vector3(0.035, 0.035, 1.0)
 	mi.mesh = bm
-	var m := StandardMaterial3D.new()
+	var m := _fx_materiaali("viiru")
 	m.albedo_color = Color(1.0, 0.75, 0.3)
-	m.emission_enabled = true
-	m.emission = Color(1.0, 0.6, 0.2)
-	m.emission_energy_multiplier = 4.0
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = at
@@ -3029,6 +3064,7 @@ func _step_streaks(delta: float) -> void:
 		if k >= 1.0 or not is_instance_valid(n):
 			if is_instance_valid(n):
 				n.queue_free()
+			_palauta("viiru", st[1])
 			_streaks.remove_at(i)
 			continue
 		var v: Vector3 = st[2]
@@ -3093,6 +3129,90 @@ func _puff(at: Vector3, col: Color, size: float, life: float, grow: float, vel: 
 	_fx(at, col, col, size, life, grow, vel, glow and col.a > 0.5 and col.r > 0.8, 0.0, false, col.a * (0.95 if glow else 0.85), false)
 
 
+## Efektien pohjamateriaalit pysyvät muistissa koko pelin: Godot vapauttaa sävytinohjelman, kun viimeinen sitä
+## käyttävä materiaali vapautuu, ja seuraava laukaus käänsi sen uudelleen (Compatibility-renderöijällä ~130 ms nykäys
+## joka laukauksella ja räjähdyksellä). Partikkelien materiaalit kopioidaan näistä.
+static var _fx_pohjat := {}
+static var _quad: QuadMesh
+
+
+## Materiaalipooli: päättyneen partikkelin materiaali kierrätetään (uuden materiaalin luonti maksoi Compatibility-
+## renderöijällä ~130 ms, kun räjähdys loi kymmeniä kerralla). Esilämmitys luo poolin valmiiksi (_esilammita).
+static var _poolit := {}
+
+
+static func _fx_materiaali(avain: String) -> StandardMaterial3D:
+	var pooli: Array = _poolit.get(avain, [])
+	if not pooli.is_empty():
+		return pooli.pop_back()
+	var pohja := _viiru_pohja() if avain == "viiru" else _fx_pohja(avain == "lisaava")
+	return pohja.duplicate() as StandardMaterial3D
+
+
+static func _palauta(avain: String, m: StandardMaterial3D) -> void:
+	if not _poolit.has(avain):
+		_poolit[avain] = []
+	(_poolit[avain] as Array).append(m)
+
+
+## Sirpaleiden ja roskien värit pieneen palettiin: jokainen satunnainen väri loi uuden materiaalin (ks. yllä).
+static var _sirpalevarit := {}
+
+
+static func _sirpaleen_materiaali(c: Color) -> StandardMaterial3D:
+	var q := Color(snappedf(c.r, 0.08), snappedf(c.g, 0.08), snappedf(c.b, 0.08))
+	var avain := q.to_html(false)
+	if not _sirpalevarit.has(avain):
+		_sirpalevarit[avain] = B.mat(q)  # vahva viittaus: materiaali ei vapaudu sarjojen välissä
+	return _sirpalevarit[avain]
+
+
+static func _fx_quad() -> QuadMesh:
+	if _quad == null:
+		_quad = QuadMesh.new()
+		_quad.size = Vector2(2.0, 2.0)
+	return _quad
+
+
+static func _fx_pohja(lisaava: bool) -> StandardMaterial3D:
+	var avain := "lisaava" if lisaava else "savu"
+	if not _fx_pohjat.has(avain):
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = _soft_tex()
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.disable_receive_shadows = true
+		if lisaava:
+			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_fx_pohjat[avain] = m
+	return _fx_pohjat[avain]
+
+
+## Kipinäviiru- ja paineaaltomateriaalien pohjat (ks. yllä).
+static func _viiru_pohja() -> StandardMaterial3D:
+	if not _fx_pohjat.has("viiru"):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(1.0, 0.75, 0.3)
+		m.emission_enabled = true
+		m.emission = Color(1.0, 0.6, 0.2)
+		m.emission_energy_multiplier = 4.0
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_fx_pohjat["viiru"] = m
+	return _fx_pohjat["viiru"]
+
+
+static func _rengas_pohja() -> StandardMaterial3D:
+	if not _fx_pohjat.has("rengas"):
+		var m := StandardMaterial3D.new()
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_fx_pohjat["rengas"] = m
+	return _fx_pohjat["rengas"]
+
+
 ## Hiukkaspilvi (billboard): väri c0 -> c1 elinkaaren aikana, kasvu, nopeus ja vastus (drag 1/s). add = additiivinen (tuli),
 ## muuten tavallinen sekoitus (savu, multa). late = alfa pysyy pitkään ja hiipuu lopussa (tulipallo), muuten hiipuu alusta.
 ## alpha < 0: alfa c0:sta. cloud = kohinareunainen pilvitekstuuri (pehmeä pallo, jos false).
@@ -3102,18 +3222,10 @@ func _fx(at: Vector3, c0: Color, c1: Color, size: float, life: float, grow: floa
 	var a0 := alpha if alpha >= 0.0 else (c0.a if c0.a > 0.0 else 0.85)
 	var glow := add
 	var mi := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(2.0, 2.0)
-	mi.mesh = q
-	var m := StandardMaterial3D.new()
+	mi.mesh = _fx_quad()
+	var m := _fx_materiaali("lisaava" if glow else "savu")
 	m.albedo_color = Color(col.r, col.g, col.b, a0)
 	m.albedo_texture = _cloud_tex(rng.randi() % 3) if cloud else _soft_tex()
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.disable_receive_shadows = true
-	if glow:
-		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = at
@@ -3963,6 +4075,11 @@ func _update_cam(delta: float) -> void:
 		_cam.global_transform = Transform3D(Basis.from_euler(Vector3(pitch, scope_yaw(), 0.0)), _scope_eye + _stage.global_position)
 		return
 	_cam.near = 0.05
+	if _esilammitys > 0:  # sävyttimien käännös latauksessa: yleiskuva koko alueesta (ks. _esilammita)
+		_esilammitys -= 1
+		_cam.fov = 70.0
+		_cam.look_at_from_position(Vector3(0, 60, 120), ground_at(BASE_S, 450.0))
+		return
 	(_parts["laatta"] as Node3D).visible = not _kiikari_hold  # kiinnityspiste edessä ei peitä kiikarin kuvaa
 	if _kiikari_hold:
 		_cam.fov = 4.5
