@@ -1989,7 +1989,11 @@ func _taso_input(delta: float) -> void:
 				(1 if _painettu("forward", delta) else 0) - (1 if _painettu("back", delta) else 0))
 			if d != Vector2.ZERO:
 				var askel := 50.0 if nopea else 10.0
-				_neula += d * askel  # kuten koordinaattia asetettaessa, myös korjatessa
+				if _on_korjaus:  # ↑ jatka (pois TJ:ltä akselia pitkin), → oikealle TJ:ltä katsoen
+					var ak := taso_piste(_ympyra, 1.0)
+					_neula += (ak * d.y + Vector2(ak.y, -ak.x) * d.x) * askel  # tasolla y pohjoiseen: oikea = (y, -x)
+				else:
+					_neula += d * askel  # koordinaattia asetettaessa ruudukkoa pitkin
 				_neula = _neula.clamp(TASO_ALUE.position, TASO_ALUE.end)
 		MITTARI:
 			var ax := (1 if _painettu("right", delta) else 0) - (1 if _painettu("left", delta) else 0)
@@ -4902,6 +4906,8 @@ func _draw_taso(s: Vector2, k: float, sisalto := false) -> void:
 		# TJ:ltä katsoen vasemmalle ja oikealle akselista.
 		var r_kaari := maxf(r_vanha, 50.0)
 		for metrit in range(-500, 501, 50):
+			if absf(metrit / r_kaari) > PI * 0.8:  # lähellä TJ:tä kaari on lyhyt: ei kierretä ympyrän toiselle puolelle
+				continue
 			var dvec := ak.rotated(metrit / r_kaari)  # + = oikealle (myötäpäivään ruudulla)
 			var akselilla := metrit == 0
 			if metrit % 100 == 0:

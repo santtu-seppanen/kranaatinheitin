@@ -25,3 +25,5 @@ echo "--- läpipeli (johtaja)"
 godot --headless ./ -- --lapipeli=johtaja 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true
 echo "--- läpipeli (laskija)"
 godot --headless ./ -- --lapipeli=laskija 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true
+echo "--- läpipeli (laskija, TJ:n korjauksin)"
+godot --headless ./ -- --lapipeli=laskija --korjaa 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true

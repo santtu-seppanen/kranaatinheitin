@@ -1,6 +1,7 @@
 extends Node
 ## Läpipeli: ajaa harjoituksen alusta tulosruutuun asti ja tarkistaa, ettei matkalla tule virheitä eikä peli
 ## jumitu. Ajo: `godot ./ -- --lapipeli=johtaja` tai `--lapipeli=suuntaaja` (main.gd lisää tämän solmun).
+## `--lapipeli=laskija --korjaa`: laskija aloittaa TJ:n ilmoituksesta ja korjaa TJ:n käskyjen mukaan.
 ##
 ## Testi ei pelaa hyvin: johtaja antaa komennot oikeassa järjestyksessä mutta ei korjaa tulta, joten maali
 ## loppuu laukauksiin (MAX_SHOTS). Tarkoitus on käydä läpi kaikki vaiheet: varustus, rooli, pystytys, kolme
@@ -101,12 +102,23 @@ func _komenna(peli: Node) -> void:
 			var m: Dictionary = G.TARGETS[int(peli.get("target_i"))]
 			if int(peli.get("_taso_vaihe")) == G.YMPYRA:
 				await _enter()
-			peli.set("_neula", G.taso_piste(float(m.s), float(m.r)))
+			var neula := G.taso_piste(float(m.s), float(m.r))
+			if "--korjaa" in OS.get_cmdline_user_args():  # TJ:n ilmoituksesta ja korjauksista kuten pelaaja
+				neula = peli.get("_tahystys")
+				if peli.get("_on_korjaus"):
+					var k: Vector2 = peli.get("_korjaus")
+					neula = peli.call("_tj_siirto", peli.get("_vanha_neula"), k.x, k.y)
+				var oikea := G.taso_piste(float(m.s), float(m.r))
+				var tj: Vector2 = peli.get("_tj")
+				print("TESTI KORJAUS maali %d: %s, neula TJ:stä %.0f m, maali TJ:stä %.0f m, neula maalista %.0f m" % [
+					int(peli.get("target_i")) + 1, peli.call("korjaus_teksti") if peli.get("_on_korjaus") else "ilmoitus",
+					(neula - tj).length(), (oikea - tj).length(), (neula - oikea).length()])
+			peli.set("_neula", neula)
 			await _enter()
 			if int(peli.get("_taso_vaihe")) != G.MITTARI:
 				_vika("Enter ei painanut neulaa tasolle")
 				return
-			peli.set("_varsi", float(m.s))
+			peli.set("_varsi", G.taso_sivu_matka(neula).x)
 			peli.set("_mittari_panos", int(m.p))
 			await _enter()
 		return
