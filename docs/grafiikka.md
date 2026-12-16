@@ -79,6 +79,7 @@ Käynnistyksen rakennusvaiheet saa näkyviin diagnostiikka-ajossa (`LATAUS`-rivi
 - Hahmojen rakennus: 400 ms → 136 ms.
 - MPFB-rungot luetaan riisutuista tiedostoista `assets/characters/mpfb/*_kaytossa.scn` (`tools/riisu_hahmot.gd`:
   vain käytetyt hiukset, saappaat ja pitkät vaatteet); 1,9 → 1,0 Mt kumpikin, alkuperäiset glb:t viennistä pois.
+- Hahmojen tekstuurit häviöllisenä (WebP, laatu 0,7): tuodut tekstuurit 2,1 → 0,4 Mt.
 - Maaston verkko: korkeus lasketaan kerran per kärki ja normaalit naapurikärjistä (ennen 4 lisäkutsua): 52 → 23 ms.
 - `B.merge` kokoaa indeksoidut taulukot suoraan (ei SurfaceToolia kärki kerrallaan). Kuopan ja maalien ~35 ms on
   ensimmäisen verteksivärimateriaalin sävyttimen käännös, ei yhdistämistä.

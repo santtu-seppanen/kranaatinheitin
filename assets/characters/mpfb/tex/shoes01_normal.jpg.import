@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/shoes01_normal.jpg-81c2e95d5de530da27fbee660f
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
