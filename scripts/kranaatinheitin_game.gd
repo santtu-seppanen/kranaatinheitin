@@ -2614,8 +2614,9 @@ func _impact(at: Vector3) -> void:
 	var lat := _lateral_mils(at, tp)
 	var dr := Vector2(at.x, at.z).length() - Vector2(tp.x, tp.z).length()
 	var dist := Vector2(at.x - tp.x, at.z - tp.z).length()
+	# Sivu "suunnassa" alle 10 m:n poikkeamalla, sama raja kuin tähystyksessä.
 	_last_obs = "Osuma %s, %s" % [("%d piirua %s" % [int(roundf(absf(lat) / 5.0) * 5.0), "vasemmalla" if lat < 0.0 else "oikealla"])
-		if absf(lat) >= 2.5 else "suunnassa", ("PITKÄ, n. %d m" % int(roundf(dr / 10.0) * 10.0)) if dr > 0.0 else ("LYHYT, n. %d m" % int(roundf(-dr / 10.0) * 10.0))]
+		if absf(lat) * MIL * Vector2(tp.x, tp.z).length() >= 10.0 else "suunnassa", ("PITKÄ, n. %d m" % int(roundf(dr / 10.0) * 10.0)) if dr > 0.0 else ("LYHYT, n. %d m" % int(roundf(-dr / 10.0) * 10.0))]
 	if dist <= HIT_R:
 		_last_obs = "MAALISSA! (%d m maalista)" % int(dist)
 	_diag("KRH osuma maali %d: sivu %.1f piirua, etäisyysvirhe %.1f m, maalista %.1f m" % [target_i + 1, lat, dr, dist])
@@ -2657,7 +2658,10 @@ func _tahysta() -> void:
 		korj.append("%s %d m" % ["vasemmalle" if p.x > 0.0 else "oikealle", pyorista.call(p.x)])
 	if absf(p.y) >= 15.0:
 		korj.append("%s %d m" % ["lyhennä" if p.y > 0.0 else "pidennä", pyorista.call(p.y)])
-	_obs_korjaus = ", ".join(korj) if not korj.is_empty() else ("MAALISSA, tehoammuntaan" if etaisyys <= HIT_R else "pieni poikkeama, sama komento uudelleen")
+	if etaisyys <= HIT_R:  # maalissa: tehoammunta, korjaus vain hienosäätönä
+		_obs_korjaus = "MAALISSA, tehoammuntaan" + ((" (hienosäätö: %s)" % ", ".join(korj)) if not korj.is_empty() else "")
+	else:
+		_obs_korjaus = ", ".join(korj) if not korj.is_empty() else "pieni poikkeama, sama komento uudelleen"
 	_diag("KRH tähystys maali %d: sivu %.0f m, etäisyys %.0f m, korjaus '%s'" % [target_i + 1, p.x, p.y, _obs_korjaus])
 
 
@@ -3083,7 +3087,7 @@ func _explosion(at: Vector3) -> void:
 		var a5 := rng.randf() * TAU
 		var sivu := Vector3(cos(a5), 0, sin(a5)) * rng.randf_range(0.5, 3.5)
 		_fx(at + sivu + Vector3(0, rng.randf_range(1.0, 5.0), 0), Color(tone, tone * 0.97, tone * 0.94, 0.0), Color(0.55, 0.55, 0.54, 0.0),
-			rng.randf_range(2.0, 3.2), rng.randf_range(7.0, 11.0), rng.randf_range(6.0, 10.0),
+			rng.randf_range(2.0, 3.2), rng.randf_range(12.0, 18.0), rng.randf_range(7.0, 12.0),  # näkyy vielä tähystyksessä
 			wind + sivu * 0.5 + Vector3(0, rng.randf_range(1.0, 2.6), 0), false, 0.0, false, 0.85)
 	# (8) Palojälki maahan
 	var dec := Decal.new()
