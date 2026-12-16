@@ -107,6 +107,7 @@ func _komenna(peli: Node) -> void:
 				_vika("Enter ei painanut neulaa tasolle")
 				return
 			peli.set("_varsi", float(m.s))
+			peli.set("_mittari_panos", int(m.p))
 			await _enter()
 		return
 	# Tähdätään oikein (maalin todelliset luvut), jotta osumat, kaatuvat hahmomaalit ja palkinto tulevat ajetuiksi.
