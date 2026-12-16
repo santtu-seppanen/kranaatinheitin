@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/eyebrow001.png-a8af9cf5c541422b3acb1d32771bb8
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

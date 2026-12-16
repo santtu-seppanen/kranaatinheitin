@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/sss.png-5b1d3f52440af430b4659dfa90447125.ctex
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
