@@ -4772,7 +4772,7 @@ func _draw_taso(s: Vector2, k: float) -> void:
 			var d := range_of(e, pn) * ppm
 			if d > pituus:
 				break
-			if d >= 24.0 * k:  # alku jää panosnumerolle
+			if d >= 32.0 * k:  # alku jää panosnumerolle
 				var q := c + suunta * d + normaali * x0
 				var iso := int(e) % 50 == 0
 				_view.draw_line(q, q + normaali * (sarake * (0.55 if iso else 0.3)), musta, 1.0)
@@ -4780,7 +4780,7 @@ func _draw_taso(s: Vector2, k: float) -> void:
 					_view.draw_string(font, q + normaali * sarake * 0.15 + suunta * -2.0 * k, "%d" % int(e / 10.0),
 						HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * k), musta)
 			e += 10.0
-		var otsake := c + suunta * 14.0 * k + normaali * (x0 + sarake * 0.25)
+		var otsake := c + suunta * 22.0 * k + normaali * (x0 + sarake * 0.25)  # puoliympyrän ulkopuolella
 		_view.draw_string(font, otsake + Vector2(-3, 4) * k, "%d" % pn, HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * k),
 			Color(0.6, 0.1, 0.05) if pn == _mittari_panos else musta)
 	# Lukuikkuna neulan kohdalla: valitun panoksen koro (tai ei kanna).
