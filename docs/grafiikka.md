@@ -108,5 +108,6 @@ gl_compatibility`):
 - Uuden materiaalin luonti maksoi ~130 ms, kun räjähdys loi kymmeniä kerralla. Efektien materiaalit kierrätetään
   poolista (`_fx_materiaali`), sirpaleiden värit pyöristetään palettiin, räjähdyksen valo on yksi pysyvä valo ja
   rengasverkko jaettu. Esilämmitys (`_esilammita`) luo poolit ja katsoo latauksessa koko alueen yli.
-- Laukauksen nykäys poistui, leikkauskohtauksen 140 → ~70 ms.
+- Sirpaleiden koot pyöristetään 5 cm:iin (verkot välimuistista).
+- Laukauksen ja leikkauskohtauksen nykäykset (~140 ms) poistuivat: kahden sarjan mittauksessa ei yhtään yli 40 ms:n ruutua.
 - Pysähtyneen lepoasennon hahmoja (ilman IK:ta) ei lasketa uudelleen: asennonlaskenta 1,83 → 1,47 ms/ruutu.
