@@ -18,10 +18,10 @@ for f in scripts/*.gd tools/testit/*.gd; do
 done
 echo "--- skriptit tarkistettu, virheitä: $vikoja"
 echo "--- taukovalikko"
-godot ./ -- --taukotesti 2>&1 | grep -E "TESTI|SCRIPT ERROR" || true
+godot --headless ./ -- --taukotesti 2>&1 | grep -E "TESTI|SCRIPT ERROR" || true
 echo "--- kosketusnapit"
-godot ./ -- --kosketustesti 2>&1 | grep -E "TESTI|SCRIPT ERROR" || true
+godot --headless ./ -- --kosketustesti 2>&1 | grep -E "TESTI|SCRIPT ERROR" || true
 echo "--- läpipeli (johtaja)"
-godot ./ -- --lapipeli=johtaja 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true
+godot --headless ./ -- --lapipeli=johtaja 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true
 echo "--- läpipeli (laskija)"
-godot ./ -- --lapipeli=laskija 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true
+godot --headless ./ -- --lapipeli=laskija 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true

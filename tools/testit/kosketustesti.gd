@@ -36,7 +36,7 @@ func _napauta(toiminto: String) -> bool:
 		t.index = 0
 		t.position = r.get_center()
 		t.pressed = alas
-		Input.parse_input_event(t)
+		main.get("_kosketus")._input(t)  # suoraan kerrokselle: osumatesti ja painallus samat, toimii myös ilman ikkunaa
 	for i in 3:
 		await get_tree().process_frame
 	return true

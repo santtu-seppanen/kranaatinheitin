@@ -56,10 +56,12 @@ josta näkee, mitä tulenjohto näkee.
 
 Laskija merkitsee tasolle tulenjohdon paikan ja maalin koordinaatit (P = pohjoinen, I = itä, metreinä). Taso on
 koordinaattiruudukko 100 m:n viivoin, ja heitin on sen alaosassa. Ensimmäinen komento: nuolet siirtävät neulaa
-(10 m, Shift 50 m) ja Enter painaa sen maalin kohtaan. Sitten ←/→ kääntää mittaria (1 piiru, Shift 10; ↑/↓
-takaisin neulaan). Mittari on "saapas": viivain nousee heittimen kohdalta, ja sen pohja on puoliympyrä, joka kääntyy
-mukana. Viivain käännetään neulaan kiinni; sivu luetaan puoliympyrältä tason kiinteän merkin kohdalta heittimen alta ja
-koro viivaimen suoralta osalta neulan kohdalta. Enter antaa ampuma-arvot pöytäkirjaan.
+(10 m, Shift 50 m) ja Enter painaa sen maalin kohtaan. Sitten ←/→ kääntää mittaria (1 piiru, Shift 10) ja ↑/↓
+valitsee panoksen. Mittari on "saapas": viivain nousee heittimen kohdalta, ja sen pohja on puoliympyrä, joka kääntyy
+mukana. Viivaimessa on rinnakkain oma koroasteikko jokaiselle panokselle 0–5 (panoksen numero sarakkeen alussa).
+Viivain käännetään neulaan kiinni; sivu luetaan puoliympyrältä tason kiinteän merkin kohdalta heittimen alta, ja koro
+valitun panoksen sarakkeesta neulan kohdalta (lukuikkuna "P1: 480"; "ei kanna", jos panoksen asteikko ei ulotu).
+Enter antaa panoksen, sivun ja koron pöytäkirjaan.
 
 Tasolle on piirretty perussuunta 1 (kartalla 10-00, heittimen sivu 30-00) ja tulialueen rajat PSS ja SSS (± 300
 piirua) viivoina, joiden päässä hakaset tämän tulitehtävän panoksen suurimman kantaman kohdalla. Panoksia on 0–5;

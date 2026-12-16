@@ -1841,6 +1841,7 @@ var _neula := taso_piste(3000.0, 600.0)  # neulan paikka tasolla (m heittimestä
 var _varsi := 3000.0  # mittarin viivaimen suunta (piirua)
 var _ympyra := 3000.0  # korjausympyrän akselin suunta TJ:ltä (piirua)
 var _taso_vaihe := NEULA
+var _mittari_panos := 1  # mittarin valittu panossarake (↑/↓ mittarivaiheessa)
 var _tahystys := Vector2.ZERO  # TJ:n ilmoittama maalin paikka (m heittimestä)
 var _tj := Vector2.ZERO  # tulenjohdon paikka tasolla
 var _korjaus := Vector2.ZERO  # TJ:n korjaus: x + oikealle (piirua katselinjasta), y + jatka (m katselinjaa pitkin)
@@ -1953,8 +1954,10 @@ func _taso_input(delta: float) -> void:
 			var ax := (1 if _painettu("right", delta) else 0) - (1 if _painettu("left", delta) else 0)
 			if ax != 0:
 				_varsi = clampf(_varsi + ax * (10.0 if nopea else 1.0), 2500.0, 3500.0)
-			if Input.is_action_just_pressed("back") or Input.is_action_just_pressed("forward"):
-				_taso_vaihe = NEULA  # takaisin neulaan
+			if Input.is_action_just_pressed("forward"):  # panossarake: ↑ suurempi panos, ↓ pienempi
+				_mittari_panos = mini(_mittari_panos + 1, PANOS_MAX)
+			if Input.is_action_just_pressed("back"):
+				_mittari_panos = maxi(_mittari_panos - 1, 0)
 
 
 ## Enter tasolla: (korjausympyrä ->) neula -> mittarilta luetut arvot komennoksi.
@@ -1964,7 +1967,7 @@ func _taso_enter() -> void:
 		Sfx.play("pickup", -10.0, 1.2)
 		return
 	var t: Dictionary = TARGETS[target_i]
-	val_p = int(t.p)
+	val_p = _mittari_panos  # panos luetaan mittarilta (valittu sarake)
 	val_s = roundf(_varsi)
 	val_e = clampf(roundf(e_for(_varren_matka(), val_p) / 10.0) * 10.0, E_MIN, E_MAX)
 	val_n = mini(int(t.teho), kranaatteja_jaljella()) if _hit else 1
@@ -4749,27 +4752,47 @@ func _draw_taso(s: Vector2, k: float) -> void:
 	var luku := merkki + vasta * 30 * k
 	MG.box(_view, Rect2(luku - Vector2(28, 10) * k, Vector2(56, 20) * k), Color(1, 1, 1, 0.95), int(4 * k), 0, kehys, 1)
 	_view.draw_string(font, luku + Vector2(-28 * k, 6 * k), suunta_text(roundf(_varsi)), HORIZONTAL_ALIGNMENT_CENTER, 56 * k, int(12 * k), musta)
-	# Viivain: suora osa pohjasta varren suuntaan, koroasteikko keskiviivalla.
+	# Viivain: suora osa pohjasta varren suuntaan. Jokaisella panoksella (0–5) oma koroasteikko rinnakkain; panoksen
+	# numero sarakkeen alussa, valittu sarake korostettuna. Matka luetaan keskiviivalta (neula), koro valitun panoksen
+	# sarakkeesta.
 	var pituus := 960.0 * ppm  # paperin sisällä
-	var leveys := 48.0 * k
+	var sarake := 17.0 * k
+	var leveys := sarake * (PANOS_MAX + 1) + 6.0 * k
 	_view.draw_colored_polygon(PackedVector2Array([c + normaali * leveys, c + normaali * leveys + suunta * pituus,
-		c + suunta * pituus, c]), Color(1.0, 1.0, 0.92, 0.6))
+		c + suunta * pituus, c]), Color(1.0, 1.0, 0.92, 0.65))
 	_view.draw_line(c, c + suunta * pituus, kehys, 2.0 if mittari else 1.5)
 	_view.draw_line(c + normaali * leveys, c + normaali * leveys + suunta * pituus, Color(kehys, 0.6), 1.0)
-	var p := int(t.p)
-	var e := E_MAX
-	while e >= E_MIN:
-		var d := range_of(e, p) * ppm
-		if d > pituus:
-			e -= 10.0
-			continue
-		var q := c + suunta * d
-		var iso := int(e) % 50 == 0
-		_view.draw_line(q, q + normaali * (12.0 if iso else 6.0) * k, musta, 1.0)
-		if iso:
-			_view.draw_string(font, q + normaali * 26 * k + Vector2(-14, 4) * k, "%d" % int(e), HORIZONTAL_ALIGNMENT_LEFT,
-				-1, int(10 * k), musta)
-		e -= 10.0
+	for pn in PANOS_MAX + 1:
+		var x0 := (3.0 * k + pn * sarake)
+		if pn == _mittari_panos:
+			_view.draw_colored_polygon(PackedVector2Array([c + normaali * x0, c + normaali * (x0 + sarake),
+				c + normaali * (x0 + sarake) + suunta * pituus, c + normaali * x0 + suunta * pituus]), Color(1.0, 0.85, 0.2, 0.35))
+		var e := E_MIN
+		while e <= E_MAX:
+			var d := range_of(e, pn) * ppm
+			if d > pituus:
+				break
+			if d >= 24.0 * k:  # alku jää panosnumerolle
+				var q := c + suunta * d + normaali * x0
+				var iso := int(e) % 50 == 0
+				_view.draw_line(q, q + normaali * (sarake * (0.55 if iso else 0.3)), musta, 1.0)
+				if iso and int(e) % 100 == 0:
+					_view.draw_string(font, q + normaali * sarake * 0.15 + suunta * -2.0 * k, "%d" % int(e / 10.0),
+						HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * k), musta)
+			e += 10.0
+		var otsake := c + suunta * 14.0 * k + normaali * (x0 + sarake * 0.25)
+		_view.draw_string(font, otsake + Vector2(-3, 4) * k, "%d" % pn, HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * k),
+			Color(0.6, 0.1, 0.05) if pn == _mittari_panos else musta)
+	# Lukuikkuna neulan kohdalla: valitun panoksen koro (tai ei kanna).
+	if mittari:
+		var dm := _varren_matka()
+		var lukema := "ei kanna"
+		if dm >= range_of(E_MIN, _mittari_panos) and dm <= range_of(E_MAX, _mittari_panos):
+			lukema = "%d" % int(roundf(e_for(dm, _mittari_panos) / 10.0) * 10.0)
+		var ik := c + suunta * dm * ppm + normaali * (leveys + 34.0 * k)
+		MG.box(_view, Rect2(ik - Vector2(34, 11) * k, Vector2(68, 22) * k), Color(1, 1, 1, 0.95), int(4 * k), 0, kehys, 1)
+		_view.draw_string(font, ik + Vector2(-34 * k, 5 * k), "P%d: %s" % [_mittari_panos, lukema], HORIZONTAL_ALIGNMENT_CENTER,
+			68 * k, int(11 * k), musta)
 	# Korjausympyrä TJ:n kohdalla: piiruasteikko kehällä, akseli (TJ:ltä maaliin) ja 50 m:n askelviivat sen suuntaisesti
 	# ja poikittain; neula askelletaan näitä pitkin.
 	var tjp: Vector2 = ruutu.call(_tj)

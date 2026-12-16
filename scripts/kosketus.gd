@@ -9,7 +9,7 @@ var main: Node  # main.gd: game ja _tauko luetaan sieltä
 var _view: Control
 var _napit: Array = []  # [toiminto, Rect2]; toiminto "esc" = Esc-näppäin
 var _sormet := {}  # kosketuksen index -> toiminto
-var _vapauta: Array = []  # irrotetaan vasta seuraavassa ruudussa, ettei nopea napautus jää is_action_just_pressedilta
+var _vapauta: Array = []  # [toiminto, ruutuja jäljellä]: nopea napautus pidetään pohjassa 2 ruutua, ettei se jää huomaamatta
 
 
 func _ready() -> void:
@@ -23,10 +23,14 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	for a: String in _vapauta:
-		if not a in _sormet.values():
-			_irrota(a)
-	_vapauta.clear()
+	for i in range(_vapauta.size() - 1, -1, -1):
+		var v: Array = _vapauta[i]
+		v[1] -= 1
+		if v[1] > 0:
+			continue
+		if not v[0] in _sormet.values():
+			_irrota(v[0])
+		_vapauta.remove_at(i)
 	_asettele()
 	_view.queue_redraw()
 
@@ -34,7 +38,7 @@ func _process(_delta: float) -> void:
 ## Napit tämän hetken vaiheen mukaan. Oikealla iso vahvistusnappi ja sen vieressä pienet: NOPEA (Shift: suuntaajan
 ## ruuvit ja johtajan lomakkeen luvut) ja johtajalla KIIKARI. Vasemmalla nuoliristi. J/K:ta ei tarvita.
 func _asettele() -> void:
-	var s := _view.size
+	var s := _view.size if _view.size.y > 10.0 else get_viewport().get_visible_rect().size  # ilman ikkunaa koko 0
 	var k := s.y / 720.0
 	var game: Node = main.game if is_instance_valid(main.game) else null
 	var tauko: bool = main._tauko != null and is_instance_valid(main._tauko)
@@ -75,7 +79,7 @@ func _input(ev: InputEvent) -> void:
 				_paina(a)
 				get_viewport().set_input_as_handled()
 		elif _sormet.has(t.index):
-			_vapauta.append(_sormet[t.index])
+			_vapauta.append([_sormet[t.index], 2])
 			_sormet.erase(t.index)
 			get_viewport().set_input_as_handled()
 	elif ev is InputEventScreenDrag:  # sormi liukuu nuolelta toiselle
@@ -83,7 +87,7 @@ func _input(ev: InputEvent) -> void:
 		if _sormet.has(d.index):
 			var a := _osuma(d.position)
 			if a != "" and a != _sormet[d.index]:
-				_vapauta.append(_sormet[d.index])
+				_vapauta.append([_sormet[d.index], 2])
 				_sormet[d.index] = a
 				_paina(a)
 			get_viewport().set_input_as_handled()
@@ -100,14 +104,23 @@ func _paina(a: String) -> void:
 	if a == "esc":
 		_esc(true)
 	else:
-		Input.action_press(a)
+		_toiminto(a, true)
 
 
 func _irrota(a: String) -> void:
 	if a == "esc":
 		_esc(false)
 	else:
-		Input.action_release(a)
+		_toiminto(a, false)
+
+
+## Toiminto syötetapahtumana kuten oikea näppäin: Input käsittelee sen ruudun alussa, joten "juuri painettu" osuu
+## samaan ruutuun kaikille lukijoille (suora action_press kesken ruudun jäi pelin huomaamatta ilman ikkunaa).
+func _toiminto(a: String, alas: bool) -> void:
+	var e := InputEventAction.new()
+	e.action = a
+	e.pressed = alas
+	Input.parse_input_event(e)
 
 
 ## Harjoitus ja taukovalikko lukevat Escin näppäimenä (Input.is_key_pressed), eivät toimintona.
@@ -132,7 +145,7 @@ func _kuva(nimi: String) -> Texture2D:
 
 
 func _piirra() -> void:
-	var k := _view.size.y / 720.0
+	var k := maxf(_view.size.y, 10.0) / 720.0
 	var font := ThemeDB.fallback_font
 	for n: Array in _napit:
 		var a: String = n[0]
