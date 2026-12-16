@@ -68,10 +68,12 @@ panostaulukkoa ei ole julkisesti, luvut ovat pelin omia).
 Taso on topografinen kartta samasta maastosta kuin 3D-maailma: metsä vihreänä puumerkein, avoin ampumasektori
 vaaleana, järvet sinisinä, korkeuskäyrät 2,5 m:n välein (joka neljäs vahvempi) ja tiet kaksoisviivoina.
 
-Sarjan jälkeen TJ korjaa omasta suunnastaan: vasemmalle/oikealle ja jatka/lyhennä metreinä (tason otsikossa).
-Laskija kääntää TJ:n kohdalle asetetun korjausympyrän akselin (←/→) maalin suuntaan, Enter; sitten neula askelletaan
-ympyrän asteikkoa pitkin (↑ jatka, ↓ lyhennä, ← vasemmalle, → oikealle) uuteen paikkaan, Enter; ja uudet arvot
-luetaan mittarilta. Jos pelaaja on suuntaaja, NPC-laskija tekee saman tarkasti.
+Sarjan jälkeen TJ korjaa omasta suunnastaan korjauskomennolla, esim. "TUKOM V30 J40": sivu (O = oikealle, V =
+vasempaan) piiruina TJ:n katselinjasta 10 piirun tarkkuudella ja pituus (J = jatka, L = lyhennä) metreinä katselinjaa
+pitkin 20 m:n tarkkuudella. Laskija kääntää TJ:n kohdalle asetetun korjausympyrän akselin (←/→) maalin suuntaan, Enter;
+sitten neula askelletaan ympyrän asteikolla: ←/→ kiertää TJ:n ympäri 10 piirua (Shift 50), ↑/↓ siirtää katselinjaa
+pitkin 10 m (Shift 50), Enter; ja uudet arvot luetaan mittarilta. Jos pelaaja on suuntaaja, NPC-laskija tekee saman
+tarkasti.
 
 Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 
@@ -118,3 +120,18 @@ godot ./ -- --mittaa=5                                          # ruutuaika, pii
 Compatibility-renderöijää ja säikeetöntä vientipohjaa, koska Pages ei lähetä SharedArrayBufferin vaatimia
 COOP/COEP-otsakkeita. Compatibility-renderöijää voi kokeilla paikallisesti:
 `godot ./ --rendering-method gl_compatibility`.
+
+## Lähteet
+
+Pelin roolit ja menettelyt perustuvat julkisiin lähteisiin; luvut ja komentosanat ovat pelin omia, eivät
+ampumataulukoita:
+
+- Ryhmän tehtävät (heittimenjohtaja, suuntaaja, apusuuntaaja, lataaja, panostaja, ammusmiehet): suuntaaja asettaa
+  arvot suuntaimelle ja suuntaa heittimen, apusuuntaaja tasaa kuplat ([Wikipedia: Kranaatinheitinryhmä](https://fi.wikipedia.org/wiki/Kranaatinheitinryhm%C3%A4)).
+  Pelissä suuntaaja tekee molemmat.
+- Laskija (tasoryhmä) muuntaa tulenjohdon korjaukset ampuma-arvoiksi; "saapas" eli kulmaviivain, sivu kaarelta ja koro
+  suoralta asteikolta; sivun peruslukema 30-00 kiinnityspisteen ollessa edessä; PSS/SSS
+  ([maanpuolustus.net, Kranaatinheittimistö](https://maanpuolustus.net/threads/kranaatinheittimist%C3%B6.3673/page-136)).
+- Korjauskomento TUKOM O/V (piirua) J/L (m) n KE AM, pienimmät korjaukset 10 piirua ja 20 m (tulenjohdon lyhenteet,
+  esim. [Oppeja tarkka-ammunnasta](http://oppejatarkka-ammunnasta.blogspot.com/2016/04/tulenjohdon-perusteita-tarkka-ampujalle.html)).
+- 81 KRH 71: kantama noin 100–5 800 m ([Wikipedia](https://en.wikipedia.org/wiki/81_KRH_71_Y)).
