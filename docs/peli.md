@@ -80,8 +80,8 @@ kohdalla kuin darts- ja tikkataulu yhdessä: sektoriviivat (V/O akselista) niin,
 100 m (yhtenäinen) ja 50 m (katkoviiva), ja renkaat yhtenäisinä 100 m:n välein, katkoviivat 50 m:n kohdalla (J/L); tarkemmat korjaukset
 arvioidaan silmämääräisesti. Korjattaessa taso zoomaa iskemään (vanha neula keskellä; mittarivaiheessa koko taso).
 Vanhan neulan kohdalle piirretään ruutu: siitä korjataan. Laskija kääntää
-ympyrän akselin (←/→) maalin suuntaan, Enter; siirtää neulan korjauksen verran (nuolet kuten koordinaattia
-asetettaessa, 10 m / Shift 50 m, tai hiirellä: painallus tai veto kartalla), Enter; ja lukee uudet arvot mittarilta.
+ympyrän akselin (←/→) maalin suuntaan, Enter; siirtää neulan korjauksen verran (nuolet ympyrän akselia pitkin:
+↑ J, ↓ L, → O, ← V, 10 m / Shift 50 m, tai hiirellä: painallus tai veto kartalla), Enter; ja lukee uudet arvot mittarilta.
 Jos pelaaja on suuntaaja, NPC-laskija tekee saman tarkasti.
 
 Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
