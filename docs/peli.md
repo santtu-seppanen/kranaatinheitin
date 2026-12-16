@@ -16,7 +16,8 @@
    osumat ja korjauksen kiikarissa (Välilyönti / KIIKARI); ruudulle niitä ei jätetä.
    Tuuli (0–7 m/s, suunta satunnainen) arvotaan joka tulitehtävälle ja näkyy tilanneruudussa; se siirtää osumaa
    (noin 2 m tuulen m/s kohden) ja kuljettaa räjähdysten savua. Viholliset (vanhan neuvostotyylin jalkaväkeä, pelin
-   omia tyyliteltyjä hahmoja) liikkuvat maastossa ryhmänsä alueella ja kaatuvat osumasta. Jokaisella maalialueella
+   omia tyyliteltyjä hahmoja) liikkuvat maastossa ryhmänsä alueella ja kaatuvat osumasta; lähelle osunut
+   räjähdys saa eloonjääneet juoksemaan kauemmas, joten tehoammunnan on tultava nopeasti. Jokaisella maalialueella
    on kevyt sotilasajoneuvo (UAZ-tyylinen maastoauto), joka räjähtää ja syttyy palamaan lähelle osuneesta kranaatista.
 5. **Ruotu.** Tehtävien välissä ryhmä riviin; lopuksi mitali tai huutia arvosanan mukaan.
 
