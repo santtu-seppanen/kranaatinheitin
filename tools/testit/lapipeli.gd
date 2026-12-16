@@ -118,7 +118,8 @@ func _komenna(peli: Node) -> void:
 			if int(peli.get("_taso_vaihe")) != G.MITTARI:
 				_vika("Enter ei painanut neulaa tasolle")
 				return
-			peli.set("_varsi", G.taso_sivu_matka(neula).x)
+			if absf(float(peli.get("_varsi")) - roundf(G.taso_sivu_matka(neula).x)) > 0.5:
+				_vika("mittarin varsi ei käänny neulan kautta")
 			peli.set("_mittari_panos", int(m.p))
 			await _enter()
 		return
