@@ -2009,6 +2009,8 @@ func _taso_input(delta: float) -> void:
 ## Enter tasolla: (korjausympyrä ->) neula -> mittarilta luetut arvot komennoksi.
 func _taso_enter() -> void:
 	if _taso_vaihe != MITTARI:
+		if _taso_vaihe == NEULA:  # varsi neulan kautta: ampuma-arvot neulan paikasta heittimen suhteen
+			_varsi = clampf(roundf(taso_sivu_matka(_neula).x), 2500.0, 3500.0)
 		_taso_vaihe = NEULA if _taso_vaihe == YMPYRA else MITTARI
 		Sfx.play("pickup", -10.0, 1.2)
 		return

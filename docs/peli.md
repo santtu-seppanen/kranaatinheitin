@@ -57,7 +57,7 @@ josta näkee, mitä tulenjohto näkee.
 
 Laskija merkitsee tasolle tulenjohdon paikan ja maalin koordinaatit (P = pohjoinen, I = itä, metreinä). Taso on
 koordinaattiruudukko 100 m:n viivoin, ja heitin on sen alaosassa. Ensimmäinen komento: nuolet siirtävät neulaa
-(10 m, Shift 50 m) ja Enter painaa sen maalin kohtaan. Sitten ←/→ kääntää mittaria (1 piiru, Shift 10) ja ↑/↓
+(10 m, Shift 50 m) ja Enter painaa sen maalin kohtaan; mittarin viivain kääntyy silloin neulan kautta. Sitten ←/→ hienosäätää mittaria (1 piiru, Shift 10) ja ↑/↓
 valitsee panoksen. Mittari on "saapas": viivain nousee heittimen kohdalta, ja sen pohja on puoliympyrä, joka kääntyy
 mukana. Viivaimessa on jokaisella panoksella oma koroasteikko kantama-alueellaan peräkkäin: panos 0 lähimpänä, sitten
 1, 2...; parilliset vasemmassa ja parittomat oikeassa laidassa, jolloin vierekkäiset limittyvät.
