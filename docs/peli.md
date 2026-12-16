@@ -73,11 +73,11 @@ panostaulukkoa ei ole julkisesti, luvut ovat pelin omia).
 Taso on topografinen kartta samasta maastosta kuin 3D-maailma: metsä vihreänä puumerkein, avoin ampumasektori
 vaaleana, järvet sinisinä, korkeuskäyrät 2,5 m:n välein (joka neljäs vahvempi) ja tiet kaksoisviivoina.
 
-Sarjan jälkeen TJ korjaa omasta suunnastaan korjauskomennolla, esim. "TUKOM V30 J40": sivu (O = oikealle, V =
-vasempaan) piiruina TJ:n katselinjasta 10 piirun tarkkuudella ja pituus (J = jatka, L = lyhennä) metreinä katselinjaa
-pitkin 20 m:n tarkkuudella; otsikossa myös TJ:n etäisyys maaliin. Korjausympyrä on TJ:n kohdalla kuin darts- ja
-tikkataulu yhdessä: täysi ympyrä 6000 piirua (kuten saappaan pohja), sektoriviivat 100 piirun välein (V/O
-akselista) ja renkaat yhtenäisinä 100 m:n välein, katkoviivat 50 m:n kohdalla (J/L); tarkemmat korjaukset
+Sarjan jälkeen TJ korjaa omasta paikastaan katsoen korjauskomennolla, esim. "TUKOM O100 L100": sivu (O = oikealle,
+V = vasempaan) metreinä korjausympyrän kaarta pitkin ja pituus (J = jatka eli pois TJ:ltä, L = lyhennä eli kohti TJ:tä)
+metreinä säteen suunnassa, molemmat 10 m:n tarkkuudella; otsikossa myös TJ:n etäisyys maaliin. Korjausympyrä on TJ:n
+kohdalla kuin darts- ja tikkataulu yhdessä: sektoriviivat (V/O akselista) niin, että vanhan neulan kehällä väli on
+100 m (yhtenäinen) ja 50 m (katkoviiva), ja renkaat yhtenäisinä 100 m:n välein, katkoviivat 50 m:n kohdalla (J/L); tarkemmat korjaukset
 arvioidaan silmämääräisesti. Korjattaessa taso zoomaa iskemään (vanha neula keskellä; mittarivaiheessa koko taso).
 Vanhan neulan kohdalle piirretään ruutu: siitä korjataan. Laskija kääntää
 ympyrän akselin (←/→) maalin suuntaan, Enter; siirtää neulan korjauksen verran (nuolet kuten koordinaattia
@@ -141,6 +141,6 @@ ampumataulukoita:
 - Laskija (tasoryhmä) muuntaa tulenjohdon korjaukset ampuma-arvoiksi; "saapas" eli kulmaviivain, sivu kaarelta ja koro
   suoralta asteikolta; sivun peruslukema 30-00 kiinnityspisteen ollessa edessä; PSS/SSS
   ([maanpuolustus.net, Kranaatinheittimistö](https://maanpuolustus.net/threads/kranaatinheittimist%C3%B6.3673/page-136)).
-- Korjauskomento TUKOM O/V (piirua) J/L (m) n KE AM, pienimmät korjaukset 10 piirua ja 20 m (tulenjohdon lyhenteet,
+- Korjauskomento TUKOM O/V (m) J/L (m) n KE AM TJ:ltä katsoen, pienin korjaus 10 m (tulenjohdon lyhenteet,
   esim. [Oppeja tarkka-ammunnasta](http://oppejatarkka-ammunnasta.blogspot.com/2016/04/tulenjohdon-perusteita-tarkka-ampujalle.html)).
 - 81 KRH 71: kantama noin 100–5 800 m ([Wikipedia](https://en.wikipedia.org/wiki/81_KRH_71_Y)).

@@ -1858,7 +1858,7 @@ var _taso_vaihe := NEULA
 var _mittari_panos := 1  # mittarin valittu panossarake (↑/↓ mittarivaiheessa)
 var _tahystys := Vector2.ZERO  # TJ:n ilmoittama maalin paikka (m heittimestä)
 var _tj := Vector2.ZERO  # tulenjohdon paikka tasolla
-var _korjaus := Vector2.ZERO  # TJ:n korjaus: x + oikealle (piirua katselinjasta), y + jatka (m katselinjaa pitkin)
+var _korjaus := Vector2.ZERO  # TJ:n korjaus TJ:ltä katsoen: x + oikealle (m, korjausympyrän kaarta pitkin), y + jatka (m, pois TJ:ltä)
 var _on_korjaus := false  # tämä komento on korjaus (korjausympyrä käytössä)
 var _kohde := Vector2.ZERO  # NPC-laskijan neula (kun pelaaja on suuntaaja)
 var _vanha_neula := Vector2.ZERO  # neula ennen korjausta: siitä korjataan (ruutu tasolla)
@@ -1883,7 +1883,7 @@ func koord_teksti(p: Vector2) -> String:
 	return "P %d  I %d" % [int(roundf(c.y / 10.0) * 10.0), int(roundf(c.x / 10.0) * 10.0)]
 
 
-## TJ:n korjauskomento kirjoitettuna (TUKOM O/V piirua, J/L metriä), esim. "TUKOM V30 J40".
+## TJ:n korjauskomento kirjoitettuna (TUKOM O/V ja J/L metreinä TJ:ltä katsoen), esim. "TUKOM O100 L100".
 func korjaus_teksti() -> String:
 	if _korjaus == Vector2.ZERO:
 		return "MAALISSA, TEHOA" if _hit else "TUKOM sama"
@@ -1895,11 +1895,13 @@ func korjaus_teksti() -> String:
 	return " ".join(osat)
 
 
-## Siirtää tason pistettä TJ:n katselinjan mukaan: sivu piiruina TJ:n ympäri, pituus metreinä katselinjaa pitkin.
-func _tj_siirto(p: Vector2, sivu_piirua: float, pituus_m: float) -> Vector2:
+## Siirtää tason pistettä TJ:ltä katsoen: sivu metreinä korjausympyrän kaarta pitkin (O100 = 100 m oikealle),
+## pituus metreinä säteen suunnassa (J = pois TJ:ltä, L = kohti TJ:tä).
+func _tj_siirto(p: Vector2, sivu_m: float, pituus_m: float) -> Vector2:
 	var v := p - _tj
-	var r := maxf(v.length() + pituus_m, 1.0)
-	return _tj + v.normalized().rotated(-sivu_piirua * MIL) * r  # tasolla y pohjoiseen: oikealle = myötäpäivään
+	var r0 := maxf(v.length(), 1.0)
+	var r := maxf(r0 + pituus_m, 1.0)
+	return _tj + v.normalized().rotated(-sivu_m / r0) * r  # tasolla y pohjoiseen: oikealle = myötäpäivään
 
 
 ## Neulan etäisyys viivainta pitkin (projektio varren suunnalle).
@@ -1931,8 +1933,8 @@ func _ilmoita_tahystys() -> void:
 	_taso_vaihe = NEULA
 
 
-## Sarjan jälkeen TJ korjaa omasta suunnastaan: sivu piiruina katselinjasta (10 piirun tarkkuudella) ja pituus
-## metreinä katselinjaa pitkin (20 m:n tarkkuudella), kuten TUKOM O50 J40.
+## Sarjan jälkeen TJ korjaa omasta paikastaan katsoen metreinä (10 m:n tarkkuudella): sivu kaarta pitkin, pituus
+## säteen suunnassa, esim. TUKOM O100 L100 = 100 m oikealle ja 100 m kohti TJ:tä.
 func _tj_korjaa() -> void:
 	var t: Dictionary = TARGETS[target_i]
 	var oikea := taso_piste(t.s, t.r)
@@ -1944,9 +1946,9 @@ func _tj_korjaa() -> void:
 	keski /= maxf(1.0, _series.size())
 	var vm := oikea - _tj
 	var vo := keski - _tj
-	var sivu := -vm.angle_to(vo) / MIL  # vo myötäpäivään maalista (oikealla) -> korjaus vasempaan (-); angle_to + = vastapäivään
+	var sivu := -vm.angle_to(vo) * vm.length()  # osuma oikealla (myötäpäivään) -> korjaus vasempaan (-); kaaren pituus m
 	var pituus := vm.length() - vo.length()
-	_korjaus = Vector2.ZERO if _hit else Vector2(snappedf(-sivu, 10.0), snappedf(pituus, 20.0))
+	_korjaus = Vector2.ZERO if _hit else Vector2(snappedf(-sivu, 10.0), snappedf(pituus, 10.0))
 	_kohde = _tj_siirto(_kohde, _korjaus.x, _korjaus.y)
 	_on_korjaus = true
 	_vanha_neula = _neula
@@ -4871,9 +4873,9 @@ func _draw_taso(s: Vector2, k: float, sisalto := false) -> void:
 		MG.box(_view, Rect2(ik - Vector2(34, 11) * k, Vector2(68, 22) * k), Color(1, 1, 1, 0.95), int(4 * k), 0, kehys, 1)
 		_view.draw_string(font, ik + Vector2(-34 * k, 5 * k), "P%d: %s" % [_mittari_panos, lukema], HORIZONTAL_ALIGNMENT_CENTER,
 			68 * k, int(11 * k), musta)
-	# Korjausympyrä TJ:n kohdalla, darts- ja tikkataulun yhdistelmä: täysi ympyrä 6000 piirua (kuten saappaan pohja),
-	# sektoriviivat 100 piirun välein (V/O akselista, joka käännetään TJ:ltä maaliin) ja renkaat yhtenäisinä 100 m:n
-	# välein, katkoviivat 50 m:n kohdalla (J/L säteen suunnassa). Ruutu vanhan neulan kohdalla: siitä korjataan.
+	# Korjausympyrä TJ:n kohdalla, darts- ja tikkataulun yhdistelmä, korjaukset TJ:ltä katsoen metreinä: sektoriviivat
+	# (V/O akselista, joka käännetään TJ:ltä maaliin) vanhan neulan kehällä 100 m:n välein ja renkaat 100 m:n välein
+	# (J/L säteen suunnassa), katkoviivat 50 m:n kohdalla. Ruutu vanhan neulan kohdalla: siitä korjataan.
 	var tjp: Vector2 = ruutu.call(_tj)
 	if _on_korjaus:
 		var aktiivi := _taso_vaihe == YMPYRA
@@ -4896,16 +4898,19 @@ func _draw_taso(s: Vector2, k: float, sisalto := false) -> void:
 					if i % 2 == 0:
 						_view.draw_arc(tjp, rengas * ppm, TAU * i / osia, TAU * (i + 1) / osia, 4, Color(yv, 0.5), 1.0)
 			rengas += 50.0
-		var mil := 0
-		while mil < 6000:  # darts-taulun sektorit
-			var dvec := ak.rotated(mil * MIL)
-			var akselilla := mil == 0
-			_view.draw_line(tjp + dvec * 100.0 * ppm, tjp + dvec * ys, Color(yv, 0.9 if akselilla else 0.35), 2.5 if akselilla else 1.0)
-			var poikkeama := mil if mil <= 3000 else mil - 6000  # + = oikealle (myötäpäivään ruudulla)
-			if absi(poikkeama) <= 500 and not akselilla:
-				var nimi := "%s%d" % ["O" if poikkeama > 0 else "V", absi(poikkeama)]
-				_view.draw_string(font, tjp + dvec * (ys + 12 * k) + Vector2(-12, 4) * k, nimi, HORIZONTAL_ALIGNMENT_LEFT, -1, int(9 * k), yv)
-			mil += 100
+		# Darts-taulun sektorit: viivat niin, että vanhan neulan kehällä väli on 100 m (yhtenäinen) ja 50 m (katkoviiva)
+		# TJ:ltä katsoen vasemmalle ja oikealle akselista.
+		var r_kaari := maxf(r_vanha, 50.0)
+		for metrit in range(-500, 501, 50):
+			var dvec := ak.rotated(metrit / r_kaari)  # + = oikealle (myötäpäivään ruudulla)
+			var akselilla := metrit == 0
+			if metrit % 100 == 0:
+				_view.draw_line(tjp + dvec * 50.0 * ppm, tjp + dvec * ys, Color(yv, 0.9 if akselilla else 0.45), 2.5 if akselilla else 1.0)
+				if not akselilla:
+					var nimi := "%s%d" % ["O" if metrit > 0 else "V", absi(metrit)]
+					_view.draw_string(font, tjp + dvec * (ys + 12 * k) + Vector2(-12, 4) * k, nimi, HORIZONTAL_ALIGNMENT_LEFT, -1, int(9 * k), yv)
+			else:
+				_view.draw_dashed_line(tjp + dvec * 50.0 * ppm, tjp + dvec * ys, Color(yv, 0.4), 1.0, 6.0 * k)
 		_view.draw_colored_polygon(PackedVector2Array([tjp + ak * ys, tjp + ak * (ys - 14 * k) + Vector2(-ak.y, ak.x) * 6 * k,
 			tjp + ak * (ys - 14 * k) - Vector2(-ak.y, ak.x) * 6 * k]), yv)
 		# Vanhan neulan ruutu: siitä korjataan (tarkemmat kuin 50 m / 100 piirua arvioidaan silmämääräisesti).
