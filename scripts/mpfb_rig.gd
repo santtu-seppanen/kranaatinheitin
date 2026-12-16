@@ -46,7 +46,7 @@ static func kind_for(look: Dictionary) -> String:
 static func instantiate(kind: String) -> Node3D:
 	var ps: PackedScene = Lukko.hae(_scenes, kind)
 	if ps == null:
-		ps = load(DIR + kind + ".glb")
+		ps = load(DIR + kind + "_kaytossa.scn")  # käyttämättömät verkot riisuttu (tools/riisu_hahmot.gd)
 		Lukko.aseta(_scenes, kind, ps)
 	var s: Node3D = ps.instantiate()
 	var sk: Skeleton3D = s.find_children("*", "Skeleton3D")[0]
