@@ -787,7 +787,7 @@ func _build_targets() -> void:
 			var w := root.to_global(off)
 			j.position = off + Vector3(0, _h(w.x, w.z) - root.position.y, 0)
 			j.rotation.y = (i % 3 - 1) * 0.12
-			group.append([j, false, off, rng.randf_range(0.0, 3.0)])  # [solmu, kaatunut, kohde (paikallinen), odotus]
+			group.append([j, false, off, rng.randf_range(0.0, 3.0), 0.0])  # [solmu, kaatunut, kohde (paikallinen), odotus, juoksu]
 		_jokot.append(group)
 		var prop := Node3D.new()
 		prop.position = Vector3(0, 0, -10.0)  # maamerkki ryhmän takana
@@ -2236,6 +2236,26 @@ func _step_world(delta: float) -> void:
 		_flash.visible = _flash_t > 0.0
 
 
+## Räjähdys lähellä: eloon jääneet juoksevat iskukohdasta poispäin 8–16 m (ryhmän alueen sisällä) ja jatkavat sitten.
+func _viholliset_pakenevat(at: Vector3) -> void:
+	if target_i >= _jokot.size():
+		return
+	for jk: Array in _jokot[target_i]:
+		var n: Node3D = jk[0]
+		if jk[1] or n.global_position.distance_to(at) > 45.0:
+			continue
+		var juuri := n.get_parent() as Node3D
+		var pois := juuri.to_local(n.global_position) - juuri.to_local(at)
+		pois.y = 0.0
+		var suunta := pois.normalized() if pois.length() > 0.1 else Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized()
+		var kohde := n.position + suunta.rotated(Vector3.UP, rng.randf_range(-0.5, 0.5)) * rng.randf_range(8.0, 16.0)
+		if Vector2(kohde.x, kohde.z).length() > 18.0:
+			kohde = kohde.normalized() * 18.0
+		jk[2] = Vector3(kohde.x, 0, kohde.z)
+		jk[3] = 0.0
+		jk[4] = rng.randf_range(2.5, 4.0)
+
+
 ## Viholliset liikkuvat maastossa: kävelevät rauhallisesti satunnaisiin paikkoihin ryhmänsä alueella (säde 16 m),
 ## pysähtyvät hetkeksi ja jatkavat. Kaatuneet jäävät paikalleen. Vain maali, jota ammutaan (ja seuraava näkyvissä).
 const KAVELY := 1.1  # m/s
@@ -2260,7 +2280,11 @@ func _step_viholliset(delta: float) -> void:
 				jk[2] = Vector3(cos(a), 0, sin(a)) * rng.randf_range(2.0, 16.0)
 				jk[3] = rng.randf_range(1.0, 5.0)
 				continue
-			var askel := ero.normalized() * minf(KAVELY * delta, ero.length())
+			var nopeus := KAVELY
+			if jk[4] > 0.0:  # pakenee räjähdystä juosten
+				jk[4] -= delta
+				nopeus = KAVELY * 3.2
+			var askel := ero.normalized() * minf(nopeus * delta, ero.length())
 			n.position += askel
 			var w: Vector3 = (n.get_parent() as Node3D).to_global(n.position)
 			n.position.y = _h(w.x, w.z) - (n.get_parent() as Node3D).position.y
@@ -2968,6 +2992,7 @@ static var _torus: TorusMesh
 
 
 func _explosion(at: Vector3) -> void:
+	_viholliset_pakenevat.call_deferred(at)  # kaatuneet ensin (_impact), sitten eloonjääneet pakenevat
 	if _rajahdysvalo == null:
 		_rajahdysvalo = OmniLight3D.new()
 		_rajahdysvalo.omni_range = 45.0
