@@ -2652,6 +2652,7 @@ func _launch(n: Node3D, vel: Vector3, life := 3.0, off := 0.03, shard := false, 
 
 
 func _debris_piece(at: Vector3, size: Vector3, col: Color, vel: Vector3, life := 3.0, shard := false) -> void:
+	size = (size / 0.05).round().max(Vector3.ONE) * 0.05  # koot välimuistista (uusi verkko joka sirpaleelle nyki)
 	var mi := B.mesh(_stage, B.boxm(size), at, _sirpaleen_materiaali(col).albedo_color)  # sama materiaali paletista
 	mi.rotation = Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)
 	_launch(mi, vel, life, size.y * 0.5, shard)
