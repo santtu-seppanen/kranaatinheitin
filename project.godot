@@ -17,8 +17,8 @@ general/text_to_speech=true
 
 [autoload]
 
-Sfx="*res://scripts/audio.gd"
 Settings="*res://scripts/settings.gd"
+Sfx="*res://scripts/audio.gd"
 
 [debug]
 

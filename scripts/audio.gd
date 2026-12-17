@@ -23,6 +23,16 @@ const FILES := {
 	"sot_tappio": ["sot_tappio.wav"],
 }
 const POOL := 16  # yhtä aikaa soivia ei-sijainnillisia ääniä
+const BUS := "SFX"
+
+
+## SFX-väylä (Settings luo sen asetuksia varten; tässä varmistus, ettei väylä puutu autoload-järjestyksestä riippuen).
+static func _varmista_vayla() -> void:
+	if AudioServer.get_bus_index(BUS) >= 0:
+		return
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(AudioServer.bus_count - 1, BUS)
+	AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master")
 
 var _streams := {}
 var _pool: Array[AudioStreamPlayer] = []
@@ -30,6 +40,7 @@ var _next := 0
 
 
 func _ready() -> void:
+	_varmista_vayla()  # soittimet asetetaan SFX-väylälle: sen on oltava olemassa ennen niiden luontia
 	for key: String in FILES:
 		var list: Array[AudioStream] = []
 		for f: String in FILES[key]:
@@ -40,7 +51,7 @@ func _ready() -> void:
 			_streams[key] = list
 	for i in POOL:
 		var p := AudioStreamPlayer.new()
-		p.bus = "SFX"
+		p.bus = BUS
 		add_child(p)
 		_pool.append(p)
 
@@ -98,7 +109,7 @@ func play_at(pos: Vector3, sound: String, volume_db := 0.0, pitch := 1.0) -> voi
 	if st == null:
 		return
 	var p := AudioStreamPlayer3D.new()
-	p.bus = "SFX"
+	p.bus = BUS
 	p.stream = st
 	p.volume_db = volume_db
 	p.pitch_scale = pitch
