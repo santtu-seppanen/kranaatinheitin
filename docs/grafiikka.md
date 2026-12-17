@@ -34,13 +34,14 @@ poistetaan luurangosta kokonaan sen sijaan, että ne piilotettaisiin.
 
 ## Lavastus
 
-- **Liikkumattomat ryhmät yhdistetään yhdeksi verkoksi** (`build.gd merge`, väri verteksivärinä): hiekkasäkkirengas
-  ja ammuslaatikot, laskijan tuliasemataso, harjoituksen johtajan heijastinliivi ja jokainen pahvinen hahmomaali (18 kpl × noin 35 palaa). Maali kaatuu
+- **Liikkumattomat ryhmät yhdistetään yhdeksi verkoksi** (`build.gd merge`, väri verteksivärinä): ammuslaatikot, laskijan tuliasemataso, harjoituksen johtajan heijastinliivi ja jokainen pahvinen hahmomaali (18 kpl × noin 35 palaa). Maali kaatuu
   yhtenä kappaleena, joten yhdistäminen ei estä mitään. Solmuja 1 131 → 462, piirtokutsuja 471 → 425.
 - **Pirstoutuvat osat jätetään erilleen** (tynnyrit, pressutaulun palat, romuauton pellit): kranaatti rikkoo
   niistä lähimmät.
 - Sekametsä (noin 1 900 puuta: mänty, kuusi ja koivu) on viisi MultiMeshiä ilman varjoja (yksi piirtokutsu per puulajin
-  osa). Heitinaseman reunoilla on puita, mutta ei kameroiden, laskijan eikä suuntalaatan näkölinjalla. Taustan kuorma-auto on poistettu. Soratiet
+  osa). Heitinaseman reunoilla on puita, mutta ei kameroiden, laskijan eikä suuntalaatan näkölinjalla. Taustan kuorma-auto on poistettu. Heitinkuopan ympärillä on hiekkasäkkien sijaan maavalli (yksi verkko
+  verteksiväreillä), joka on edessä matala, jottei se peitä suuntaimen näkölinjaa laattaan; sivuilla ja takana on
+  kumpareita (`KUMPAREET`) ja puita lähempänä. Soratiet
   ovat yksi verkko verteksiväreillä. Ampuma-alueen kyltti on poistettu.
 - Samankokoiset laatikot, sylinterit ja pallot ovat yksi jaettu mesh ja sama väri yksi jaettu materiaali
   (`build.gd`), joten lavastuksen tuhannet palat eivät tee tuhansia resursseja.
