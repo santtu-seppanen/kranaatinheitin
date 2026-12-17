@@ -36,7 +36,7 @@ const SECTOR := Vector2(2700.0, 3300.0)  # ampumasektori/turvakulma: perussuunta
 const E_MIN := 200.0
 const E_MAX := 750.0
 const GROUND_LAYER := 16  # terrain.gd COLLISION_LAYER (Asento.solids tarkistaa maan tällä kerroksella)
-const HIT_R := 30.0  # maalialue (m)
+const HIT_R := 15.0  # maalialue (m): tätä lähempänä tehoammunta (hahmot kaatuvat JOKKO_R:n säteellä)
 ## Cutscenen rajaukseen otettavan osuman enimmäisetäisyys maalista (m). Normaali ohi (haarukointi) on 20-80 m, joten
 ## raja on väljä: osumien pitää näkyä, vaikka ryhmä jää silloin kuvassa pienemmäksi. Vain täysin hakoteille mennyt
 ## laukaus rajataan pois, ettei ryhmä katoa pisteeksi.
@@ -264,6 +264,9 @@ var _flight_cam_t := -1.0
 var _esc_prev := false
 
 
+var _svc: SubViewportContainer  # 3D-kuva; suuntaimen läpi katsottaessa peilattu vaakasuunnassa
+
+
 func _ready() -> void:
 	add_to_group("esc_lopettaa")
 	layer = 7
@@ -274,6 +277,7 @@ func _ready() -> void:
 	svc.stretch = true
 	svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(svc)
+	_svc = svc
 	_vp = SubViewport.new()
 	_vp.world_3d = World3D.new()  # oma maailma: pelin aurinko, sumu ja maasto eivät näy lavastuksessa
 	_vp.msaa_3d = Viewport.MSAA_2X
@@ -1932,7 +1936,7 @@ func _ilmoita_tahystys() -> void:
 
 
 ## Sarjan jälkeen TJ korjaa omasta suunnastaan: sivu piiruina katselinjasta (10 piirun tarkkuudella) ja pituus
-## metreinä katselinjaa pitkin (20 m:n tarkkuudella), kuten TUKOM O50 J40.
+## metreinä katselinjaa pitkin (10 m:n tarkkuudella), kuten TUKOM O50 J40.
 func _tj_korjaa() -> void:
 	var t: Dictionary = TARGETS[target_i]
 	var oikea := taso_piste(t.s, t.r)
@@ -1946,7 +1950,7 @@ func _tj_korjaa() -> void:
 	var vo := keski - _tj
 	var sivu := -vm.angle_to(vo) / MIL  # vo myötäpäivään maalista (oikealla) -> korjaus vasempaan (-); angle_to + = vastapäivään
 	var pituus := vm.length() - vo.length()
-	_korjaus = Vector2.ZERO if _hit else Vector2(snappedf(-sivu, 10.0), snappedf(pituus, 20.0))
+	_korjaus = Vector2.ZERO if _hit else Vector2(snappedf(-sivu, 10.0), snappedf(pituus, 10.0))
 	_kohde = _tj_siirto(_kohde, _korjaus.x, _korjaus.y)
 	_on_korjaus = true
 	_vanha_neula = _neula
@@ -2486,7 +2490,7 @@ var _dial_e_on := true
 func _turn_dials(delta: float) -> void:
 	var askel := 10.0 if Input.is_action_pressed("sprint") else 1.0
 	var ds := (1 if _painettu("right", delta) else 0) - (1 if _painettu("left", delta) else 0)
-	var de := (1 if _painettu("forward", delta) else 0) - (1 if _painettu("back", delta) else 0)
+	var de := (1 if _painettu("back", delta) else 0) - (1 if _painettu("forward", delta) else 0)  # ↓ suurempi koro, ↑ pienempi
 	if phase == "kasky" and not _dial_s_on:
 		ds = 0
 	if phase == "kasky" and not _dial_e_on:
@@ -2605,8 +2609,7 @@ func _shoot() -> void:
 	_shots += 1
 	var d := _heitin.global_basis * _tube_dir()
 	var m := _muzzle()
-	Sfx.play("shotgun", -2.0 if not _wear_muffs else -9.0, 0.42)
-	Sfx.play("punch_heavy", -4.0, 0.45)
+	Sfx.play("krh_lahto", 0.0 if not _wear_muffs else -8.0, rng.randf_range(0.95, 1.05))  # kranaatin lähtö putkesta
 	_shake = 1.0
 	if _flash == null:
 		_flash = OmniLight3D.new()
@@ -2652,6 +2655,11 @@ func _shoot() -> void:
 ## Osuma: multa- ja savupilvi (harjoituskranaatti: pienempi), ääni viiveellä.
 func _impact(at: Vector3) -> void:
 	_impacts.append(at)
+	# Jyrähdys kuuluu heittimelle viiveellä (ääni kulkee n. 340 m/s), kuulosuojaimet vaimentavat.
+	var aanen_viive := Vector2(at.x, at.z).length() / 340.0
+	var korkeus := rng.randf_range(0.9, 1.08)
+	var vaimennus := -6.0 if not _wear_muffs else -12.0
+	_after(aanen_viive, func() -> void: Sfx.play("krh_kaukaa", vaimennus, korkeus))
 	var landed := 0
 	var merkitty := false
 	for sr: Array in _series:
@@ -2897,7 +2905,7 @@ var _palavat: Array = []  # palavat kohteet: {"n", "t", "kesto", "seur"}
 
 
 func _bensa_roihu(at: Vector3, teho := 1.0) -> void:
-	Sfx.play("shotgun", -2.0, 0.65)
+	Sfx.play("krh_rajahdys", -1.0, 0.8)
 	_after(0.12, func() -> void: Sfx.play("punch_heavy", -3.0, 0.45))
 	_shake = maxf(_shake, 1.0)
 	var lamp := OmniLight3D.new()
@@ -3401,7 +3409,7 @@ func _reveal(i: int) -> void:
 	var at: Vector3 = _series[i][0]
 	_explosion(at)
 	_shake = 0.5
-	_after(0.3, func() -> void: Sfx.play("punch_heavy", -6.0, 0.35))
+	Sfx.play("krh_rajahdys", -2.0, rng.randf_range(0.92, 1.05))
 	for jk: Array in _jokot[target_i]:
 		var n: Node3D = jk[0]
 		if jk[1] or n.global_position.distance_to(at) > JOKKO_R:
@@ -4178,6 +4186,9 @@ func _sight_view() -> bool:
 
 
 func _update_cam(delta: float) -> void:
+	# Suuntaimen kuva on peilattu: luvun ja putken kääntö liikuttavat kuvaa kuten oikeassa suuntaimessa.
+	_svc.pivot_offset = _svc.size * 0.5
+	_svc.scale = Vector2(-1.0 if _sight_view() else 1.0, 1.0)
 	if _sight_view():
 		_cam.near = 0.3  # oma kypärä ja suuntain pois edestä
 		_cam.fov = SCOPE_FOV
@@ -4366,6 +4377,8 @@ func _draw_bubble(r: String, text: String, s: Vector2, k: float) -> void:
 	var on := not _cam.is_position_behind(head)
 	if on:
 		tip = _cam.unproject_position(head) * (s / Vector2(_vp.size))
+		if _sight_view():  # suuntaimen kuva on peilattu
+			tip.x = s.x - tip.x
 	tip = tip.clamp(Vector2(30, 30) * k, s - Vector2(30, 120) * k)
 	var font := ThemeDB.fallback_font
 	var fs := int(18 * k)

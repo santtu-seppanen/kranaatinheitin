@@ -11,3 +11,6 @@
   (lähteet: `assets/sounds/LICENSE.md`).
 - Kosketusnappien kuvat (`assets/kosketus/`): [Kenney](https://kenney.nl) — Mobile Controls 1.0
   ([OpenGameArt](https://opengameart.org/content/onscreen-controls-8-styles)), **CC0** (lisenssi kansiossa).
+- Nuolimerkit ←↑→↓ (`assets/fonts/nuolet.ttf`): [DejaVu Sans](https://dejavu-fonts.github.io) Bold, vain nuolet
+  leikattuna; Bitstream Vera -lisenssi (vapaa, lisenssi `assets/fonts/DejaVu-LICENSE.txt`). Godotin oletusfontista
+  (Open Sans) nuolet puuttuvat.

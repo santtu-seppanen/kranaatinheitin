@@ -28,6 +28,9 @@
 
 - saw_0–7.wav (pokasahan vedot) ja axe_0–5.wav (kirveen iskut pölkkyyn): CC0, leikattu pidemmistä äänitteistä.
 - shotgun.wav (haulikon laukaus metsästysminipelissä): syntetisoitu tätä peliä varten (kohina, matala jyly ja kaiku), CC0.
+- krh_lahto_0–2.wav (kranaatin lähtö), krh_rajahdys_0–2.wav (räjähdys läheltä) ja krh_kaukaa_0–2.wav (räjähdys
+  kaukaa): syntetisoitu tätä peliä varten (`tools/aanet/syntetisoi_krh.py`: paineisku, paukahdus, putken soinnahdus,
+  jyrähdys ja metsän kaiku), CC0.
 - breath_0–4.ogg (raskas hengitys): "Heavy breathing 2" – ezwa, Wikimedia Commons,
   https://commons.wikimedia.org/wiki/File:Heavy_breathing_2.ogg (public domain). Leikattu hengityskierroksiksi,
   verkkohurina ja kohina poistettu (`tools/aanet/rakenna_pyora_hengitys.py`).

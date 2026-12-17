@@ -12,6 +12,10 @@ var _kosketus: Node  # puhelimen napit, jos kosketusnäyttö
 
 
 func _ready() -> void:
+	# Oletusfontista (Open Sans) puuttuvat nuolet ←↑→↓: varafontiksi DejaVu Sansin nuolet (myös webissä).
+	var fontti := ThemeDB.fallback_font
+	if fontti != null:
+		fontti.fallbacks = fontti.fallbacks + [preload("res://assets/fonts/nuolet.ttf")]
 	_start()
 	var args := OS.get_cmdline_user_args()
 	if DisplayServer.is_touchscreen_available() or "--kosketus" in args or "--kosketustesti" in args:
