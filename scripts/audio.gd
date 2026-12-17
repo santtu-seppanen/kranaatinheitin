@@ -6,18 +6,21 @@ extends Node
 const DIR := "res://assets/sounds/"
 ## Äänitteet: avain -> tiedostot (satunnainen valinta).
 const FILES := {
-	"alert": ["alert.ogg", "alert_2.ogg"],
 	"cloth": ["cloth.ogg"],
 	"glass": ["glass_1.wav", "glass_2.ogg", "glass_3.ogg"],
+	"krh_valuu": ["krh_valuu_0.wav", "krh_valuu_1.wav", "krh_valuu_2.wav"],
 	"krh_lahto": ["krh_lahto_0.wav", "krh_lahto_1.wav", "krh_lahto_2.wav"],
 	"krh_rajahdys": ["krh_rajahdys_0.wav", "krh_rajahdys_1.wav", "krh_rajahdys_2.wav"],
 	"krh_kaukaa": ["krh_kaukaa_0.wav", "krh_kaukaa_1.wav", "krh_kaukaa_2.wav"],
-	"pickup": ["pickup.ogg", "pickup_2.ogg"],
 	"punch_heavy": ["punch_heavy_0.ogg", "punch_heavy_1.ogg", "punch_heavy_2.ogg", "punch_heavy_3.ogg", "punch_heavy_4.ogg"],
 	"rattle": ["rattle_0.ogg", "rattle_1.ogg", "rattle_2.ogg", "rattle_3.ogg", "rattle_4.ogg"],
 	"rattle_hard": ["rattle_hard_0.ogg", "rattle_hard_1.ogg", "rattle_hard_2.ogg"],
-	"shotgun": ["shotgun.wav"],
-	"win_small": ["win_small.ogg"],
+	"sot_naksu": ["sot_naksu_0.wav", "sot_naksu_1.wav", "sot_naksu_2.wav"],
+	"sot_kolahdus": ["sot_kolahdus_0.wav", "sot_kolahdus_1.wav"],
+	"sot_pilli": ["sot_pilli.wav"],
+	"sot_radio": ["sot_radio_0.wav", "sot_radio_1.wav"],
+	"sot_virveli": ["sot_virveli.wav"],
+	"sot_tappio": ["sot_tappio.wav"],
 }
 const POOL := 16  # yhtä aikaa soivia ei-sijainnillisia ääniä
 

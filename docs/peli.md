@@ -19,8 +19,14 @@
    omia tyyliteltyjä hahmoja) liikkuvat maastossa ryhmänsä alueella ja kaatuvat osumasta; lähelle osunut
    räjähdys saa eloonjääneet juoksemaan kauemmas, joten tehoammunnan on tultava nopeasti. Jokaisella maalialueella
    on kevyt sotilasajoneuvo (UAZ-tyylinen maastoauto), joka räjähtää ja syttyy palamaan lähelle osuneesta kranaatista.
-   Kranaatin lähtö kuuluu putkelta ja räjähdys heittimelle viiveellä (ääni kulkee noin 340 m/s); kuulosuojaimet
-   vaimentavat. Suuntaajan näkymä suuntaimen läpi on peilattu kuten oikeassa suuntaimessa.
+   Kranaatti valuu putkeen ("suuih") ja lähtee ("pum"); räjähdys kuuluu läheltä, kun kamera seuraa kranaattia, ja
+   heittimelle viiveellä (ääni kulkee noin 340 m/s); kuulosuojaimet vaimentavat. Puhesynteesi käyttää suomenkielistä
+   miesääntä, jos järjestelmässä on sellainen. Suuntaajan näkymä suuntaimen läpi on peilattu kuten oikeassa
+   suuntaimessa; jos laatta on kuvan ulkopuolella, reunan nuoli näyttää sen suunnan. Aloitusnäkymässä näkyy koko
+   heitinasema: säkkirenkaassa heittimenjohtaja, suuntaaja, lataaja ja panostaja, jonka vieressä ammuslaatikon
+   kannella on tulitehtävän 5 kranaattia panostettuna (kranaatti häviää, kun lataaja ottaa sen). Laskija seisoo
+   tuliasematasonsa ääressä renkaan ulkopuolella huutomatkan päässä, ja harjoituksen johtaja (vääpeli,
+   oranssi heijastinliivi) seuraa tilannetta laskijan vieressä. Ruodussa laskijakin on rivissä.
 5. **Ruotu.** Tehtävien välissä ryhmä riviin; lopuksi mitali tai huutia arvosanan mukaan.
 
 ## Tulikomento
@@ -33,7 +39,7 @@ Sivuttaissuunta kirjoitetaan kahtena lukuna väliviivalla ("31-50" = 3150 piirua
 loppuosa numero kerrallaan ("kolmekymmentäyksi-viisi-nolla"). Koro sanotaan kokonaisena ("viisisataakymmenen"). Piiru on 1/6000 ympyrää. Koro on piiruina pystysuorasta:
 pieni koro = putki pystyssä, suuri koro = matalampi putki, joka ampuu kauemmas (pelin arvot 200–750; 750 = 45° =
 suurin kantama).
-Suuntaaja toistaa suunnan ja koron, ammusmies panoksen ja lataaja latauksen.
+Suuntaaja toistaa suunnan ja koron, panostaja panoksen ja lataaja latauksen.
 
 ### Tulikomentopöytäkirja (johtaja)
 
