@@ -37,6 +37,7 @@ static func _varmista_vayla() -> void:
 var _streams := {}
 var _pool: Array[AudioStreamPlayer] = []
 var _next := 0
+var _eka_soitto := false
 
 
 func _ready() -> void:
@@ -54,6 +55,12 @@ func _ready() -> void:
 		p.bus = BUS
 		add_child(p)
 		_pool.append(p)
+	# Yksi rivi äänten tilasta konsoliin (selaimessa devtools): ajuri, sekoitustaajuus, väylät ja ladatut äänitteet.
+	# Hiljaisuuden syy näkyy tästä: puuttuva väylä, nollattu voimakkuus tai lataamatta jääneet äänitteet.
+	print("ÄÄNI: ajuri %s, mix %d Hz, latenssi %.3f s, väyliä %d, SFX #%d %.1f dB, Master %.1f dB, äänitteitä %d/%d" % [
+		AudioServer.get_driver_name(), AudioServer.get_mix_rate(), AudioServer.get_output_latency(), AudioServer.bus_count,
+		AudioServer.get_bus_index(BUS), AudioServer.get_bus_volume_db(maxi(0, AudioServer.get_bus_index(BUS))),
+		AudioServer.get_bus_volume_db(0), _streams.size(), FILES.size()])
 
 
 ## Suljettaessa soimassa olevat äänet pysäytetään ja irrotetaan, muuten äänipalvelin pitää äänitteen varattuna.
@@ -81,6 +88,10 @@ func play(sound: String, volume_db := 0.0, pitch := 1.0, _loop_secs := 1.8) -> v
 	p.volume_db = volume_db
 	p.pitch_scale = pitch
 	p.play()
+	if not _eka_soitto:  # ensimmäinen soitto: soiko soitin oikeasti ja millä väylällä
+		_eka_soitto = true
+		print("ÄÄNI soitto '%s': kesto %.2f s, soi %s, väylä %s (#%d), voimakkuus %.1f dB" % [
+			sound, st.get_length(), p.playing, p.bus, AudioServer.get_bus_index(p.bus), p.volume_db])
 
 
 ## Kertaääni ja sen kesto sekunteina (pitch huomioiden).
