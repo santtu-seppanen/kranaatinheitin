@@ -27,10 +27,12 @@
 | fart_0–2.wav | "Gastric Distress" (LFA) – https://opengameart.org/content/gastric-distress (leikattu) |
 
 - saw_0–7.wav (pokasahan vedot) ja axe_0–5.wav (kirveen iskut pölkkyyn): CC0, leikattu pidemmistä äänitteistä.
-- shotgun.wav (haulikon laukaus metsästysminipelissä): syntetisoitu tätä peliä varten (kohina, matala jyly ja kaiku), CC0.
-- krh_lahto_0–2.wav (kranaatin lähtö), krh_rajahdys_0–2.wav (räjähdys läheltä) ja krh_kaukaa_0–2.wav (räjähdys
+- krh_valuu_0–2.wav (kranaatti valuu putkeen), krh_lahto_0–2.wav (kranaatin lähtö), krh_rajahdys_0–2.wav (räjähdys läheltä) ja krh_kaukaa_0–2.wav (räjähdys
   kaukaa): syntetisoitu tätä peliä varten (`tools/aanet/syntetisoi_krh.py`: paineisku, paukahdus, putken soinnahdus,
   jyrähdys ja metsän kaiku), CC0.
+- sot_naksu, sot_kolahdus, sot_pilli, sot_radio, sot_virveli ja sot_tappio (sotilaalliset käyttöliittymä- ja
+  tunnelmaäänet: napsahdus, kranaatin kolahdus, pilli, radion rasahdus, virvelirumpu, rummunlyönnit): syntetisoitu
+  tätä peliä varten (`tools/aanet/syntetisoi_krh.py`), CC0.
 - breath_0–4.ogg (raskas hengitys): "Heavy breathing 2" – ezwa, Wikimedia Commons,
   https://commons.wikimedia.org/wiki/File:Heavy_breathing_2.ogg (public domain). Leikattu hengityskierroksiksi,
   verkkohurina ja kohina poistettu (`tools/aanet/rakenna_pyora_hengitys.py`).
