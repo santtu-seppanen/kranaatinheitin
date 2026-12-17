@@ -40,6 +40,21 @@ var _next := 0
 var _eka_soitto := false
 
 
+## Äänten tila konsoliin. Selaimessa print ei näy devtoolsissa, joten rivit viedään myös window.__aani-taulukkoon,
+## josta ne voi lukea (tools/testit/web_aanitesti.mjs ja selaimen konsoli).
+func _diag(teksti: String) -> void:
+	print("ÄÄNI: " + teksti)
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("(window.__aani = window.__aani || []).push(%s);" % JSON.stringify("ÄÄNI: " + teksti), true)
+
+
+## Soiko ääni vielä hetken kuluttua: paljastaa, pysähtyykö toisto heti (esim. väylä tai ajuri ei miksaa).
+func _after_diag(p: AudioStreamPlayer, sound: String) -> void:
+	await get_tree().create_timer(0.3).timeout
+	if is_instance_valid(p):
+		_diag("0,3 s myöhemmin '%s': soi %s, kohta %.2f s" % [sound, p.playing, p.get_playback_position()])
+
+
 func _ready() -> void:
 	_varmista_vayla()  # soittimet asetetaan SFX-väylälle: sen on oltava olemassa ennen niiden luontia
 	for key: String in FILES:
@@ -57,10 +72,11 @@ func _ready() -> void:
 		_pool.append(p)
 	# Yksi rivi äänten tilasta konsoliin (selaimessa devtools): ajuri, sekoitustaajuus, väylät ja ladatut äänitteet.
 	# Hiljaisuuden syy näkyy tästä: puuttuva väylä, nollattu voimakkuus tai lataamatta jääneet äänitteet.
-	print("ÄÄNI: ajuri %s, mix %d Hz, latenssi %.3f s, väyliä %d, SFX #%d %.1f dB, Master %.1f dB, äänitteitä %d/%d" % [
+	_diag("ajuri %s, mix %d Hz, latenssi %.3f s, väyliä %d, SFX #%d %.1f dB (mute %s), Master %.1f dB (mute %s), äänitteitä %d/%d" % [
 		AudioServer.get_driver_name(), AudioServer.get_mix_rate(), AudioServer.get_output_latency(), AudioServer.bus_count,
 		AudioServer.get_bus_index(BUS), AudioServer.get_bus_volume_db(maxi(0, AudioServer.get_bus_index(BUS))),
-		AudioServer.get_bus_volume_db(0), _streams.size(), FILES.size()])
+		AudioServer.is_bus_mute(maxi(0, AudioServer.get_bus_index(BUS))), AudioServer.get_bus_volume_db(0),
+		AudioServer.is_bus_mute(0), _streams.size(), FILES.size()])
 
 
 ## Suljettaessa soimassa olevat äänet pysäytetään ja irrotetaan, muuten äänipalvelin pitää äänitteen varattuna.
@@ -90,8 +106,10 @@ func play(sound: String, volume_db := 0.0, pitch := 1.0, _loop_secs := 1.8) -> v
 	p.play()
 	if not _eka_soitto:  # ensimmäinen soitto: soiko soitin oikeasti ja millä väylällä
 		_eka_soitto = true
-		print("ÄÄNI soitto '%s': kesto %.2f s, soi %s, väylä %s (#%d), voimakkuus %.1f dB" % [
-			sound, st.get_length(), p.playing, p.bus, AudioServer.get_bus_index(p.bus), p.volume_db])
+		_diag("soitto '%s': kesto %.2f s, soi %s, väylä %s (#%d), voimakkuus %.1f dB, kanavia %d" % [
+			sound, st.get_length(), p.playing, p.bus, AudioServer.get_bus_index(p.bus), p.volume_db,
+			AudioServer.get_bus_channels(maxi(0, AudioServer.get_bus_index(p.bus)))])
+		_after_diag(p, sound)
 
 
 ## Kertaääni ja sen kesto sekunteina (pitch huomioiden).
