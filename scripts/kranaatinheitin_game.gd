@@ -116,7 +116,7 @@ const SPOTS := {
 	"ammusmies": [Vector3(1.05, 0, 0.75), 0.6],
 	"johtaja": [Vector3(-1.5, 0, 1.4), 0.15],
 	"valvoja": [Vector3(-5.0, 0, 3.6), -0.75],  # harjoituksen johtaja laskijan vieressä seuraamassa tilannetta
-	"laskija": [Vector3(-5.1, 0, 2.5), -1.09],  # säkkirenkaan ulkopuolella huutomatkan päässä, kasvot tasoon ja heittimeen
+	"laskija": [Vector3(-5.1, 0, 2.5), -1.09],  # maavallin ulkopuolella huutomatkan päässä, kasvot tasoon ja heittimeen
 }
 const TASO_POYTA := Vector3(-4.61, 0, 2.25)  # laskijan tuliasemataso (pöytä kartalla) laskijan edessä
 const AMMUSLAATIKKO := Vector3(1.8, 0.275, 0.85)  # panostajan viereisen ammuslaatikon kansi (_build_pit): kranaatit valmiina
@@ -366,7 +366,7 @@ func _esilammita() -> void:
 # --- Rakennus --------------------------------------------------------------------------------------------------
 
 ## Ampuma-alue: taivas, sumu, aurinko, maasto (tasainen kangas heitinasemalla, rinne 330 m:stä alkaen), sekametsä ja
-## soratiet (puut eivät ampumasektorissa, jotta johtaja näkee rinteeseen), heitinkuoppa hiekkasäkkeineen
+## soratiet (puut eivät ampumasektorissa, jotta johtaja näkee rinteeseen), heitinkuoppa maavalleineen, kumpareet ja lähipuut
 ## ja maalit. Maan törmäyslaatta (Asento.solids) heitinaseman alla.
 func _build_world() -> void:
 	var env := Environment.new()
@@ -420,6 +420,12 @@ const JARVET := [Vector3(-380, 260, 130), Vector3(460, 420, 95), Vector3(-560, -
 const JARVI_PINTA := -0.9  # vedenpinta (m)
 
 
+## Kumpareet heitinaseman ympärillä: (x, z, korkeus, säde). Sivuilla ja takana, ei edessä (-Z) sektorissa.
+const KUMPAREET := [Vector4(-15.0, -4.0, 1.4, 7.0), Vector4(-13.0, 9.0, 1.0, 6.0), Vector4(-20.0, 16.0, 1.8, 9.0),
+	Vector4(14.0, -6.0, 1.2, 6.5), Vector4(17.0, 6.0, 1.6, 8.0), Vector4(9.0, 20.0, 1.1, 7.0), Vector4(-6.0, 22.0, 1.3, 7.5),
+	Vector4(-24.0, -14.0, 2.0, 9.0), Vector4(24.0, -15.0, 1.8, 9.0)]
+
+
 static func _h(x: float, z: float) -> float:
 	var d := -z
 	var rise := clampf((d - 330.0) / 640.0, 0.0, 1.0)
@@ -432,6 +438,13 @@ static func _h(x: float, z: float) -> float:
 	for j: Vector3 in JARVET:
 		var dj := Vector2(x - j.x, z - j.y).length()
 		h = lerpf(h, JARVI_PINTA - 2.0, smoothstep(j.z * 1.25, j.z * 0.75, dj))
+	# Kumpareet aseman ympärillä (10–30 m): ei ampumasektorissa, laatan näkölinjalla, ruodussa eikä laskijan luona.
+	if r < 40.0:
+		for k: Vector4 in KUMPAREET:
+			var dk := Vector2(x - k.x, z - k.y).length()
+			if dk < k.w:
+				var t := 1.0 - dk / k.w
+				h += k.z * t * t * (3.0 - 2.0 * t)
 	return h
 
 
@@ -602,24 +615,12 @@ func _build_ground() -> void:
 	_stage.add_child(mi)
 
 
-## Heitinkuoppa: matala hiekkapohja ja kaksi kerrosta hiekkasäkkejä renkaana (takana kulkuaukko), ammuslaatikot.
+## Heitinkuoppa: matala hiekkapohja, maavalli renkaana (takana kulkuaukko) ja ammuslaatikot.
 func _build_pit() -> void:
-	# Säkit ja laatikot ovat liikkumattomia ja yksivärisiä, joten ne yhdistetään yhdeksi verkoksi (B.merge):
-	# 60 säkkiä ja 15 laatikon palaa olivat 75 solmua ja 75 piirtokutsua, nyt yksi.
+	# Laatikot ovat liikkumattomia ja yksivärisiä, joten ne yhdistetään yhdeksi verkoksi (B.merge).
 	var pit := Node3D.new()
 	_stage.add_child(pit)
-	var sack := B.capsule(0.16, 0.62)
-	for layer_i in 2:
-		var n := 30
-		for i in n:
-			var a := TAU * (i + 0.5 * layer_i) / n
-			if absf(wrapf(a - PI * 0.5, -PI, PI)) < 0.34:
-				continue  # aukko takana (+Z)
-			var r := 3.1
-			var p := Vector3(cos(a) * r, 0.15 + layer_i * 0.27, sin(a) * r)
-			var mi := B.mesh(pit, sack, p, Color(0.62, 0.55, 0.38).darkened(0.08 * (i % 3)))
-			mi.rotation = Vector3(0, -a, PI / 2.0)
-			mi.scale = Vector3(1.0, 1.0, 0.75)
+	_rakenna_valli()
 	# Ammuslaatikot ammusmiehen vieressä (oliivinvihreät puulaatikot, kahvat ja valkoinen merkintä).
 	for i in 3:
 		var bx := Node3D.new()
@@ -632,6 +633,60 @@ func _build_pit() -> void:
 		for sx in [-1.0, 1.0]:
 			B.mesh(bx, B.boxm(Vector3(0.012, 0.03, 0.12)), Vector3(sx * 0.186, 0.05, 0), Color(0.15, 0.15, 0.14))
 	B.merge(pit)
+
+
+## Maavalli heitinkuopan ympärillä: poikkileikkaus sisäjalasta (hiekka) harjalle (nurmi) ja loivasti ulos (nurmi),
+## korkeus vaihtelee hieman, takana (+Z) kulkuaukko loivin päin. Matala (noin 0,55 m), jotta suuntaimen näkölinja laattaan
+## (noin 1 m korkeudella) ja johtajan näkymä maaliin pysyvät vapaina; edessä (putken kääntöalue ±500 piirua) valli on vain
+## noin 8 cm, jottei se peitä kapeaa suuntaimen kuvaa. Yksi verkko verteksiväreillä.
+const VALLI_R := 3.3  # harjan keskisäde (m)
+const VALLI_AUKKO := 0.5  # kulkuaukon puolikulma takana (rad)
+
+
+func _rakenna_valli() -> void:
+	# Poikkileikkaus: [säteen siirtymä harjasta, korkeuskerroin, väri]
+	var hiekka := Color(0.6, 0.52, 0.36)
+	var turve := Color(0.4, 0.46, 0.25)
+	var nurmi := Color(0.45, 0.55, 0.28)
+	var prof := [[-0.55, 0.0, hiekka], [-0.28, 0.62, hiekka], [-0.1, 0.95, turve], [0.12, 1.0, nurmi], [0.45, 0.7, nurmi],
+		[0.75, 0.25, nurmi], [1.1, 0.0, nurmi]]
+	var seg := 96
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	var inds := PackedInt32Array()
+	var rivit := 0
+	for i in seg + 1:
+		var a := TAU * i / seg
+		var taka := absf(wrapf(a - PI * 0.5, -PI, PI))  # kulma takasuunnasta (+Z)
+		if taka < VALLI_AUKKO - 0.18:
+			continue
+		var paa := smoothstep(VALLI_AUKKO - 0.18, VALLI_AUKKO + 0.12, taka)  # päät loivenevat aukkoa kohti
+		var eteen := absf(wrapf(a + PI * 0.5, -PI, PI))  # kulma etusuunnasta (-Z): laatta ja apukeppi
+		var notko := lerpf(0.15, 1.0, smoothstep(0.55, 0.85, eteen))  # edessä matala: suuntaimen näkölinja vapaa
+		var korkeus := (0.55 + 0.05 * sin(a * 5.0 + 0.7) + 0.03 * sin(a * 13.0)) * paa * notko
+		for pr: Array in prof:
+			var r: float = VALLI_R + pr[0] + 0.06 * sin(a * 7.0 + 1.3)
+			verts.append(Vector3(cos(a) * r, float(pr[1]) * korkeus + 0.005, sin(a) * r))
+			cols.append((pr[2] as Color).darkened(0.05 * sin(a * 9.0) + 0.04))
+		rivit += 1
+	var n := prof.size()
+	for i in rivit - 1:
+		for j in n - 1:
+			var v0 := i * n + j
+			var v1 := v0 + n
+			inds.append_array([v0, v0 + 1, v1, v1, v0 + 1, v1 + 1])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in verts.size():
+		st.set_color(cols[i])
+		st.add_vertex(verts[i])
+	for ix in inds:
+		st.add_index(ix)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = B.vcol_srgb_mat()
+	_stage.add_child(mi)
 
 
 ## Mäntykangas: rungot ja latvukset MultiMeshinä (halpa). Ampumasektori (±22°) ja heitinasema jäävät avoimiksi.
@@ -731,9 +786,9 @@ func _build_forest() -> void:
 	var puita := 0
 	while puita < 1900 and tries < 16000:
 		tries += 1
-		var lahi := tries % 12 == 0  # osa puista heitinaseman lähelle
+		var lahi := tries % 5 == 0  # osa puista heitinaseman lähelle
 		var a := r.randf() * TAU
-		var d := r.randf_range(6.0, 30.0) if lahi else lerpf(14.0, 1150.0, pow(r.randf(), 1.5))
+		var d := r.randf_range(9.0, 32.0) if lahi else lerpf(14.0, 1150.0, pow(r.randf(), 1.5))
 		var p := Vector3(sin(a) * d, 0, -cos(a) * d)
 		var ang := absf(wrapf(a, -PI, PI))
 		if ang < 0.42 and d > 6.0:
@@ -742,10 +797,13 @@ func _build_forest() -> void:
 			var kulma := rad_to_deg(atan2(p.x, p.z))
 			var taakse_ok := p.z >= 4.0 and absf(kulma - 25.0) >= 45.0 and d >= 8.0  # ei takaa oikealta katsovien kameroiden kuvassa
 			var eteen_ok := d >= 18.0 and ang > 0.75  # aseman reunat edessä sivuilla, kaukana sektorista
-			if not (taakse_ok or eteen_ok):
+			var sivu_ok := d >= 10.0 and ang > 0.9 and ang < 2.3 and absf(p.x) >= 9.0  # aseman sivuilla
+			if not (taakse_ok or eteen_ok or sivu_ok):
 				continue
-		if p.distance_to(Vector3(-9, 0, 9)) < 7.0:
-			continue  # aukio laskijan ja aloitusnäkymän edessä
+		if p.distance_to(Vector3(-5.5, 0, 3.0)) < 4.5:
+			continue  # laskijan ja harjoituksen johtajan paikka
+		if absf(p.x) < 6.0 and p.z > 3.0 and p.z < 11.0:
+			continue  # ruotu aseman takana
 		if p.z < 0.0 and absf(p.x - p.z * 0.03) < 3.5 and -p.z < LAATTA_D + 8.0:
 			continue  # kollimaattorin näkölinja suuntalaattaan (edessä)
 		if _tien_etaisyys(Vector2(p.x, p.z)) < 5.0 or jarvessa(p.x, p.z):
@@ -3671,7 +3729,7 @@ func _finish(quit: bool) -> void:
 ## Jokaisen tulitehtävän jälkeen ryhmä menee riviin ja vääpeli sanoo sanottavansa; kolmannen jälkeen loppuruotu, jossa
 ## hyvin mennyt harjoitus palkitaan mitalilla (johtamisesta tai suuntaamisesta) ja huono päättyy huutoon. Ennen tässä
 ## oli kiikarinäkymä seuraavaan maaliin, mutta ampuma-alueen kyltti osui näkölinjalle eikä maalia näkynyt.
-## Rivi on hiekkasäkkirenkaan (r 3,1 m) takana avoimella kankaalla: maa on tasainen (_h = 0 alle 30 m:n päässä),
+## Rivi on maavallin (r 3,3 m) takana avoimella kankaalla: maa on tasainen (kumpareet ovat sivuilla ja kauempana),
 ## lähin puu on 14 m:n päässä ja aukio on toisella puolella (-9, 9). Hahmojen etusuunta on -Z, joten rivi
 ## kääntyy PI (kasvot +Z, vääpeliin päin) ja vääpeli 0 (kasvot riviin päin).
 const RUOTU_Z := 5.2
@@ -4024,7 +4082,7 @@ func _mitali_pos() -> Vector3:
 func _set_cam(mode: String) -> void:
 	_cam_mode = mode
 	match mode:
-		"wide":  # koko heitinryhmä, säkkirengas ja ympäristöä; laskija tasonsa ääressä renkaan ulkopuolella kulmassa
+		"wide":  # koko heitinryhmä, maavalli ja ympäristöä; laskija tasonsa ääressä renkaan ulkopuolella kulmassa
 			_fit(Vector3(0.45, 0.8, 1.0), Vector3(-0.5, 0.5, 0.2), _crew_points() + _rengas_points(), 0.8, 48.0, true)
 		"johtaja":
 			_fit(Vector3(0.5, 0.75, 1.0), Vector3(-0.5, 0.7, -0.6), _heitin_points() + [Vector3(-1.5, 1.9, 1.4), Vector3(1.05, 0.0, 0.75)], 0.8, 50.0, true)
@@ -4255,7 +4313,7 @@ func _crew_points() -> Array:
 	return pts
 
 
-## Säkkirengas (r 3,1 m) kehältä: aloitusnäkymään koko asema.
+## Maavalli kehältä: aloitusnäkymään koko asema.
 func _rengas_points() -> Array:
 	var pts: Array = []
 	for i in 8:

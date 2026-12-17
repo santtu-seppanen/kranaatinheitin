@@ -11,6 +11,10 @@ boot_splash/bg_color=Color(0.11, 0.13, 0.09, 1)
 boot_splash/show_image=false
 config/features=PackedStringArray("4.7")
 
+[audio]
+
+general/text_to_speech=true
+
 [autoload]
 
 Sfx="*res://scripts/audio.gd"

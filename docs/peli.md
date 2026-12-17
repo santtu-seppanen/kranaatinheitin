@@ -23,9 +23,9 @@
    heittimelle viiveellä (ääni kulkee noin 340 m/s); kuulosuojaimet vaimentavat. Puhesynteesi käyttää suomenkielistä
    miesääntä, jos järjestelmässä on sellainen. Suuntaajan näkymä suuntaimen läpi on peilattu kuten oikeassa
    suuntaimessa; jos laatta on kuvan ulkopuolella, reunan nuoli näyttää sen suunnan. Aloitusnäkymässä näkyy koko
-   heitinasema: säkkirenkaassa heittimenjohtaja, suuntaaja, lataaja ja panostaja, jonka vieressä ammuslaatikon
+   heitinasema: maavallin sisällä heittimenjohtaja, suuntaaja, lataaja ja panostaja, jonka vieressä ammuslaatikon
    kannella on tulitehtävän 5 kranaattia panostettuna (kranaatti häviää, kun lataaja ottaa sen). Laskija seisoo
-   tuliasematasonsa ääressä renkaan ulkopuolella huutomatkan päässä, ja harjoituksen johtaja (vääpeli,
+   tuliasematasonsa ääressä vallin ulkopuolella huutomatkan päässä, ja harjoituksen johtaja (vääpeli,
    oranssi heijastinliivi) seuraa tilannetta laskijan vieressä. Ruodussa laskijakin on rivissä.
 5. **Ruotu.** Tehtävien välissä ryhmä riviin; lopuksi mitali tai huutia arvosanan mukaan.
 
