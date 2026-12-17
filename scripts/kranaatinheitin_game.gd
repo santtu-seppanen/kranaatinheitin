@@ -42,6 +42,7 @@ const HIT_R := 15.0  # maalialue (m): tätä lähempänä tehoammunta (hahmot ka
 ## laukaus rajataan pois, ettei ryhmä katoa pisteeksi.
 const MAALI_KAUKO := 150.0
 const MAX_SHOTS := 5  # kranaatteja tulitehtävää kohden
+const TEHO_HAJONTA := 10.0  # tehoammunnan hajonta (m): kranaatit eivät osu kaikki samaan kohtaan
 const FLIGHT := 3.4  # lentoaika (s, pelin lyhennetty)
 ## Heitin (paikallinen, ennen suuntaa): kuulanivel vastimen keskellä, putki sen yläpuolella, tuen jalat edessä.
 const PIVOT := Vector3(0, 0.075, 0)
@@ -2257,7 +2258,7 @@ func give(id: String) -> void:
 			_after(0.7, func() -> void: _say("suuntaaja", koro_line(ordered_e) + "!", 3.2))
 			_start_lay(1.0)
 		"lataus":
-			_rounds = ROUNDS_OF[id]
+			_rounds = mini(ROUNDS_OF[id], maxi(1, kranaatteja_jaljella()))  # ei enempää kuin kranaatteja on jäljellä
 			_teho = _hit
 			heard_p = ordered_p
 			_misload = false
@@ -2523,7 +2524,7 @@ func _npc_command() -> void:
 		_queue.append(["suunta", suunta_line(new_s) + "!", "suuntaaja"])
 	if e_changed:
 		_queue.append(["korotus", koro_line(new_e) + "!", "suuntaaja"])
-	_rounds = int(t.teho) if _hit else 1
+	_rounds = mini(int(t.teho), maxi(1, kranaatteja_jaljella())) if _hit else 1
 	_teho = _hit
 	heard_p = ordered_p
 	# Johtaja sanoo ensin vain sivun ja koron, odottaa suuntauksen ja tasauksen (VALMIS) ja sanoo vasta sitten lopun.
@@ -2761,6 +2762,9 @@ func _shoot() -> void:
 	var ensimmainen := _shots <= 1 and menetelma != "koord"
 	var s_eff := tube_s + tilt * 0.9 + (rng.randfn(0.0, 4.0 * _spread) if ensimmainen else 0.0)
 	var r_eff := range_of(tube_e, heard_p) + (rng.randfn(0.0, 12.0 * _spread) if ensimmainen else 0.0)
+	if _teho:  # tehoammunnassa kranaatit hajautuvat maalialueelle (±TEHO_HAJONTA m), eivät kaikki samaan kuoppaan
+		r_eff += rng.randf_range(-TEHO_HAJONTA, TEHO_HAJONTA)
+		s_eff += (rng.randf_range(-TEHO_HAJONTA, TEHO_HAJONTA) / maxf(r_eff, 50.0)) / MIL
 	# Tuuli: ajautuma ampumasuunnassa (pidentää/lyhentää) ja sivulle (piiruiksi etäisyyden mukaan).
 	var ta := (s_eff - BASE_S) * MIL
 	var eteen := Vector3(sin(ta), 0, -cos(ta))
@@ -2834,8 +2838,8 @@ func _series_poikkeama() -> Vector2:
 	return Vector2(d.dot(oikea), d.dot(u))
 
 
-## Tähystys: mihin sarja osui ja mikä korjaus siitä seuraa. Korjaus on vastakkainen poikkeamalle: osuma vasemmalla
-## -> oikealle, lyhyt -> pidennä. Pyöristys 10 m:iin, alle 15 m:n poikkeamaa ei korjata.
+## Tähystys: mihin sarja osui (10 m:n tarkkuudella). Johtaja tähystää itse, joten korjausta ei kerrota valmiina:
+## havainnosta johtaja laskee uudet ampuma-arvot pöytäkirjaan. Maalissa (HIT_R) kerrotaan tehoammunnasta.
 func _tahysta() -> void:
 	var p := _series_poikkeama()
 	var tp := ground_at(TARGETS[_maali_i()].s, TARGETS[_maali_i()].r)
@@ -2845,19 +2849,11 @@ func _tahysta() -> void:
 	var etaisyys := Vector2(keski.x / maxf(1.0, _series.size()) - tp.x, keski.z / maxf(1.0, _series.size()) - tp.z).length()
 	var pyorista := func(v: float) -> int: return int(roundf(absf(v) / 10.0) * 10.0)
 	var osat: Array[String] = []
-	osat.append("%d m %s" % [pyorista.call(p.x), "oikealla" if p.x > 0.0 else "vasemmalla"] if absf(p.x) >= 10.0 else "suunnassa")
-	osat.append("%d m %s" % [pyorista.call(p.y), "pitkä" if p.y > 0.0 else "lyhyt"] if absf(p.y) >= 10.0 else "etäisyys oikein")
-	_obs_sarja = "Sarja osui: " + ", ".join(osat)
-	var korj: Array[String] = []
-	if absf(p.x) >= 15.0:
-		korj.append("%s %d m" % ["vasemmalle" if p.x > 0.0 else "oikealle", pyorista.call(p.x)])
-	if absf(p.y) >= 15.0:
-		korj.append("%s %d m" % ["lyhennä" if p.y > 0.0 else "pidennä", pyorista.call(p.y)])
-	if etaisyys <= HIT_R:  # maalissa: tehoammunta, korjaus vain hienosäätönä
-		_obs_korjaus = "MAALISSA, tehoammuntaan" + ((" (hienosäätö: %s)" % ", ".join(korj)) if not korj.is_empty() else "")
-	else:
-		_obs_korjaus = ", ".join(korj) if not korj.is_empty() else "pieni poikkeama, sama komento uudelleen"
-	_diag("KRH tähystys maali %d: sivu %.0f m, etäisyys %.0f m, korjaus '%s'" % [target_i + 1, p.x, p.y, _obs_korjaus])
+	osat.append("%d m %s" % [pyorista.call(p.x), "oikealle" if p.x > 0.0 else "vasempaan"] if absf(p.x) >= 10.0 else "suunnassa")
+	osat.append("%d m %s" % [pyorista.call(p.y), "pitkäksi" if p.y > 0.0 else "lyhyeksi"] if absf(p.y) >= 10.0 else "etäisyys oikein")
+	_obs_sarja = "Osumat osuivat " + " ja ".join(osat) + "."
+	_obs_korjaus = "MAALISSA, tehoammuntaan" if etaisyys <= HIT_R else ""  # korjauksen laskee johtaja itse havainnosta
+	_diag("KRH tähystys maali %d: sivu %.0f m, etäisyys %.0f m%s" % [target_i + 1, p.x, p.y, ", maalissa" if etaisyys <= HIT_R else ""])
 
 
 ## Osuman sivupoikkeama maalista piiruina (+ = oikealla).
@@ -3615,17 +3611,20 @@ func _after_impacts() -> void:
 			_say("johtaja" if role == "suuntaaja" else "valvoja", "TULI SEIS, TEHTÄVÄ PÄÄTTYI. Maali on pelästytetty, jos ei muuta.", 3.5)
 			_end_target(false))
 		return
+	if _shots >= MAX_SHOTS:  # kaikki kranaatit ammuttu: tehtävä päättyy, vaikka viimeinen sarja olisi osunut
+		var maalissa := dist <= HIT_R
+		_hit = _hit or maalissa
+		_after(1.2, func() -> void:
+			_say("valvoja", "Maalissa, mutta kranaatit on ammuttu. Tuli seis." if maalissa else
+				"Kranaatit loppu tälle maalille. Ei se kranaatti siitä parane, että sitä katellaan.", 3.5)
+			_end_target(not maalissa))
+		return
 	if dist <= HIT_R:
 		_hit = true
 		_after(1.2, func() -> void:
 			_say("valvoja" if role == "johtaja" else "johtaja", "Maalissa! Nyt tehoammunta: kaks tai kolme kertaa lataa." if role == "johtaja" else "Maalissa! Tehoammunta tulee.", 3.0)
 			_cmd_new = false
 			_begin_command())
-		return
-	if _shots >= MAX_SHOTS:
-		_after(1.2, func() -> void:
-			_say("valvoja", "Kranaatit loppu tälle maalille. Ei se kranaatti siitä parane, että sitä katellaan.", 3.5)
-			_end_target(true))
 		return
 	_after(1.4, func() -> void:
 		_cmd_new = false
@@ -4430,7 +4429,7 @@ func _draw_ui() -> void:
 	if _note_t > 0.0 and _note != "":
 		var nx := 280.0 * k
 		_draw_box(Rect2(nx, 14 * k, s.x - nx - nx, 0), _note, k)
-	if _obs_korjaus != "" and phase in ["havainto", "kasky", "ammunta"] and _kiikari_hold:  # tähystys näkyy vain kiikarissa
+	if _obs_sarja != "" and phase in ["havainto", "kasky", "ammunta"] and _kiikari_hold:  # tähystys näkyy vain kiikarissa
 		_draw_havainto(s, k)
 	_taso_leike.visible = kirja_auki() and laskija
 	if kirja_auki():
@@ -4446,20 +4445,21 @@ func _draw_ui() -> void:
 		_draw_result(s, k)
 
 
-## Tähystyksen tulos ruudun vasempaan alalaitaan, näppäinohjeen yläpuolelle: mihin sarja osui ja mikä korjaus siitä
-## seuraa metreinä ("oikealle 50 m, lyhennä 60 m"). Jää näkyviin koko komennon ajaksi, jotta johtaja voi laskea uudet
-## ampuma-arvot ilman että havainto on jo ehtinyt kadota.
+## Tähystyksen tulos ruudun vasempaan alalaitaan, näppäinohjeen yläpuolelle: pelkkä havainto siitä, mihin osumat
+## osuivat ("Osumat osuivat 20 m oikealle ja 30 m pitkäksi"); korjauksen laskee johtaja itse pöytäkirjaan. Jää näkyviin
+## koko komennon ajaksi, jotta johtaja ehtii laskea uudet ampuma-arvot.
 func _draw_havainto(s: Vector2, k: float) -> void:
 	var font := ThemeDB.fallback_font
 	var leveys := minf(400.0 * k, s.x * 0.34)
-	var rivit := _wrap_lines(_obs_sarja, leveys - 32 * k, int(17 * k)) + _wrap_lines("Korjaus: " + _obs_korjaus, leveys - 32 * k, int(20 * k))
+	var havainto := _wrap_lines(_obs_sarja, leveys - 32 * k, int(17 * k))
+	var rivit := havainto + (_wrap_lines(_obs_korjaus, leveys - 32 * k, int(20 * k)) if _obs_korjaus != "" else [])
 	var korkeus := (34 + rivit.size() * 24) * k
 	var r := Rect2(14 * k, 146 * k, leveys, korkeus)  # tilanneruudun (270 x 130) alapuolella, ei näppäinohjeen alla
 	MG.box(_view, r, Color(0.06, 0.08, 0.05, 0.9), int(12 * k), int(5 * k), Color(0.85, 0.75, 0.4), 2)
 	_view.draw_string(font, r.position + Vector2(16 * k, 20 * k), "TÄHYSTYS", HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * k), Color(0.8, 0.78, 0.6))
 	var y := 42.0
 	for i in rivit.size():
-		var ekat: bool = i < _wrap_lines(_obs_sarja, leveys - 32 * k, int(17 * k)).size()
+		var ekat: bool = i < havainto.size()
 		_view.draw_string(font, r.position + Vector2(16 * k, y * k), rivit[i], HORIZONTAL_ALIGNMENT_LEFT, -1,
 			int((17 if ekat else 20) * k), Color(0.95, 0.94, 0.88) if ekat else Color(1.0, 0.88, 0.45))
 		y += 24.0

@@ -13,7 +13,10 @@
    sattumanvaraisesti ja voi osua heti. Heitin on tarkka: hajonta arvotaan vain tulitehtävän ensimmäiseen
    laukaukseen (koordinaattimenetelmässä ei silloinkaan: TJ korjaa ensimmäisen iskemän mukaan), sen jälkeen osuma on siellä, minne arvot osoittavat. Pelaaja suuntaajana vaikuttaa omalla
    tarkkuudellaan; NPC-suuntaaja suuntaa käsketyt arvot tarkasti, joten silloin ratkaisevat arvot. Johtaja näkee
-   osumat ja korjauksen kiikarissa (Välilyönti / KIIKARI); ruudulle niitä ei jätetä.
+   osumat kiikarissa (Välilyönti / KIIKARI); ruudulle niitä ei jätetä. Tähystys kertoo vain havainnon ("Osumat
+   osuivat 20 m oikealle ja 30 m pitkäksi") — korjauksen laskee johtaja itse pöytäkirjaan. Tehoammunnassa kranaatit
+   hajautuvat maalialueelle (±10 m). Tulitehtävä päättyy, kun kaikki 5 kranaattia on ammuttu, vaikka viimeinen sarja
+   osuisi maaliin.
    Tuuli (0–7 m/s, suunta satunnainen) arvotaan joka tulitehtävälle ja näkyy tilanneruudussa; se siirtää osumaa
    (noin 2 m tuulen m/s kohden) ja kuljettaa räjähdysten savua. Viholliset (vanhan neuvostotyylin jalkaväkeä, pelin
    omia tyyliteltyjä hahmoja) liikkuvat maastossa ryhmänsä alueella ja kaatuvat osumasta; lähelle osunut
