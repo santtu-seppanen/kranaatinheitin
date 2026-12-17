@@ -4377,7 +4377,7 @@ func _update_hint() -> void:
 		"menetelma":
 			t = "%s [1/2] valitse   %s valitse menetelmä   %s" % [Settings.pair("forward", "back"), Settings.cap("interact"), quit]
 		"rooli":
-			t = "%s [1–3] valitse   %s valitse rooli   %s" % [Settings.pair("forward", "back"), Settings.cap("interact"), quit]
+			t = "%s [1–%d] valitse   %s valitse rooli   %s" % [Settings.pair("forward", "back"), _roolit().size(), Settings.cap("interact"), quit]
 		"pystytys":
 			t = ("%s tasaa kuplat   %s" % [Settings.cap("interact"), quit]) if _parts_shown >= 5 else quit
 		"havainto_info":
@@ -4607,7 +4607,8 @@ func _draw_roles(s: Vector2, k: float) -> void:
 		"laskija": "Tähystyksen koordinaatit tasolle, mittari neulaan ja ampuma-arvot mittarilta."}
 	for i in _roolit().size():
 		var r: String = _roolit()[i]
-		var rect := Rect2(s.x * 0.5 + (i - 1) * 390 * k - 180 * k, s.y - 260 * k, 360 * k, 120 * k)
+		# Samat mitat ja paikat kuin menetelmäkorteilla (_draw_menetelmat), jottei valinta hypähdä ruudulla.
+		var rect := Rect2(s.x * 0.5 + (i - (_roolit().size() - 1) * 0.5) * 460 * k - 220 * k, s.y - 260 * k, 440 * k, 120 * k)
 		MG.box(_view, rect, Color(0.12, 0.16, 0.1, 0.92) if _sel == i else Color(0.06, 0.07, 0.06, 0.8), int(12 * k), int(5 * k),
 			Color(1.0, 0.85, 0.35) if _sel == i else Color(0.5, 0.5, 0.4), 3 if _sel == i else 1)
 		_view.draw_string(font, rect.position + Vector2(16, 34) * k, "%d  %s" % [i + 1, _role_name(r).to_upper()], HORIZONTAL_ALIGNMENT_LEFT, -1, int(24 * k),
