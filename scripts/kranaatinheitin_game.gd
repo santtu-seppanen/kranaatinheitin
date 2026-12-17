@@ -240,6 +240,7 @@ var _fire_wanted := false
 var _rounds := 1
 var _spread := 1.0  # hajonnan kerroin (kupla tai liian aikainen VALMIS)
 var _teho := false
+var _haarukka := 0  # laukauksia ennen ensimmäistä osumaa (pisteytys: tehoammunnan kranaatit eivät ole virhe)
 var _hit := false  # maali haarukassa
 var _shots := 0
 var _tt := 0.0  # aika maalilla
@@ -1803,6 +1804,7 @@ func _start_target() -> void:
 	_bad_shots = 0
 	_hit = false
 	_teho = false
+	_haarukka = 0
 	_cmd_new = true
 	_npc_bracket = Vector2.ZERO
 	_est_s = t.s + snappedf(rng.randf_range(-EST_SIVU, EST_SIVU), 10.0)
@@ -3596,7 +3598,8 @@ func _end_cutscene() -> void:
 	_after_impacts()
 
 
-## Osumien jälkeen: tehoammunta päättää maalin; maalialueella -> tehoammuntaan; muuten jatkokomento (haarukointi).
+## Osumien jälkeen: tulitehtävä jatkuu, kunnes kaikki MAX_SHOTS kranaattia on ammuttu. Maalialueella siirrytään
+## tehoammuntaan (loput kranaatit maaliin), muuten johtaja korjaa ja ampuu uudestaan (haarukointi).
 func _after_impacts() -> void:
 	if _done:
 		return
@@ -3606,27 +3609,21 @@ func _after_impacts() -> void:
 	var dist := INF
 	for sr: Array in _series:
 		dist = minf(dist, Vector2(sr[0].x - tp.x, sr[0].z - tp.z).length())
-	if _teho:
-		_after(1.5, func() -> void:
-			_say("johtaja" if role == "suuntaaja" else "valvoja", "TULI SEIS, TEHTÄVÄ PÄÄTTYI. Maali on pelästytetty, jos ei muuta.", 3.5)
-			_end_target(false))
-		return
-	if _shots >= MAX_SHOTS:  # kaikki kranaatit ammuttu: tehtävä päättyy, vaikka viimeinen sarja olisi osunut
-		var maalissa := dist <= HIT_R
-		_hit = _hit or maalissa
-		_after(1.2, func() -> void:
-			_say("valvoja", "Maalissa, mutta kranaatit on ammuttu. Tuli seis." if maalissa else
-				"Kranaatit loppu tälle maalille. Ei se kranaatti siitä parane, että sitä katellaan.", 3.5)
-			_end_target(not maalissa))
-		return
-	if dist <= HIT_R:
+	var maalissa := dist <= HIT_R
+	if maalissa and not _hit:
 		_hit = true
-		_after(1.2, func() -> void:
-			_say("valvoja" if role == "johtaja" else "johtaja", "Maalissa! Nyt tehoammunta: kaks tai kolme kertaa lataa." if role == "johtaja" else "Maalissa! Tehoammunta tulee.", 3.0)
-			_cmd_new = false
-			_begin_command())
+		_haarukka = _shots  # haarukointiin menneet laukaukset (pisteytys)
+	if _shots >= MAX_SHOTS:  # koko tulitehtävän 5 kranaattia ammuttu: tehtävä päättyy
+		_after(1.5, func() -> void:
+			_say("johtaja" if role == "suuntaaja" else "valvoja", "TULI SEIS, TEHTÄVÄ PÄÄTTYI." + (
+				" Maali on tuhottu." if _hit else " Maali on pelästytetty, jos ei muuta."), 3.5)
+			_end_target(not _hit))
 		return
-	_after(1.4, func() -> void:
+	# Kranaatteja on jäljellä: osumasta tehoammuntaan, muuten johtaja korjaa ja ampuu uudestaan.
+	_after(1.4 if not maalissa else 1.2, func() -> void:
+		if maalissa:
+			_say("valvoja" if role == "johtaja" else "johtaja", ("Maalissa! Nyt tehoammunta: loput kranaatit maaliin." if _teho == false else
+				"Jatketaan tehoammuntaa, loput kranaatit maaliin.") if role == "johtaja" else "Maalissa! Tehoammunta tulee.", 3.0)
 		_cmd_new = false
 		_begin_command())
 
@@ -3634,7 +3631,7 @@ func _after_impacts() -> void:
 func _end_target(out: bool) -> void:
 	var t: Dictionary = TARGETS[target_i]
 	if role == "johtaja":
-		var adj := maxi(0, _shots - (_rounds if _teho else 0))
+		var adj := _haarukka if _hit else _shots  # haarukointiin käytetyt laukaukset (tehoammunta ei ole virhe)
 		var fallen := float(fallen_count(target_i)) / JOKOT.size()
 		var pts := 100.0 - 15.0 * maxf(0.0, adj - 2.0) - 6.0 * _order_err - 0.4 * maxf(0.0, _tt - t.par) - 12.0 * _bad_shots - (25.0 if out else 0.0) \
 			- 20.0 * maxf(0.0, 0.6 - fallen)
