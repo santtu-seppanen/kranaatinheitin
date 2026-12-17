@@ -1544,7 +1544,8 @@ func _read_input(delta: float) -> void:
 					_turn_dials(delta)
 				else:
 					var fine := 2.0 if Input.is_action_pressed("sprint") else 0.2  # ilman Shiftiä tarkka tähtäys, Shift rullaa laatalle
-					var tr := Input.get_axis("left", "right") * 34.0 * fine * delta if _lay_step == 1 else 0.0
+					# Suuntaimen kuva on peilattu (_update_cam): → kääntää putkea niin, että kuva liikkuu kuten ennen peilausta.
+					var tr := Input.get_axis("right", "left") * 34.0 * fine * delta if _lay_step == 1 else 0.0
 					var el := Input.get_axis("back", "forward") * 30.0 * fine * delta if _lay_step == 2 else 0.0
 					var cl := ((1.0 if Input.is_action_pressed("kick") else 0.0) - (1.0 if Input.is_action_pressed("punch") else 0.0)) * 7.0 * fine * delta
 					if _lay_step == 2:
