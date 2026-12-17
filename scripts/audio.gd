@@ -48,6 +48,21 @@ func _diag(teksti: String) -> void:
 		JavaScriptBridge.eval("(window.__aani = window.__aani || []).push(%s);" % JSON.stringify("ÄÄNI: " + teksti), true)
 
 
+## Vertailu: sama ääni suoraan Master-väylälle. Jos tämä kuuluu mutta SFX-väylän kautta ei, syy on ajonaikana
+## luodussa väylässä. Soitetaan vain kerran, ensimmäisen äänen yhteydessä.
+func _vertailusoitto(st: AudioStream, volume_db: float, pitch: float) -> void:
+	var p := AudioStreamPlayer.new()
+	p.bus = "Master"
+	p.stream = st
+	p.volume_db = volume_db
+	p.pitch_scale = pitch
+	add_child(p)
+	p.play()
+	_diag("vertailusoitto Master-väylällä: soi %s" % p.playing)
+	await get_tree().create_timer(2.0).timeout
+	p.queue_free()
+
+
 ## Soiko ääni vielä hetken kuluttua: paljastaa, pysähtyykö toisto heti (esim. väylä tai ajuri ei miksaa).
 func _after_diag(p: AudioStreamPlayer, sound: String) -> void:
 	await get_tree().create_timer(0.3).timeout
@@ -110,6 +125,7 @@ func play(sound: String, volume_db := 0.0, pitch := 1.0, _loop_secs := 1.8) -> v
 			sound, st.get_length(), p.playing, p.bus, AudioServer.get_bus_index(p.bus), p.volume_db,
 			AudioServer.get_bus_channels(maxi(0, AudioServer.get_bus_index(p.bus)))])
 		_after_diag(p, sound)
+		_vertailusoitto(st, volume_db, pitch)
 
 
 ## Kertaääni ja sen kesto sekunteina (pitch huomioiden).
