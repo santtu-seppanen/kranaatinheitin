@@ -19,6 +19,8 @@
    omia tyyliteltyjä hahmoja) liikkuvat maastossa ryhmänsä alueella ja kaatuvat osumasta; lähelle osunut
    räjähdys saa eloonjääneet juoksemaan kauemmas, joten tehoammunnan on tultava nopeasti. Jokaisella maalialueella
    on kevyt sotilasajoneuvo (UAZ-tyylinen maastoauto), joka räjähtää ja syttyy palamaan lähelle osuneesta kranaatista.
+   Kranaatin lähtö kuuluu putkelta ja räjähdys heittimelle viiveellä (ääni kulkee noin 340 m/s); kuulosuojaimet
+   vaimentavat. Suuntaajan näkymä suuntaimen läpi on peilattu kuten oikeassa suuntaimessa.
 5. **Ruotu.** Tehtävien välissä ryhmä riviin; lopuksi mitali tai huutia arvosanan mukaan.
 
 ## Tulikomento
@@ -75,7 +77,7 @@ vaaleana, järvet sinisinä, korkeuskäyrät 2,5 m:n välein (joka neljäs vahve
 
 Sarjan jälkeen TJ korjaa omasta suunnastaan korjauskomennolla, esim. "TUKOM V30 J40": sivu (O = oikealle, V =
 vasempaan) piiruina TJ:n katselinjasta 10 piirun tarkkuudella ja pituus (J = jatka, L = lyhennä) metreinä katselinjaa
-pitkin 20 m:n tarkkuudella; otsikossa myös TJ:n etäisyys maaliin. Korjausympyrä on TJ:n kohdalla kuin darts- ja
+pitkin 10 m:n tarkkuudella (tehoa, kun osuma on alle 15 m maalista); otsikossa myös TJ:n etäisyys maaliin. Korjausympyrä on TJ:n kohdalla kuin darts- ja
 tikkataulu yhdessä: täysi ympyrä 6000 piirua (kuten saappaan pohja), säteet 100 piirun välein ja apuviivat 50 piirun välein (V/O
 akselista) ja renkaat yhtenäisinä 100 m:n välein, katkoviivat 50 m:n kohdalla (J/L); tarkemmat korjaukset
 arvioidaan silmämääräisesti. Korjattaessa taso zoomaa iskemään (vanha neula keskellä; mittarivaiheessa koko taso).
@@ -141,6 +143,6 @@ ampumataulukoita:
 - Laskija (tasoryhmä) muuntaa tulenjohdon korjaukset ampuma-arvoiksi; "saapas" eli kulmaviivain, sivu kaarelta ja koro
   suoralta asteikolta; sivun peruslukema 30-00 kiinnityspisteen ollessa edessä; PSS/SSS
   ([maanpuolustus.net, Kranaatinheittimistö](https://maanpuolustus.net/threads/kranaatinheittimist%C3%B6.3673/page-136)).
-- Korjauskomento TUKOM O/V (piirua) J/L (m) n KE AM, pienimmät korjaukset 10 piirua ja 20 m (tulenjohdon lyhenteet,
+- Korjauskomento TUKOM O/V (piirua) J/L (m) n KE AM, pienimmät korjaukset 10 piirua ja 10 m (tulenjohdon lyhenteet,
   esim. [Oppeja tarkka-ammunnasta](http://oppejatarkka-ammunnasta.blogspot.com/2016/04/tulenjohdon-perusteita-tarkka-ampujalle.html)).
 - 81 KRH 71: kantama noin 100–5 800 m ([Wikipedia](https://en.wikipedia.org/wiki/81_KRH_71_Y)).
