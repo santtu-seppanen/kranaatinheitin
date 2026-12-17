@@ -116,7 +116,6 @@ const SPOTS := {
 	"ammusmies": [Vector3(1.05, 0, 0.75), 0.6],
 	"johtaja": [Vector3(-1.5, 0, 1.4), 0.15],
 	"valvoja": [Vector3(-5.0, 0, 3.6), -0.75],  # harjoituksen johtaja laskijan vieressä seuraamassa tilannetta
-	"pelaaja": [Vector3(-1.25, 0, 2.3), 0.98],  # varustuksessa vääpelin edessä (ennen roolia), kasvot vääpeliin
 	"laskija": [Vector3(-5.1, 0, 2.5), -1.09],  # säkkirenkaan ulkopuolella huutomatkan päässä, kasvot tasoon ja heittimeen
 }
 const TASO_POYTA := Vector3(-4.61, 0, 2.25)  # laskijan tuliasemataso (pöytä kartalla) laskijan edessä
@@ -1202,7 +1201,7 @@ func _look(r: String) -> Dictionary:
 
 
 func _build_people() -> void:
-	for r: String in ["suuntaaja", "lataaja", "ammusmies", "johtaja", "valvoja", "pelaaja", "laskija"]:
+	for r: String in ["suuntaaja", "lataaja", "ammusmies", "johtaja", "valvoja", "laskija"]:  # pelaaja tulee roolinsa paikalle
 		_spawn(r)
 	_rakenna_taso_poyta()
 	_rakenna_ammuspoyta()
@@ -4253,7 +4252,6 @@ func _crew_points() -> Array:
 		var p: Vector3 = SPOTS[r][0]
 		pts.append(p)
 		pts.append(p + Vector3(0, 1.9, 0))
-	pts.append(SPOTS.pelaaja[0] + Vector3(0, 1.9, 0))
 	return pts
 
 
