@@ -1,5 +1,6 @@
 #!/bin/sh
-# Tarkistaa kaikki skriptit (jäsennys ja varoitukset) ja ajaa taukovalikon, kosketusnappien ja läpipelin (johtaja, laskija) testit.
+# Tarkistaa kaikki skriptit (jäsennys ja varoitukset) ja ajaa taukovalikon, kosketusnappien ja läpipelin
+# (johtaja ja laskija, kumpikin tutustumis- ja vaikealla tasolla) testit.
 # Ajo: tools/testit/tarkista.sh
 set -e
 cd "$(dirname "$0")/../.."
@@ -27,3 +28,7 @@ echo "--- läpipeli (laskija)"
 godot --headless ./ -- --lapipeli=laskija 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true
 echo "--- läpipeli (laskija, TJ:n korjauksin)"
 godot --headless ./ -- --lapipeli=laskija --korjaa 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true
+echo "--- läpipeli (johtaja, vaikea)"
+godot --headless ./ -- --lapipeli=johtaja --vaikea 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true
+echo "--- läpipeli (laskija, vaikea)"
+godot --headless ./ -- --lapipeli=laskija --vaikea 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true

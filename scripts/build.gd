@@ -76,6 +76,17 @@ static func _prim(key: String, make: Callable) -> PrimitiveMesh:
 	return m
 
 
+## Varjostamaton väri (vilkkuvat valot ja hehkuvat pinnat): ei reagoi valaistukseen.
+static func unshaded(color: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = color
+	if color.a < 1.0:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+
 static func boxm(size: Vector3) -> BoxMesh:
 	return _prim("b%.3f,%.3f,%.3f" % [size.x, size.y, size.z], func() -> PrimitiveMesh:
 		var b := BoxMesh.new()

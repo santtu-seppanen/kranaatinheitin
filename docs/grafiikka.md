@@ -112,3 +112,27 @@ gl_compatibility`):
 - Sirpaleiden koot pyöristetään 5 cm:iin (verkot välimuistista).
 - Laukauksen ja leikkauskohtauksen nykäykset (~140 ms) poistuivat: kahden sarjan mittauksessa ei yhtään yli 40 ms:n ruutua.
 - Pysähtyneen lepoasennon hahmoja (ilman IK:ta) ei lasketa uudelleen: asennonlaskenta 1,83 → 1,47 ms/ruutu.
+
+## Maalialue
+
+**Vihollissotilaat (hahmomaalit).** Talvisodan puna-armeijan jalkamies Säkylän talvi- ja jatkosotamuseon
+mallinukkea 10168 mukaillen: polviin ulottuva sarkamantteli, huopikkaat, kangasvyö patruunataskuineen, reppu,
+lamppu, ampujan lapaset ja pitkä kivääri M 1891/39 pistimineen. Päässä **piippalakki** (budjonovka): kartiomainen,
+kärkeen nouseva kangaslakki, jonka etuläppä on käännetty ylös ja otsassa on punainen tähti. Piippalakki on se
+tuntomerkki, josta maali tunnistetaan kiikarissa — teräskypärä ei siihen kelvannut. Hahmo on pelin oma tyylitelty
+malli umpinaisista paloista, ja sen n. 40 palaa yhdistetään yhdeksi verkoksi väriversioittain (kolme verkkoa,
+18 maalia).
+
+**Ajoneuvot.** Maalialueen autot ovat Normipäivä-pelin ajoneuvomalleja (`scripts/vehicles.gd`) armeijan
+oliivinvihreäksi maalattuina ja puolustusvoimien rekisteritunnuksella. Malli yhdistää osansa yhdeksi verkoksi,
+joten auto on yksi piirtokutsu; kranaatti pirstaloi sen ja irrottaa pyörät kuten muutkin kohteet. Siviiliautojen
+kyljissä olleet mainoskyltit on poistettu tuodusta tiedostosta.
+
+**Räjähdys ja savupilvi.** Iskemä mallinnetaan oikean kranaatin iskemän mukaan: matala ja leveä tulipallo maan
+tasolla, siitä nouseva kapea ja tiivis multapatsas ja sen jatkeena korkea, vaalea savupylväs, joka levenee vasta
+nokassaan sieneksi ja ajautuu tuulessa. Tulipallosta sinkoaa hehkuvia kipinäviiruja ja tummia kappaleita kaarina.
+Savupylväs jää näkymään tähystykseen, joten iskemän erottaa kiikarilla kaukaakin.
+
+**Heijastinliivi.** Harjoituksen johtajan oranssi liivi rakennetaan hahmon omaan avaruuteen (etusuunta -Z) ja se
+jää hahmon lapseksi. Liiviä ei kiinnitetä spine_03-luuhun: luun oma asento heitti jäykän liivin vartalon viereen
+isoksi laatikoksi.

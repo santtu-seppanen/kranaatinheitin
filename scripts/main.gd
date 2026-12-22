@@ -64,6 +64,8 @@ func _tauko_valinta(mita: String) -> void:
 
 ## Testikuva: `godot ./ -- --shot=kuva.png --odota=3` ajaa harjoitusta annetut sekunnit ja tallentaa ruudun.
 ## --rooli=johtaja|suuntaaja valitsee roolin, --vaihe ohittaa varustuksen.
+## --rajahdys räjäyttää kranaatin maalissa ja kuvaa iskemän (tulipallo, multapatsas ja savupylväs): efektin
+## säätämiseen, koska iskemän hetkeä ei voi ajoittaa --odota-sekunneilla.
 func _shot_mode() -> void:
 	var path := ""
 	var wait := 3.0
@@ -116,6 +118,13 @@ func _shot_mode() -> void:
 			await get_tree().create_timer(1.6).timeout
 	else:
 		await get_tree().create_timer(wait).timeout
+	if "--rajahdys" in OS.get_cmdline_user_args():  # kuva iskemästä: kamera maaliin ja räjähdys tilattuna
+		game.call("_set_cam", "maali")
+		await get_tree().create_timer(0.6).timeout
+		var ti: int = game.get("target_i")
+		var t: Dictionary = (game.get("TARGETS") as Array)[ti]
+		game.call("_explosion", game.call("ground_at", t.s, t.r))
+		await get_tree().create_timer(0.55).timeout  # tulipallo kirkkaimmillaan ja savupatsas nousussa
 	if "--tj" in OS.get_cmdline_user_args():  # kuva TJ:n tai kiikarin näkymästä
 		Input.action_press("jump")
 		for i in 4:

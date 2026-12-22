@@ -1,7 +1,7 @@
 extends Node
 ## Kosketusnappien testi: `godot ./ -- --kosketustesti`. Napauttaa kosketus.gd:n nappeja oikeilla
 ## kosketustapahtumilla ja tarkistaa, että harjoitus reagoi kuten näppäimiin: Enter eteenpäin roolivalintaan,
-## ↓ vaihtaa roolia, II avaa ja sulkee taukovalikon.
+## → vaihtaa valintaa (valinnat ovat vierekkäin), II avaa ja sulkee taukovalikon.
 
 var main: Node
 var vikoja := 0
@@ -56,7 +56,7 @@ func _aja() -> void:
 	_ok(String(peli.phase) == "rooli", "Enter-nappi vie roolivalintaan")
 	await get_tree().process_frame
 	var sel: int = peli.get("_sel")
-	_ok(await _napauta("back") and int(peli.get("_sel")) != sel, "↓-nappi vaihtaa roolia")
+	_ok(await _napauta("right") and int(peli.get("_sel")) != sel, "→-nappi vaihtaa roolia")
 	_ok(await _napauta("esc") and main.get("_tauko") != null and get_tree().paused, "II-nappi avaa taukovalikon")
 	_ok(_nappi("back").size != Vector2.ZERO, "taukovalikossa nuolet")
 	await _napauta("esc")

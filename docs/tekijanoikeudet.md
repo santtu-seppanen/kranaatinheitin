@@ -14,3 +14,11 @@
 - Nuolimerkit ←↑→↓ (`assets/fonts/nuolet.ttf`): [DejaVu Sans](https://dejavu-fonts.github.io) Bold, vain nuolet
   leikattuna; Bitstream Vera -lisenssi (vapaa, lisenssi `assets/fonts/DejaVu-LICENSE.txt`). Godotin oletusfontista
   (Open Sans) nuolet puuttuvat.
+
+## Lähteet ja tuodut osat
+
+- Ajoneuvomallit (`scripts/vehicles.gd`) ovat peräisin saman tekijän [Normipäivä](https://github.com/santtu-seppanen/normipaiva-vaala)
+  -pelistä, tähän peliin armeijan väreillä maalattuina; siviiliautojen mainoskyltit on poistettu.
+- Maalialueen vihollissotilaan asu ja varustus on mallinnettu Säkylän talvi- ja jatkosotamuseon mallinuken 10168
+  ("Talvisodan venäläinen sotilas") julkisen kuvauksen mukaan: https://sakylantalvijajatkosotamuseo.fi/kuva/mallinuket/
+  Hahmo on pelin oma tyylitelty malli, ei kopio.

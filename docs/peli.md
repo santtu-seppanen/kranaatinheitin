@@ -4,16 +4,22 @@
 
 1. **Varustus.** Ryhmä on alusta asti M91-maastopuvussa ja kypärässä, suojaimet kaulalla. Kun ensimmäinen tulitehtävä alkaa, vääpeli
    komentaa "Kovapanosammunta alkaa, suojatkaa kuulonne!" ja suojaimet menevät päähän.
-2. **Menetelmä ja rooli.** Suorasuuntaus tai koordinaattimenetelmä; sitten heittimenjohtaja, suuntaaja tai
-   (koordinaattimenetelmässä) laskija. Muut roolit hoitaa NPC, joka toistaa komennon joskus väärin.
-3. **Pystytys.** Vastin, putki, tuki, suuntain, suuntalaatta ja apukeppi paikoilleen, kuplat tasataan.
+2. **Vaikeustaso, menetelmä ja rooli.** Ensin vaikeustaso (tutustuminen tai vaikea, ks. alla), sitten suorasuuntaus
+   tai koordinaattimenetelmä ja lopuksi heittimenjohtaja, suuntaaja tai (koordinaattimenetelmässä) laskija.
+   Valinta tehdään ←/→ ja vahvistetaan Enterillä. Muut roolit hoitaa NPC-miehistö, joka toistaa komennot oikein:
+   harjoituksen virheet tulevat pelaajan omista komennoista ja suuntauksesta.
+3. **Pystytys.** Vastin, putki, tuki, suuntain, suuntalaatta ja apukeppi paikoilleen ja kuplat tasataan. Pystytys
+   etenee itsestään, pelaaja ei kuittaa sitä.
 4. **Kolme tulitehtävää:** haarukointi puupinon luona, toinen suunta tynnyreillä ja kiireellinen tehtävä
    pressutaululla. Jokaisen sarjan jälkeen nähdään osumat maalissa ja kaatuneet hahmomaalit.
    Kartta-arvio maalista arvotaan joka kerta (sivu ±40 piirua, etäisyys ±110 m), joten ensimmäinen sarja osuu
    sattumanvaraisesti ja voi osua heti. Heitin on tarkka: hajonta arvotaan vain tulitehtävän ensimmäiseen
    laukaukseen (koordinaattimenetelmässä ei silloinkaan: TJ korjaa ensimmäisen iskemän mukaan), sen jälkeen osuma on siellä, minne arvot osoittavat. Pelaaja suuntaajana vaikuttaa omalla
    tarkkuudellaan; NPC-suuntaaja suuntaa käsketyt arvot tarkasti, joten silloin ratkaisevat arvot. Johtaja näkee
-   osumat kiikarissa (Välilyönti / KIIKARI); ruudulle niitä ei jätetä. Tähystys kertoo vain havainnon ("Osumat
+   osumat kiikarissa (Välilyönti / KIIKARI); ruudulle niitä ei jätetä. Kiikari on johtajan ja laskijan käytössä koko
+   tulitehtävän ajan, myös kranaatin lennon aikana — silloin kiikarinäkymä korvaa kranaatin seurantakameran, ja
+   johtaja näkee iskemän itse. Kranaatti räjähtää vain kerran, siellä missä se osuu: pamaus kuuluu kohdealueelta
+   (kaukaa viiveellä heittimelle). Tähystys kertoo vain havainnon ("Osumat
    osuivat 20 m oikealle ja 30 m pitkäksi") — korjauksen laskee johtaja itse pöytäkirjaan. Tehoammunnassa kranaatit
    hajautuvat maalialueelle (±10 m). Tulitehtävässä ammutaan aina kaikki 5 kranaattia: osuman jälkeen tehoammunta
    jatkuu, kunnes viimeinenkin kranaatti on ammuttu, ja vasta sitten tehtävä päättyy.
@@ -56,6 +62,17 @@ Johtaja huutaa osat järjestyksessä (vanhoilla arvoilla vain muuttuneet) ja vä
 on "suuntaa, lataa, ampukaa": heitin ampuu, kun suuntaaja on VALMIS. Kranaatteja on 5 tulitehtävää kohden.
 Kiikari toimii lomakkeen päällä. Lomakkeessa ei ole aputekstejä.
 
+### Vaikeustaso: tutustuminen tai vaikea
+
+**Tutustuminen** on opastettu: pöytäkirjassa näkyy korjaus metreinä, sarjan iskemät näytetään välinäytöksessä
+tilastoineen ja suuntaajalle näytetään kollimaattorikuvan mitatut välit ja tarkkuusprosentti. Tehoammunnassa
+vanhoilla arvoilla heitintä ei suunnata uudestaan: suuntaaja ilmoittaa suoraan VALMIS.
+
+**Vaikea** vastaa oikeaa harjoitusta: metriset korjaukset ja tarkkuuslukema ovat poissa, iskemät nähdään vain
+kiikarista (koordinaattimenetelmässä tulenjohdon ilmoituksesta) eikä sarjasta tule välinäytöstä, ja heitin
+suunnataan joka laukaukselle. Tasausruuvi kiertää heitintä hieman myös sivussa, joten suuntaus ja tasaus
+toistetaan vuorotellen, kunnes kumpikin on kohdallaan.
+
 ### Menetelmä: suorasuuntaus tai koordinaattimenetelmä
 
 Roolin valintaa ennen valitaan menetelmä. Suorasuuntauksessa johtaja tähystää itse kiikarilla (Välilyönti / KIIKARI)
@@ -66,7 +83,9 @@ josta näkee, mitä tulenjohto näkee.
 
 ### Laskija
 
-Laskija merkitsee tasolle tulenjohdon paikan ja maalin koordinaatit (P = pohjoinen, I = itä, metreinä). Taso on
+Laskija merkitsee tasolle tulenjohdon paikan ja maalin koordinaatit MGRS-ruutukoordinaatteina (vyöhyke, 100 km:n
+ruutu ja itä/pohjoinen 10 m:n tarkkuudella, esim. "35V NP 4343 7618"); kartan ruutuviivat ovat 100 m:n välein ja
+numeroitu MGRS:n päänumeroin. Taso on
 koordinaattiruudukko 100 m:n viivoin, ja heitin on sen alaosassa. Ensimmäinen komento: nuolet siirtävät neulaa
 (10 m, Shift 50 m) ja Enter painaa sen maalin kohtaan; mittarin viivain kääntyy silloin neulan kautta. Sitten ←/→ hienosäätää mittaria (1 piiru, Shift 10) ja ↑/↓
 valitsee panoksen. Mittari on "saapas": viivain nousee heittimen kohdalta, ja sen pohja on puoliympyrä, joka kääntyy
@@ -86,12 +105,13 @@ vaaleana, järvet sinisinä, korkeuskäyrät 2,5 m:n välein (joka neljäs vahve
 
 Sarjan jälkeen TJ korjaa omasta suunnastaan korjauskomennolla, esim. "TUKOM V30 J40": sivu (O = oikealle, V =
 vasempaan) piiruina TJ:n katselinjasta 10 piirun tarkkuudella ja pituus (J = jatka, L = lyhennä) metreinä katselinjaa
-pitkin 10 m:n tarkkuudella (tehoa, kun osuma on alle 15 m maalista); otsikossa myös TJ:n etäisyys maaliin. Korjausympyrä on TJ:n kohdalla kuin darts- ja
-tikkataulu yhdessä: täysi ympyrä 6000 piirua (kuten saappaan pohja), säteet 100 piirun välein ja apuviivat 50 piirun välein (V/O
-akselista) ja renkaat yhtenäisinä 100 m:n välein, katkoviivat 50 m:n kohdalla (J/L); tarkemmat korjaukset
-arvioidaan silmämääräisesti. Korjattaessa taso zoomaa iskemään (vanha neula keskellä; mittarivaiheessa koko taso).
-Vanhan neulan kohdalle piirretään ruutu: siitä korjataan. Laskija kääntää
-ympyrän akselin (←/→) maalin suuntaan, Enter; siirtää neulan korjauksen verran (nuolet ruudun suuntiin, mutta ←/→
+pitkin 10 m:n tarkkuudella (tehoa, kun osuma on alle 15 m maalista); otsikossa myös TJ:n etäisyys maaliin. Korjaukseen käytetään **korjausneliötä**: läpinäkyvä korjauspaperi, joka keskeistetään korjattavaan pisteeseen ja
+suunnastetaan tulenjohdolta maaliin. Ruudukon akselit ovat TJ:n komennon akselit — katselinjan suunnassa pituus
+metreinä (J/L) ja sitä vastaan sivu piiruina (O/V); viivat 50 m:n ja 50 piirun välein, luvut 100:n välein, ja
+sivuviivojen väli maastossa riippuu TJ:n etäisyydestä maaliin. Tarkemmat korjaukset arvioidaan silmämääräisesti.
+Korjattaessa taso zoomaa iskemään (vanha neula keskellä; mittarivaiheessa koko taso).
+Korjattavan pisteen kohdalle piirretään ruutu: siitä korjataan. Neliö on valmiiksi laskettu suunnilleen
+katselinjan suuntaan, ja laskija viimeistelee suunnastuksen (←/→ 10 piirua, Shift 100), Enter; siirtää neulan korjauksen verran (nuolet ruudun suuntiin, mutta ←/→
 korjauspaperin kaarta 10 piirua ja ↑/↓ sädettä 10 m, Shiftillä 50, tai hiirellä: painallus tai veto kartalla), Enter; ja lukee uudet arvot mittarilta.
 Jos pelaaja on suuntaaja, NPC-laskija tekee saman tarkasti.
 
@@ -101,11 +121,11 @@ Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 
 | Näppäin | Toiminto |
 |---|---|
-| Enter (tai E) | jatka; johtajana hyväksy pöytäkirjan solu ja anna komento; suuntaajana toista komento ja VALMIS; ohita cutscene |
-| ↑ / ↓ (W / S), 1–2 | roolin valinta; johtajana pöytäkirjan luku; suuntaajana korotusruuvi |
-| ← / → (A / D) | johtajana pöytäkirjan solu; suuntaajana suuntaruuvi |
+| Enter (tai E) | jatka; vahvista valinta; johtajana hyväksy pöytäkirjan solu ja anna komento; suuntaajana toista komento ja VALMIS; ohita cutscene |
+| ↑ / ↓ (W / S) | johtajana pöytäkirjan luku; suuntaajana korotusruuvi |
+| ← / → (A / D) | vaikeustason, menetelmän ja roolin valinta; johtajana pöytäkirjan solu; suuntaajana suuntaruuvi |
 | J / K | suuntaajana kallistus (sivukupla; ←/→ tekee saman kuplavaiheessa) |
-| Shift | lukemat (pöytäkirja, suuntaajan rummut, laskijan mittari): 10 piirua painalluksella, ilman 1; suuntauksessa putki rullaa nopeasti laatalle, ilman Shiftiä tähdätään tarkasti |
+| Shift | lukemat (pöytäkirja, suuntaajan rummut, laskijan mittari): 10 piirua painalluksella, korjausneliön suunnastuksessa 100, ilman 1; suuntauksessa putki rullaa nopeasti laatalle, ilman Shiftiä tähdätään tarkasti |
 | Välilyönti pohjassa | kiikari (johtaja) |
 | Esc | ohita cutscene; muulloin taukovalikko (jatka, uusi harjoitus, ääni, koko ruutu, grafiikka, lopeta peli) |
 
@@ -127,9 +147,11 @@ Lataus ennen kuin heitin on suunnattu ja suuntaaminen turvakulman
 ```sh
 tools/testit/tarkista.sh                                        # skriptit, taukovalikko, kosketusnapit ja läpipeli
 godot ./ -- --lapipeli=johtaja --kuvat=/tmp/vaiheet             # koko harjoitus läpi, kuva jokaisesta vaiheesta
+godot ./ -- --lapipeli=johtaja --vaikea                         # läpipeli vaikealla tasolla
 godot ./ -- --taukotesti                                        # taukovalikko
 godot ./ -- --kosketustesti                                     # puhelimen kosketusnapit
 godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta (--kirja: pöytäkirja/taso auki, --koord: koordinaattimenetelmä, --tj: TJ/kiikari)
+godot ./ -- --shot=kuva.png --rooli=johtaja --etene --rajahdys    # kuva iskemästä (iskemän hetkeä ei voi ajoittaa --odota-sekunneilla)
 godot ./ -- --mittaa=5                                          # ruutuaika, piirtokutsut, hahmojen asennonlaskenta
 ```
 

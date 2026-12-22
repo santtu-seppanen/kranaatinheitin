@@ -16,6 +16,7 @@ godot ./
   symmetriaan, kuplat keskelle.
 - Turvallisuusrikkeet (lataus ennen suuntausta, suunta turvakulman ulkopuolelle)
   keskeyttävät harjoituksen.
+- Vaikeustaso valitaan alussa: **tutustuminen** (opastettu) tai **vaikea** (helpotukset pois).
 
 Pelin kulku, komentosanat ja ohjaus: `docs/peli.md`. Grafiikan ja hahmojen ratkaisut: `docs/grafiikka.md`.
 

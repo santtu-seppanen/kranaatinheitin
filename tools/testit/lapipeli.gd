@@ -58,6 +58,8 @@ func _aja() -> void:
 			_nahdyt["mitali"] = 1
 			await _kuva("mitali")
 		match vaihe:
+			"taso":
+				peli.call("valitse_taso", "vaikea" if "--vaikea" in OS.get_cmdline_user_args() else "tutustuminen")
 			"menetelma":
 				peli.call("valitse_menetelma", "koord" if rooli == "laskija" or "--koord" in OS.get_cmdline_user_args() else "suora")
 			"rooli":
@@ -164,7 +166,11 @@ func _lopeta() -> void:
 	var vaiheet: Array = _nahdyt.keys()
 	vaiheet.sort()
 	print("TESTI vaiheet: %s" % ", ".join(vaiheet))
-	for pakollinen in ["varustus", "rooli", "pystytys", "kasky", "ammunta", "cutscene", "ruotu", "loppuruotu", "tulos"]:
+	# Vaikealla iskemiä ei näytetä välinäytöksessä (ne nähdään vain kiikarista), joten cutscene-vaihetta ei ole.
+	var pakolliset := ["varustus", "taso", "rooli", "pystytys", "kasky", "ammunta", "cutscene", "ruotu", "loppuruotu", "tulos"]
+	if "--vaikea" in OS.get_cmdline_user_args():
+		pakolliset.erase("cutscene")
+	for pakollinen in pakolliset:
 		if not _nahdyt.has(pakollinen):
 			_vika("vaihe '%s' jäi käymättä" % pakollinen)
 	print("TESTI %s: vikoja %d" % ["HYLÄTTY" if vikoja > 0 else "OK", vikoja])
