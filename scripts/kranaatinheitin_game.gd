@@ -2769,7 +2769,7 @@ func _shoot() -> void:
 	r_eff += _tuuli.dot(eteen) * TUULI_AJO
 	s_eff += (_tuuli.dot(oik) * TUULI_AJO / maxf(r_eff, 50.0)) / MIL
 	var to := ground_at(s_eff, r_eff)
-	_series.append([to, ground_at(ordered_s, range_of(ordered_e, ordered_p)), false])
+	_series.append([to, ground_at(ordered_s, range_of(ordered_e, ordered_p)), false, false])  # [paikka, käsketty, maassa, näytetty]
 	var rnd := _round()
 	_stage.add_child(rnd)
 	_flying.append([rnd, m, to, 0.0, FLIGHT, s_eff, r_eff])
@@ -2785,22 +2785,24 @@ func _shoot() -> void:
 
 
 ## Osuma: multa- ja savupilvi (harjoituskranaatti: pienempi), ääni viiveellä.
+## Kranaatin lento päättyy maahan. Iskemä näytetään heti, jos pelaaja katsoo sitä: vaikealla aina (sarjaa ei käydä
+## näyttämässä) ja tutustumistasolla silloin, kun johtaja tai laskija pitää kiikaria (tulenjohdon näkymää) silmillä.
+## Muuten koko sarja näytetään laukausten jälkeen maalialueella (_start_cutscene -> _reveal), eikä lennon aikana
+## kuulu räjähdyksiä. Kerran näytettyä ei näytetä uudelleen (sr[3]), joten pamaus ei tule tuplana.
+## Heittimellä jyrähdys kuuluu viiveellä, koska ääni kulkee n. 340 m/s.
 func _impact(at: Vector3) -> void:
 	_impacts.append(at)
-	# Räjähdys: kamera kranaatin perässä (lento) kuulee sen heti läheltä; heittimellä jyrähdys kuuluu viiveellä (ääni
-	# kulkee n. 340 m/s), kuulosuojaimet vaimentavat.
-	var korkeus := rng.randf_range(0.9, 1.08)
-	if _cam_mode == "lento":
-		Sfx.play("krh_rajahdys", 0.0, korkeus)
-	else:
-		var aanen_viive := Vector2(at.x, at.z).length() / 340.0
-		var vaimennus := -3.0 if not _wear_muffs else -9.0
-		_after(aanen_viive, func() -> void: Sfx.play("krh_kaukaa", vaimennus, korkeus))
+	var heti := vaikea() or _kiikari_hold
+	if heti:
+		_explosion(at)
+		_rajahdys_kaukaa(at)
+		_kaada_lahella(at)
 	var landed := 0
 	var merkitty := false
 	for sr: Array in _series:
 		if not merkitty and not sr[2] and sr[0].distance_to(at) < 0.01:
 			sr[2] = true  # vain yksi: tarkassa sarjassa kaikki osumat ovat samassa kohdassa
+			sr[3] = heti
 			merkitty = true
 		if sr[2]:
 			landed += 1
@@ -2816,6 +2818,14 @@ func _impact(at: Vector3) -> void:
 	if dist <= HIT_R:
 		_last_obs = "MAALISSA! (%d m maalista)" % int(dist)
 	_diag("KRH osuma maali %d: sivu %.1f piirua, etäisyysvirhe %.1f m, maalista %.1f m" % [target_i + 1, lat, dr, dist])
+
+
+## Iskemän jyrähdys heittimelle: ääni kulkee n. 340 m/s, joten se kuuluu viiveellä ja vaimeana; kuulosuojaimet
+## vaimentavat lisää.
+func _rajahdys_kaukaa(at: Vector3) -> void:
+	var korkeus := rng.randf_range(0.9, 1.08)
+	var vaimennus := -3.0 if not _wear_muffs else -9.0
+	_after(Vector2(at.x, at.z).length() / 340.0, func() -> void: Sfx.play("krh_kaukaa", vaimennus, korkeus))
 
 
 ## Sarjan keskiosuma maalista: sivu (+ = oikealla) ja etäisyys (+ = pitkä) metreinä heittimen ampumasuunnassa.
@@ -3518,7 +3528,7 @@ func _start_cutscene() -> void:
 	# pisteet lasketaan silti, ja kamera jää heittimelle.
 	if vaikea():
 		for i in _series.size():
-			_reveal(i)
+			_reveal(i)  # räjähdykset nähtiin jo iskemän hetkellä (sr[3])
 		for i in 90:  # sirpaleet maahan ennen yhteenvetoa, ettei kaatuneita siirry seuraavan sarjan tiliin
 			_step_debris(1.0 / 30.0)
 		_cut_summary()
@@ -3552,20 +3562,29 @@ func skip_cutscene() -> void:
 	_end_cutscene()
 
 
-## Osuma i näkyviin: multa- ja savupilvi, viivästynyt pamaus ja säteellä JOKKO_R olevat vihollishahmot kaatuvat.
-## Kranaatti räjähtää vain kerran, siellä missä se osuu (_impact): välinäytös ei enää räjäytä sarjaa uudelleen, vaan
-## näyttää vaikutuksen maalissa. Ennen pamaukset kuuluivat tuplana — lennon aikana edellisen kranaatin iskemä ja
-## maalialueella koko sarja uudestaan.
+## Säteellä JOKKO_R iskemästä olevat vihollishahmot kaatuvat. Maalin indeksi rajattuna (_maali_i), koska tätä
+## kutsutaan myös iskemän hetkellä: viimeisen tulitehtävän jälkeen target_i on jo kasvanut listan ohi.
+func _kaada_lahella(at: Vector3) -> void:
+	for jk: Array in _jokot[_maali_i()]:
+		var n: Node3D = jk[0]
+		if jk[1] or n.global_position.distance_to(at) > JOKKO_R:
+			continue
+		_topple(jk, at)
+
+
+## Osuma i näkyviin maalialueella. Kranaatti räjähtää vain kerran: jos iskemä on jo nähty sen tapahtuessa
+## (kiikarista tai vaikealla), tässä näytetään enää vaikutus maalissa.
 func _reveal(i: int) -> void:
 	if i < _cut_shown or i >= _series.size():
 		return
 	_cut_shown = i + 1
 	var at: Vector3 = _series[i][0]
-	for jk: Array in _jokot[target_i]:
-		var n: Node3D = jk[0]
-		if jk[1] or n.global_position.distance_to(at) > JOKKO_R:
-			continue
-		_topple(jk, at)
+	if not bool(_series[i][3]):
+		_series[i][3] = true
+		_explosion(at)
+		_shake = 0.5
+		Sfx.play("krh_rajahdys", -2.0, rng.randf_range(0.92, 1.05))
+	_kaada_lahella(at)
 
 
 func fallen_count(ti: int) -> int:

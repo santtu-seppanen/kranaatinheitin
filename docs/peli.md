@@ -17,9 +17,10 @@
    laukaukseen (koordinaattimenetelmässä ei silloinkaan: TJ korjaa ensimmäisen iskemän mukaan), sen jälkeen osuma on siellä, minne arvot osoittavat. Pelaaja suuntaajana vaikuttaa omalla
    tarkkuudellaan; NPC-suuntaaja suuntaa käsketyt arvot tarkasti, joten silloin ratkaisevat arvot. Johtaja näkee
    osumat kiikarissa (Välilyönti / KIIKARI); ruudulle niitä ei jätetä. Kiikari on johtajan ja laskijan käytössä koko
-   tulitehtävän ajan, myös kranaatin lennon aikana — silloin kiikarinäkymä korvaa kranaatin seurantakameran, ja
-   johtaja näkee iskemän itse. Kranaatti räjähtää vain kerran, siellä missä se osuu: pamaus kuuluu kohdealueelta
-   (kaukaa viiveellä heittimelle). Tähystys kertoo vain havainnon ("Osumat
+   tulitehtävän ajan, myös kranaatin lennon aikana — silloin kiikarinäkymä korvaa kranaatin seurantakameran.
+   Lennon aikana ei kuulu räjähdyksiä: sarja näytetään laukausten jälkeen maalialueella, jonne näkymä siirtyy.
+   Jos pelaaja kuitenkin pitää kiikaria silmillä iskemän hetkellä, hän näkee ja kuulee räjähdyksen silloin — eikä
+   sitä näytetä enää uudelleen maalialueella. Kranaatti räjähtää siis vain kerran. Tähystys kertoo vain havainnon ("Osumat
    osuivat 20 m oikealle ja 30 m pitkäksi") — korjauksen laskee johtaja itse pöytäkirjaan. Tehoammunnassa kranaatit
    hajautuvat maalialueelle (±10 m). Tulitehtävässä ammutaan aina kaikki 5 kranaattia: osuman jälkeen tehoammunta
    jatkuu, kunnes viimeinenkin kranaatti on ammuttu, ja vasta sitten tehtävä päättyy.
@@ -68,8 +69,9 @@ Kiikari toimii lomakkeen päällä. Lomakkeessa ei ole aputekstejä.
 tilastoineen ja suuntaajalle näytetään kollimaattorikuvan mitatut välit ja tarkkuusprosentti. Tehoammunnassa
 vanhoilla arvoilla heitintä ei suunnata uudestaan: suuntaaja ilmoittaa suoraan VALMIS.
 
-**Vaikea** vastaa oikeaa harjoitusta: metriset korjaukset ja tarkkuuslukema ovat poissa, iskemät nähdään vain
-kiikarista (koordinaattimenetelmässä tulenjohdon ilmoituksesta) eikä sarjasta tule välinäytöstä, ja heitin
+**Vaikea** vastaa oikeaa harjoitusta: metriset korjaukset ja tarkkuuslukema ovat poissa, näkymä ei siirry
+maalialueelle eikä sarjasta tule välinäytöstä — iskemä näkyy ja kuuluu vain sillä hetkellä kun se tapahtuu, joten
+se on tähystettävä kiikarista (koordinaattimenetelmässä tulenjohto ilmoittaa sen), ja heitin
 suunnataan joka laukaukselle. Tasausruuvi kiertää heitintä hieman myös sivussa, joten suuntaus ja tasaus
 toistetaan vuorotellen, kunnes kumpikin on kohdallaan.
 
