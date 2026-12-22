@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## Kevyen kranaatinheittimen kertausharjoitus (Kainuun prikaati, Hoikankangas): koko peli. Lavastus on omassa
 ## SubViewportissa (oma maailma, valo ja sumu): heitinasema ampuma-alueella, mäntykangas, avoin rinne 400–900 m
-## päässä ja kolme maalia: vihollisryhmä (pahviset kokohahmomaalit, kaatuvat osumasta) maamerkin (romuauto, tynnyrit,
+## päässä ja kolme maalia: vihollisryhmä (puna-armeijan jalkamiehiä piippalakeissa, kaatuvat osumasta) maamerkin (romuauto, tynnyrit,
 ## pressutaulu) edessä. Heitin on 81 KRH 71 -tyyppinen "kevyt heitin" (putki, kaksijalkainen tuki korotus- ja suuntaruuveineen,
 ## pyöreä vastin, suuntain kollimaattorin ja kahden kuplan kera), takana suuntalaatta (ampumahiihtotaulun kaltainen, viisi
 ## palloa) ja apukeppi; kranaatit harjoituskranaatteja. Hahmot Looks.make-hahmoja M91-tyylisessä maastopuvussa.
@@ -54,8 +54,8 @@ const HUB := Vector3(0, 0.3, -0.5)  # tuen jalkojen nivel (korotuskoneiston alap
 const FEET := [Vector3(-0.36, 0.0, -0.68), Vector3(0.36, 0.0, -0.68)]
 const CRANK_R := 0.06  # ruuvien käsipyörien säde
 ## Maalit: suunta ja etäisyys (oikeat), arviot kartalta (havainto johtajalle), aikaraja (s) ja suuntauksen aikaraja.
-## p = panos (0–4, NPC-johtajan käsky), teho = tehoammunnan sarjan koko (NPC-johtaja). Maalina vihollisryhmä: pahviset
-## kokohahmomaalit (JOKOT, kaatuvat osumasta) ja maaston esine (puupino, tynnyrit, pressutaulu) maamerkkinä.
+## p = panos (0–4, NPC-johtajan käsky), teho = tehoammunnan sarjan koko (NPC-johtaja). Maalina vihollisryhmä:
+## puna-armeijan jalkamiehiä (JOKOT, kaatuvat osumasta) ja maaston esine (puupino, tynnyrit, pressutaulu) maamerkkinä.
 const TARGETS := [
 	{"id": "puupino", "desc": "vihollisryhmä puupinon luona rinteen juurella", "s": 3150.0, "r": 620.0, "par": 150.0, "lay": 30.0, "p": 1, "teho": 3},
 	{"id": "tynnyrit", "desc": "vihollisryhmä tynnyrien takana vasemmalla", "s": 2880.0, "r": 480.0, "par": 120.0, "lay": 25.0, "p": 1, "teho": 2},
@@ -124,9 +124,11 @@ const SPOTS := {
 }
 const TASO_POYTA := Vector3(-4.61, 0, 2.25)  # laskijan tuliasemataso (pöytä kartalla) laskijan edessä
 const AMMUSLAATIKKO := Vector3(1.8, 0.275, 0.85)  # panostajan viereisen ammuslaatikon kansi (_build_pit): kranaatit valmiina
-## Maalialueen ajoneuvot: Normipäivän mallit armeijan oliivinvihreänä, puolustusvoimien rekisteritunnuksella.
-const AJONEUVO_VARI := Color(0.26, 0.3, 0.19)
-const AJONEUVO_REK := "CA-1870"
+## Maalialueen ajoneuvot: Normipäivän mallit (scripts/vehicles.gd) armeijan väreissä ja mustalla
+## sotilasrekisterikilvellä. Malli ja sävy arvotaan maalialueittain, jotta kohteet eivät ole keskenään
+## samanlaisia: kalustoa on kuorma-autosta maastoautoon kuten huolletulla tuliasema-alueella.
+const AJONEUVO_MALLIT := ["pakettiauto", "maastoauto", "henkiloauto", "kuorma_auto"]
+const AJONEUVO_VARIT := [Color(0.26, 0.3, 0.19), Color(0.3, 0.31, 0.24), Color(0.22, 0.26, 0.18), Color(0.33, 0.33, 0.26)]
 const KIIKARI_EYE := Vector3(-1.5, 1.72, 1.0)  # johtajan silmien edestä (kamera ei saa olla kypärän sisällä)
 
 var role := ""  # "johtaja" tai "suuntaaja" (valinnan jälkeen)
@@ -217,7 +219,7 @@ var _laatta: Node3D
 var _keppi: Node3D
 var _scope_eye := Vector3.ZERO
 var _q := 15.0  # laatan ja kepin näennäinen kulmaväli (piirua) tässä suuntauksessa
-# Vihollisryhmät (maalin indeksi -> pahvihahmot) ja sarjan cutscene.
+# Vihollisryhmät (maalin indeksi -> vihollishahmot) ja sarjan cutscene.
 var _jokot: Array = []  # per maali: [solmu, kaatunut, kohde, odotus]
 var _series: Array = []  # tämän sarjan osumat [paikka, käsketty piste]
 var _series_log: Array = []  # kaikki sarjat (testi ja tulos): {target, rounds, fallen, total, cmd_miss, acc}
@@ -925,7 +927,7 @@ func _build_targets() -> void:
 		# Kevyt sotilasajoneuvo (UAZ-tyylinen maastoauto) ryhmän sivulla: osuma lähelle räjäyttää sen (tankki keskellä).
 		var paikka: Vector3 = {"puupino": Vector3(9.0, 0, -5.0), "tynnyrit": Vector3(-9.5, 0, -4.0), "taulu": Vector3(3.95, 0, 1.75)}.get(String(t.id), Vector3(9, 0, -5))
 		_lisaa_ajoneuvo(parent, paikka, 0.12 if String(t.id) == "taulu" else rng.randf_range(-0.8, 0.8), palat, pyorat,
-			"maastoauto" if String(t.id) == "taulu" else "pakettiauto")  # ryhmän keskeltä
+			AJONEUVO_MALLIT[rng.randi() % AJONEUVO_MALLIT.size()])  # ryhmän keskeltä, malli arvotaan
 		_props.append({"barrels": barrels, "sheet": sheet, "palat": palat, "pyorat": pyorat})
 		root = parent
 
@@ -999,16 +1001,29 @@ func _build_jokko(parent: Node3D, i: int) -> Node3D:
 ## keskellä, joten lähelle osuva kranaatti sytyttää auton (meta "bensa": _bensa_roihu).
 func _lisaa_ajoneuvo(root: Node3D, pos: Vector3, yaw: float, palat: Array, pyorat: Array, malli := "pakettiauto") -> void:
 	var car := Node3D.new()
-	car.position = pos
-	car.position.y = _h(root.to_global(pos).x, root.to_global(pos).z) - root.position.y
+	# Kuorma-auto on yli 15 m pitkä, joten se siirretään kauemmas ryhmästä: muuten kori jäisi hahmomaalien päälle.
+	var p2 := pos * (1.8 if malli == "kuorma_auto" else 1.0)
+	car.position = p2
+	car.position.y = _h(root.to_global(p2).x, root.to_global(p2).z) - root.position.y
 	car.rotation.y = yaw
 	root.add_child(car)
-	Vehicles.sotilasmaali = true  # himmeä sotilasmaali, ei kiiltävää siviiliauton lakkapintaa
-	# Kori Normipäivän ajoneuvomalleista (Vehicles), maalattuna armeijan oliivinvihreäksi. Malli yhdistää osansa
-	# yhdeksi verkoksi, joten auto on yksi piirtokutsu; kranaatti pirstaloi sen kuten muutkin kohteet (_pirstaloi
-	# toimii verkon laatikon mukaan). Pyörät palautuvat erikseen ja irtoavat osumasta.
-	for w: Node3D in (Vehicles.henkiloauto(car, "volvo_farmari", AJONEUVO_VARI, AJONEUVO_REK) if malli == "maastoauto"
-			else Vehicles.van(car, AJONEUVO_VARI, AJONEUVO_REK)):
+	Vehicles.sotilasmaali = true  # himmeä sotilasmaali ja musta sotilaskilpi, ei kiiltävää siviiliautoa
+	# Kori Normipäivän ajoneuvomalleista (Vehicles), maalattuna armeijan väreihin. Malli yhdistää osansa yhdeksi
+	# verkoksi, joten auto on yksi piirtokutsu; kranaatti pirstaloi sen kuten muutkin kohteet (_pirstaloi toimii
+	# verkon laatikon mukaan). Pyörät palautuvat erikseen ja irtoavat osumasta.
+	var vari: Color = AJONEUVO_VARIT[rng.randi() % AJONEUVO_VARIT.size()]
+	var rek := "CA-%d" % rng.randi_range(1000, 9999)  # puolustusvoimien rekisteritunnus
+	var pyorat_uudet: Array = []
+	match malli:
+		"kuorma_auto":
+			pyorat_uudet = Vehicles.truck(car, vari)
+		"maastoauto":
+			pyorat_uudet = Vehicles.henkiloauto(car, "volvo_farmari", vari, rek)
+		"henkiloauto":
+			pyorat_uudet = Vehicles.henkiloauto(car, ["lada", "saab", "volvo"][rng.randi() % 3], vari, rek)
+		_:
+			pyorat_uudet = Vehicles.van(car, vari, rek)
+	for w: Node3D in pyorat_uudet:
 		pyorat.append(w)
 	for c in car.get_children():
 		if c is MeshInstance3D and (c as Node3D).get_child_count() == 0:
@@ -1241,6 +1256,8 @@ func _look(r: String) -> Dictionary:
 			"sag": 1.0, "beard": true}
 	base.merge({"shirt": M91[1], "pants": M91[1], "shoes": Color(0.06, 0.05, 0.05), "shoe": "saapas",
 		"mpfb_shirt": "long", "mpfb_pants": "long", "cloth_mat": Looks.camo_material()}, true)
+	if r == "valvoja":  # harjoituksen johtaja erottuu oranssista huomiotakista (maastohousut ennallaan)
+		base["shirt_mat"] = Looks.huomiotakki_material()
 	return base
 
 
@@ -1363,34 +1380,6 @@ func _dress(ch: Node3D, r: String) -> void:
 	_earmuffs[r] = muffs
 	if r == role or r == "pelaaja":
 		muffs.visible = _wear_muffs
-	if r == "valvoja":
-		_heijastinliivi(ch)
-
-
-## Harjoituksen johtajan oranssi heijastinliivi: etu- ja takakappale, kyljet ja kaksi heijastinraitaa; yhdeksi verkoksi.
-## Liivi rakennetaan hahmon omaan avaruuteen (etu -Z; spine_03-luu on z = +0,12 eli selkäpuolella) ja jää hahmon
-## lapseksi, jolloin se seuraa hahmoa kääntyessä ja kävellessä. Aiemmin liivi kiinnitettiin spine_03-luuhun, jonka
-## oma asento heitti jäykän liivin vartalon viereen isoksi laatikoksi.
-const LIIVI_Y := 1.27  # liivin keskikorkeus maasta (m)
-const LIIVI_ETU := -0.05  # rinnan pinta hahmon avaruudessa
-const LIIVI_TAKA := 0.27  # selän pinta
-
-
-func _heijastinliivi(ch: Node3D) -> void:
-	var liivi := Node3D.new()
-	ch.add_child(liivi)
-	var oranssi := Color(1.0, 0.42, 0.05)
-	var raita := Color(0.85, 0.87, 0.85)
-	var syva := LIIVI_TAKA - LIIVI_ETU
-	B.mesh(liivi, B.boxm(Vector3(0.32, 0.42, 0.02)), Vector3(0, LIIVI_Y, LIIVI_ETU), oranssi)  # etukappale
-	B.mesh(liivi, B.boxm(Vector3(0.32, 0.42, 0.02)), Vector3(0, LIIVI_Y, LIIVI_TAKA), oranssi)  # takakappale
-	for sx in [-1.0, 1.0]:  # kyljet yhdistävät kappaleet vartalon ympäri
-		B.mesh(liivi, B.boxm(Vector3(0.02, 0.34, syva)), Vector3(sx * 0.16, LIIVI_Y - 0.04, (LIIVI_ETU + LIIVI_TAKA) * 0.5), oranssi)
-	for ry in [LIIVI_Y + 0.08, LIIVI_Y - 0.08]:  # heijastinraidat etu- ja takakappaleella
-		B.mesh(liivi, B.boxm(Vector3(0.33, 0.035, 0.012)), Vector3(0, ry, LIIVI_ETU - 0.013), raita)
-		B.mesh(liivi, B.boxm(Vector3(0.33, 0.035, 0.012)), Vector3(0, ry, LIIVI_TAKA + 0.013), raita)
-	B.merge(liivi)
-
 
 ## Kädet joka ruutu: suuntaajan kämmenet käsipyörien ulkopinnalla (kämmen kohti heitintä, sormet kyynärvarren jatkeena),
 ## lataajan kämmenet kranaatin kyljillä (kyljet hahmon oikealla ja vasemmalla) ja johtajan kämmenet kiikarin kyljillä silmien
@@ -3510,7 +3499,7 @@ var _cut_id := 0
 var _cut_shown := 0  # näytettyjä osumia
 
 
-## Sarja (1–3 laukausta) on maassa: kamera vihollisryhmään, osumat yksi kerrallaan (multa ja savu, kaatuvat pahvihahmot),
+## Sarja (1–3 laukausta) on maassa: kamera vihollisryhmään, osumat yksi kerrallaan (multa ja savu, kaatuvat hahmot),
 ## lopuksi tilasto. E tai Esc ohittaa (kaikki osumat heti ja tilasto).
 func _start_cutscene() -> void:
 	if _done or phase != "ammunta":
@@ -3563,7 +3552,7 @@ func skip_cutscene() -> void:
 	_end_cutscene()
 
 
-## Osuma i näkyviin: multa- ja savupilvi, viivästynyt pamaus ja säteellä JOKKO_R olevat pahvihahmot kaatuvat.
+## Osuma i näkyviin: multa- ja savupilvi, viivästynyt pamaus ja säteellä JOKKO_R olevat vihollishahmot kaatuvat.
 ## Kranaatti räjähtää vain kerran, siellä missä se osuu (_impact): välinäytös ei enää räjäytä sarjaa uudelleen, vaan
 ## näyttää vaikutuksen maalissa. Ennen pamaukset kuuluivat tuplana — lennon aikana edellisen kranaatin iskemä ja
 ## maalialueella koko sarja uudestaan.

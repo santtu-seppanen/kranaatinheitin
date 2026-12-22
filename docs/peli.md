@@ -35,7 +35,7 @@
    heitinasema: maavallin sisällä heittimenjohtaja, suuntaaja, lataaja ja panostaja, jonka vieressä ammuslaatikon
    kannella on tulitehtävän 5 kranaattia panostettuna (kranaatti häviää, kun lataaja ottaa sen). Laskija seisoo
    tuliasematasonsa ääressä vallin ulkopuolella huutomatkan päässä, ja harjoituksen johtaja (vääpeli,
-   oranssi heijastinliivi) seuraa tilannetta laskijan vieressä. Ruodussa laskijakin on rivissä.
+   oranssi huomiotakki) seuraa tilannetta laskijan vieressä. Ruodussa laskijakin on rivissä.
 5. **Ruotu.** Tehtävien välissä ryhmä riviin; lopuksi mitali tai huutia arvosanan mukaan.
 
 ## Tulikomento

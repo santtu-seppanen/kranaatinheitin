@@ -159,7 +159,7 @@ static func box_shape(size: Vector3, pos := Vector3.ZERO) -> CollisionShape3D:
 
 
 ## Yhdistää solmun alla olevat yksinkertaiset palat (PrimitiveMesh + jaettu värimateriaali) yhdeksi verkoksi,
-## jossa väri on verteksivärinä: liikkumaton ryhmä (hiekkasäkkirengas, pöydät, pahvimaali) piirtyy yhtenä
+## jossa väri on verteksivärinä: liikkumaton ryhmä (hiekkasäkkirengas, pöydät, vihollishahmo) piirtyy yhtenä
 ## kutsuna kymmenien sijaan. Palat, joilla on lapsia tai meta "pala" (pirstoutuvat osat), jätetään ennalleen.
 ## Palauttaa yhdistettyjen palojen määrän.
 static func merge(root: Node3D) -> int:

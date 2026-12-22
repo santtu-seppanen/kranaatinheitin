@@ -50,6 +50,27 @@ static func camo_material() -> ShaderMaterial:
 	return m
 
 
+## Harjoituksen johtajan oranssi huomiotakki: sama kangasvarjostin kuin maastopuvulla, mutta yksivärinen
+## huomio-oranssi ilman maastokuviota ja hihoissa heijastinnauha. Jaettu materiaali kuten camo_material, ei
+## hahmokohtaista kangasta.
+static var _takki_mat: ShaderMaterial
+
+
+static func huomiotakki_material() -> ShaderMaterial:
+	if _takki_mat != null:
+		return _takki_mat
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/mpfb_cloth.gdshader")
+	m.set_shader_parameter("color", Color(0.95, 0.38, 0.05))
+	m.set_shader_parameter("stripe_color", Color(0.93, 0.94, 0.92))
+	m.set_shader_parameter("stripes", 1.0)  # heijastinnauha hihan ympäri
+	m.set_shader_parameter("triple", 0.0)  # yksi leveä nauha, ei kolmea kapeaa
+	m.set_shader_parameter("rough", 0.78)
+	m.set_shader_parameter("tex_scale", 0.0)  # ei kuviokangasta
+	_takki_mat = m
+	return _takki_mat
+
+
 ## M91-tyylinen maastokuvio (kurkkusalaatti) tekstuurina: vaalea- ja tummanvihreät ja ruskeat läiskät ja pienet
 ## mustat täplät arvokohinasta. Saumaton (toistuva kohina), mipmapit mukana: kaukana hahmo ei kimmellä.
 static func camo_texture() -> Texture2D:

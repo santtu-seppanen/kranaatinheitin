@@ -34,7 +34,7 @@ poistetaan luurangosta kokonaan sen sijaan, että ne piilotettaisiin.
 
 ## Lavastus
 
-- **Liikkumattomat ryhmät yhdistetään yhdeksi verkoksi** (`build.gd merge`, väri verteksivärinä): ammuslaatikot, laskijan tuliasemataso, harjoituksen johtajan heijastinliivi ja jokainen pahvinen hahmomaali (18 kpl × noin 35 palaa). Maali kaatuu
+- **Liikkumattomat ryhmät yhdistetään yhdeksi verkoksi** (`build.gd merge`, väri verteksivärinä): ammuslaatikot, laskijan tuliasemataso ja jokainen maalialueen vihollishahmo (18 kpl × noin 40 palaa, kolme verkkoa väriversioittain). Hahmo kaatuu
   yhtenä kappaleena, joten yhdistäminen ei estä mitään. Solmuja 1 131 → 462, piirtokutsuja 471 → 425.
 - **Pirstoutuvat osat jätetään erilleen** (tynnyrit, pressutaulun palat, romuauton pellit): kranaatti rikkoo
   niistä lähimmät.
@@ -123,16 +123,20 @@ tuntomerkki, josta maali tunnistetaan kiikarissa — teräskypärä ei siihen ke
 malli umpinaisista paloista, ja sen n. 40 palaa yhdistetään yhdeksi verkoksi väriversioittain (kolme verkkoa,
 18 maalia).
 
-**Ajoneuvot.** Maalialueen autot ovat Normipäivä-pelin ajoneuvomalleja (`scripts/vehicles.gd`) armeijan
-oliivinvihreäksi maalattuina ja puolustusvoimien rekisteritunnuksella. Malli yhdistää osansa yhdeksi verkoksi,
-joten auto on yksi piirtokutsu; kranaatti pirstaloi sen ja irrottaa pyörät kuten muutkin kohteet. Siviiliautojen
-kyljissä olleet mainoskyltit on poistettu tuodusta tiedostosta.
+**Ajoneuvot.** Maalialueen autot ovat Normipäivä-pelin ajoneuvomalleja (`scripts/vehicles.gd`). Malli ja sävy
+arvotaan maalialueittain (paketti-, kuorma-, maasto- ja henkilöauto), jotta kohteet eivät ole keskenään
+samanlaisia. `Vehicles.sotilasmaali` vaihtaa siviiliauton kiiltävän lakkapinnan himmeäksi sotilasmaaliksi ja
+rekisterikilven mustaksi valkoisin kirjaimin — siviilikilven sinistä EU-kaistaa ei sotilasajoneuvossa ole.
+Yli 15 m pitkä kuorma-auto siirretään kauemmas ryhmästä, ettei kori jää hahmomaalien päälle. Malli yhdistää
+osansa yhdeksi verkoksi, joten auto on yksi piirtokutsu; kranaatti pirstaloi sen ja irrottaa pyörät kuten muutkin
+kohteet. Siviiliautojen kyljissä olleet mainoskyltit on poistettu tuodusta tiedostosta.
 
 **Räjähdys ja savupilvi.** Iskemä mallinnetaan oikean kranaatin iskemän mukaan: matala ja leveä tulipallo maan
 tasolla, siitä nouseva kapea ja tiivis multapatsas ja sen jatkeena korkea, vaalea savupylväs, joka levenee vasta
 nokassaan sieneksi ja ajautuu tuulessa. Tulipallosta sinkoaa hehkuvia kipinäviiruja ja tummia kappaleita kaarina.
 Savupylväs jää näkymään tähystykseen, joten iskemän erottaa kiikarilla kaukaakin.
 
-**Heijastinliivi.** Harjoituksen johtajan oranssi liivi rakennetaan hahmon omaan avaruuteen (etusuunta -Z) ja se
-jää hahmon lapseksi. Liiviä ei kiinnitetä spine_03-luuhun: luun oma asento heitti jäykän liivin vartalon viereen
-isoksi laatikoksi.
+**Harjoituksen johtajan oranssi takki.** Vääpeli erottuu ryhmästä oranssista huomiotakista: paidan materiaali on
+`looks.gd huomiotakki_material` (sama kangasvarjostin kuin maastopuvulla, mutta yksivärinen oranssi ja hihassa
+heijastinnauha), housut ovat tavallista maastokuviota. Materiaali on jaettu, ei hahmokohtainen. Takki korvaa
+aiemman heijastinliivin, joka oli erillisistä paloista rakennettu kappale hahmon päällä eikä istunut vartalolle.

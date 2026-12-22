@@ -182,13 +182,17 @@ static func _plate(parent: Node3D, pos: Vector3, back: bool, text: String) -> vo
 	p.position = pos
 	p.rotation.y = 0.0 if back else PI
 	parent.add_child(p)
-	part(p, B.boxm(Vector3(0.52, 0.12, 0.015)), Vector3.ZERO, _mat("plate", Color(0.97, 0.97, 0.95), 0.2, 0.4))
-	part(p, B.boxm(Vector3(0.05, 0.12, 0.018)), Vector3(-0.235, 0, 0), _mat("eu", Color(0.05, 0.2, 0.6), 0.0, 0.5))
+	# Sotilasajoneuvon rekisterikilpi on musta valkoisin kirjaimin, eikä siinä ole siviilikilven sinistä EU-kaistaa.
+	var sot := sotilasmaali
+	part(p, B.boxm(Vector3(0.52, 0.12, 0.015)), Vector3.ZERO,
+		_mat("sotkilpi", Color(0.08, 0.08, 0.08), 0.0, 0.8) if sot else _mat("plate", Color(0.97, 0.97, 0.95), 0.2, 0.4))
+	if not sot:
+		part(p, B.boxm(Vector3(0.05, 0.12, 0.018)), Vector3(-0.235, 0, 0), _mat("eu", Color(0.05, 0.2, 0.6), 0.0, 0.5))
 	var l := Label3D.new()
 	l.text = text
 	l.font_size = 22
 	l.pixel_size = 0.004
-	l.modulate = Color.BLACK
+	l.modulate = Color(0.95, 0.95, 0.93) if sot else Color.BLACK  # mustalla sotilaskilvellä valkoiset kirjaimet
 	l.outline_size = 0
 	l.double_sided = false
 	l.position = Vector3(0.02, 0, 0.01)

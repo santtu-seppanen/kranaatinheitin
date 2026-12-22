@@ -100,7 +100,9 @@ func _setup_mpfb(look: Dictionary) -> void:
 		elif nm.begins_with("Shirt_"):
 			show = nm == "Shirt_" + shirt_kind
 			if show:
-				mi.material_override = cloth
+				# shirt_mat: paidalle oma jaettu materiaali (harjoituksen johtajan oranssi huomiotakki); muuten
+				# sama maastopuvun kangas kuin housuilla.
+				mi.material_override = look.get("shirt_mat", cloth)
 				fit_shirt_mi = mi
 		elif nm.begins_with("Pants_"):
 			show = nm == "Pants_" + pants_kind
