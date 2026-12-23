@@ -27,6 +27,7 @@ func _liike_ja_puut(peli: Node) -> void:
 	for jk: Array in ryhma:
 		jk[1] = false
 	var sisalla := 0
+	var ulkona := 0
 	var matka := 0.0
 	for i in 3000:  # 5 min peliaikaa
 		var ennen: Array = ryhma.map(func(jk: Array) -> Vector3: return (jk[0] as Node3D).position)
@@ -36,7 +37,10 @@ func _liike_ja_puut(peli: Node) -> void:
 			matka += p.distance_to(ennen[k])
 			if i > 100 and peli.call("_este_kohdalla", 0, p, 0.0):
 				sisalla += 1
+			if Vector2(p.x, p.z).length() > G.POTERO_SISA + 0.5:
+				ulkona += 1
 	_ok(sisalla == 0, "viholliset eivät kulje esteiden läpi (%d)" % sisalla)
+	_ok(ulkona == 0, "viholliset pysyvät poterossa (%d)" % ulkona)
 	_ok(matka > 200.0, "viholliset liikkuvat (%.0f m)" % matka)
 	var uhri: Node3D = ryhma[0][0]
 	var kaato := {"tyvi": uhri.global_position + Vector3(-3, 0, 0), "karki": uhri.global_position + Vector3(3, 0, 0),

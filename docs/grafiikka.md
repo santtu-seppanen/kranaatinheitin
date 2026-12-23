@@ -98,8 +98,7 @@ Käynnistyksen rakennusvaiheet saa näkyviin diagnostiikka-ajossa (`LATAUS`-rivi
 - Maasto (`_h`): heitinasema tasainen, rinne 330 m:stä alkaen, mäkiä ja notkoja aseman takana ja sivuilla (ei
   ampumasektorissa eikä maalien tasalla, jottei tulenjohdon näkölinja peity) ja kolme järveä (`JARVET`, vesi
   `_build_water`).
-- Tuliasemataso piirtää saman maaston kartaksi (`kartta()`, laskettu kerran): korkeuskäyrät marching squares
-  -menetelmällä 25 m:n ruudukosta, järvet, tiet, avoin sektori ja puumerkit.
+- Tuliasemataso on pelkkää millimetripaperia (`_draw_ruudukko`), ei maaston karttaa.
 
 ## Sujuvuus (selain)
 

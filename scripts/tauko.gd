@@ -15,6 +15,7 @@ const RIVIT := [
 	["vol_master", "ÄÄNI", "liuku"],
 	["fullscreen", "KOKO RUUTU", "kytkin"],
 	["quality", "GRAFIIKKA", "porras"],
+	["ei_maalialuetta", "ÄLÄ NÄYTÄ MAALIALUETTA", "kytkin"],
 	["lopeta", "LOPETA PELI", "toiminto"],
 ]
 
@@ -104,7 +105,7 @@ func _draw_ui() -> void:
 	var lev := 460.0 * k
 	var kork := (90.0 + RIVIT.size() * 46.0) * k
 	var r := Rect2(Vector2((s.x - lev) * 0.5, (s.y - kork) * 0.5), Vector2(lev, kork))
-	MG.box(_view, r, Color(0.07, 0.08, 0.06, 0.94), int(14 * k), int(8 * k), Color(0.8, 0.75, 0.45), 2)
+	MG.kentta(_view, r, k)
 	_view.draw_string(font, r.position + Vector2(24 * k, 44 * k), "TAUKO", HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * k),
 		Color(0.95, 0.85, 0.4))
 	for i in RIVIT.size():
@@ -119,7 +120,8 @@ func _draw_ui() -> void:
 			int(21 * k), vari)
 		var arvo := _arvo(rivi)
 		if arvo != "":
-			_view.draw_string(font, Vector2(r.position.x + lev - 28 * k, y), arvo, HORIZONTAL_ALIGNMENT_RIGHT, -1,
+			var leveys := font.get_string_size(arvo, HORIZONTAL_ALIGNMENT_LEFT, -1, int(21 * k)).x
+			_view.draw_string(font, Vector2(r.position.x + lev - 28 * k - leveys, y), arvo, HORIZONTAL_ALIGNMENT_LEFT, -1,
 				int(21 * k), Color(0.95, 0.85, 0.4) if valittu_rivi else vari)
 	var ohje := "%s valitse   %s muuta   %s hyväksy   Esc jatka" % [Settings.pair("forward", "back"),
 		Settings.pair("left", "right"), Settings.cap("interact")]

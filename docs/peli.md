@@ -13,21 +13,20 @@
 4. **Kolme tulitehtävää:** haarukointi puupinon luona, toinen suunta tynnyreillä ja kiireellinen tehtävä
    pressutaululla. Jokaisen sarjan jälkeen nähdään osumat maalissa ja kaatuneet hahmomaalit.
    Kartta-arvio maalista arvotaan joka kerta (sivu ±40 piirua, etäisyys ±110 m), joten ensimmäinen sarja osuu
-   sattumanvaraisesti ja voi osua heti. Heitin on tarkka: hajonta arvotaan vain tulitehtävän ensimmäiseen
-   laukaukseen (koordinaattimenetelmässä ei silloinkaan: TJ korjaa ensimmäisen iskemän mukaan), sen jälkeen osuma on siellä, minne arvot osoittavat. Pelaaja suuntaajana vaikuttaa omalla
+   sattumanvaraisesti ja voi osua heti. Jokaisella kranaatilla on satunnaishajonta
+   (keskihajonta 8 m etäisyydessä ja 3 piirua sivussa), ja suorasuuntauksen ensimmäisellä laukauksella hieman enemmän. Pelaaja suuntaajana vaikuttaa omalla
    tarkkuudellaan; NPC-suuntaaja suuntaa käsketyt arvot tarkasti, joten silloin ratkaisevat arvot. Johtaja näkee
    osumat kiikarissa (Välilyönti / KIIKARI); ruudulle niitä ei jätetä. Kiikari on johtajan ja laskijan käytössä koko
    tulitehtävän ajan, myös kranaatin lennon aikana — silloin kiikarinäkymä korvaa kranaatin seurantakameran.
    Lennon aikana ei kuulu räjähdyksiä: sarja näytetään laukausten jälkeen maalialueella, jonne näkymä siirtyy.
    Jos pelaaja kuitenkin pitää kiikaria silmillä iskemän hetkellä, hän näkee ja kuulee räjähdyksen silloin — eikä
    sitä näytetä enää uudelleen maalialueella. Kranaatti räjähtää siis vain kerran. Tähystys kertoo vain havainnon ("Osumat
-   osuivat 20 m oikealle ja 30 m pitkäksi") — korjauksen laskee johtaja itse pöytäkirjaan. Tehoammunnassa kranaatit
-   hajautuvat maalialueelle (±10 m), samoin aina, kun ammutaan useampi kranaatti samalla komennolla. Tulitehtävässä ammutaan aina kaikki 5 kranaattia: osuman jälkeen tehoammunta
+   osuivat 20 m oikealle ja 30 m pitkäksi") — korjauksen laskee johtaja itse pöytäkirjaan. Tulitehtävässä ammutaan aina kaikki 5 kranaattia: osuman jälkeen tehoammunta
    jatkuu, kunnes viimeinenkin kranaatti on ammuttu, ja vasta sitten tehtävä päättyy.
    Tuuli (0–7 m/s, suunta satunnainen) arvotaan joka tulitehtävälle ja näkyy tilanneruudussa; se siirtää osumaa
    (noin 2 m tuulen m/s kohden) ja kuljettaa räjähdysten savua. Viholliset (vanhan neuvostotyylin jalkaväkeä, pelin
-   omia tyyliteltyjä hahmoja) liikkuvat maastossa ryhmänsä alueella ja kaatuvat osumasta; lähelle osunut
-   räjähdys saa eloonjääneet juoksemaan kauemmas, joten tehoammunnan on tultava nopeasti. Jokaisella maalialueella
+   omia tyyliteltyjä hahmoja) liikkuvat poteronsa sisällä (maavalli ja ammuslaatikot kuten heitinasemalla, maamerkki kulkuaukon takana, ajoneuvo vieressä) ja kaatuvat osumasta; lähelle osunut
+   räjähdys saa eloonjääneet juoksemaan poteron toiselle laidalle, joten tehoammunnan on tultava nopeasti. Jokaisella maalialueella
    on sotilasajoneuvo (paketti-, maasto-, henkilö- tai kuorma-auto). Kaikki ne räjähtävät lähelle osuneesta
    kranaatista, sirpaleesta tai viereisestä bensapalosta: pellit ja pyörät lentävät ja kori jää palavaksi hylyksi.
    Puut katkeavat keskeltä, kun kranaatti tai bensaräjähdys osuu lähelle: latva kaatuu iskemästä poispäin ja tynkä jää.
@@ -72,17 +71,30 @@ Kiikari toimii lomakkeen päällä. Lomakkeessa ei ole aputekstejä.
 tilastoineen ja suuntaajalle näytetään kollimaattorikuvan mitatut välit ja tarkkuusprosentti. Tehoammunnassa
 vanhoilla arvoilla heitintä ei suunnata uudestaan: suuntaaja ilmoittaa suoraan VALMIS.
 
-**Vaikea** vastaa oikeaa harjoitusta: metriset korjaukset ja tarkkuuslukema ovat poissa, näkymä ei siirry
-maalialueelle eikä sarjasta tule välinäytöstä — iskemä näkyy ja kuuluu vain sillä hetkellä kun se tapahtuu, joten
-se on tähystettävä kiikarista (koordinaattimenetelmässä tulenjohto ilmoittaa sen), ja heitin
+**Vaikea** vastaa oikeaa harjoitusta: metriset korjaukset, tarkkuuslukema ja sarjan tilasto ovat poissa, ja heitin
 suunnataan joka laukaukselle. Tasausruuvi kiertää heitintä hieman myös sivussa, joten suuntaus ja tasaus
 toistetaan vuorotellen, kunnes kumpikin on kohdallaan.
+
+**Piirukiikari tai sormet** (F, puhelimella SORMET / PIIRUT) vaihtuu milloin tahansa kiikari silmillä, ja valinta pysyy.
+Piirukiikarissa on asteikko ja vaikealla mittarilukemat. Sormitilassa niitä ei ole: näkyvissä on neljä sormea, kukin 30
+piirua leveä, sivupoikkeama lasketaan niillä maalista iskemään ja etäisyydestä saa vain karkean havainnon
+("Iskemät noin 100 m lyhyet"). Toimii kummallakin vaikeustasolla; H näyttää vaikealla vihjeen myös sormitilassa.
+
+Vaikea suora-ammunta alkaa peruslukemista (sivu 30-00, panos 0, koro 500), ja pöytäkirjan alla on korotaulukko:
+ampumaetäisyys ja sen koro panoksilla 0–2. Panoksella 0 koro on sama kuin etäisyys metreinä; muiden panosten luvut ovat
+pelin omia. Johtaja saa sarjasta kiikariin karkean arvion ("Iskemät noin 100 m lyhyet", 50 m:n tarkkuus).
 
 Vaikealla kiikari ei kerro poikkeamaa valmiina, vaan se mitataan. **Etäisyysmittari** näyttää maalin ja lähimmän iskemän
 etäisyyden, kun ne ovat enintään 10 piirun päässä ristikosta; lukemien ero on etäisyysvirhe. **Sivukorjaus** (O = oikealle,
 V = vasempaan, piirua) on se korjaus, joka siirtää ristikon kohdalla olevan iskemän maaliin: käännä ristikko
 iskemään ja lue. Koordinaattimenetelmässä lukemat ovat tulenjohdon paikalta. H (puhelimella VIHJE) näyttää kiikarissa
 oikean sivun ja koron sekä muutoksen edelliseen komentoon, tuuli mukaan laskettuna.
+
+### Maalialueen näyttäminen
+
+Sarjan iskemät näytetään maalialueella kaikissa pelimuodoissa. Taukovalikon "Älä näytä maalialuetta" poistaa näytön:
+iskemä näkyy ja kuuluu vain sillä hetkellä kun se tapahtuu, joten se on tähystettävä kiikarista
+(koordinaattimenetelmässä tulenjohto ilmoittaa sen).
 
 ### Menetelmä: suorasuuntaus tai koordinaattimenetelmä
 
@@ -105,8 +117,10 @@ ryhmät 1 ja 3 tekevät.
 ### Laskija
 
 Laskija merkitsee tasolle tulenjohdon paikan ja maalin koordinaatit MGRS-ruutukoordinaatteina (vyöhyke, 100 km:n
-ruutu ja itä/pohjoinen 10 m:n tarkkuudella, esim. "35V NP 4343 7618"); kartan ruutuviivat ovat 100 m:n välein ja
-numeroitu MGRS:n päänumeroin. Taso on
+ruutu ja itä/pohjoinen 10 m:n tarkkuudella, esim. "35W NM 3501 1975"); kartan ruutuviivat ovat 100 m:n välein ja
+numeroitu MGRS:n päänumeroin. Koordinaatti on
+10 m:n ruudun lounaiskulma (ylimääräiset numerot katkaistaan), ja TJ:n ilmoittamat sekä tasolle asetettavat pisteet ovat
+tällä ruudulla. Taso on
 koordinaattiruudukko 100 m:n viivoin, ja heitin on sen alaosassa. Ensimmäinen komento: nuolet siirtävät neulaa
 (10 m, Shift 50 m) ja Enter painaa sen maalin kohtaan; mittarin viivain kääntyy silloin neulan kautta. Sitten ←/→ hienosäätää mittaria (1 piiru, Shift 10) ja ↑/↓
 valitsee panoksen. Mittari on "saapas": viivain nousee heittimen kohdalta, ja sen pohja on puoliympyrä, joka kääntyy
@@ -114,26 +128,34 @@ mukana. Viivaimessa on jokaisella panoksella oma koroasteikko kantama-alueellaan
 1, 2...; parilliset vasemmassa ja parittomat oikeassa laidassa, jolloin vierekkäiset limittyvät.
 Viivain käännetään neulaan kiinni; sivu luetaan puoliympyrältä tason kiinteän merkin kohdalta heittimen alta, ja koro
 valitun panoksen asteikosta neulan kohdalta (lukuikkuna "P1: 480"; "ei kanna", jos panoksen asteikko ei ulotu).
-Enter antaa panoksen, sivun ja koron pöytäkirjaan.
+Enter antaa panoksen, sivun ja koron pöytäkirjaan (sivu ja
+koro 1 piirun tarkkuudella).
 
-Tasolle on piirretty perussuunta 1 (kartalla 10-00, heittimen sivu 30-00) ja tulialueen rajat PSS ja SSS (± 300
-piirua) viivoina, joiden päässä hakaset tämän tulitehtävän panoksen suurimman kantaman kohdalla. Panoksia on 0–5;
-suurin kantama (koro 750) 320, 840, 1 500, 2 200, 4 000 ja 5 800 m (kukin panos kattaa 38–100 % omastaan) (81 KRH 71:n kantama on noin 100–5 800 m;
+Tasolle on piirretty perussuunta 1 (kartalla 10-00, heittimen sivu 30-00). Panoksia on 0–5;
+suurin kantama (koro 750) 750, 840, 1 500, 2 200, 4 000 ja 5 800 m (kukin panos kattaa 38–100 % omastaan) (81 KRH 71:n kantama on noin 100–5 800 m;
 panostaulukkoa ei ole julkisesti, luvut ovat pelin omia).
 
-Taso on topografinen kartta samasta maastosta kuin 3D-maailma: metsä vihreänä puumerkein, avoin ampumasektori
-vaaleana, järvet sinisinä, korkeuskäyrät 2,5 m:n välein (joka neljäs vahvempi) ja tiet kaksoisviivoina.
+Taso on millimetripaperia (viivat 10, 50 ja 100 m:n välein), johon on piirretty vain perussuunta: ei karttamerkintöjä
+eikä värejä. Oikean alakulman tietolaatikossa ovat heitin ja sen koordinaatit (Hoikankangas), perussuunta, TJ:n paikka
+ja tähystyssuunta, maalin koordinaatit sekä kranaattien määrä (FM 23-91, 4-3).
+
+Myös TJ:n näkymän havainto ("oikealle", "pitkäksi") on tulenjohdon katselinjasta, ei heittimeltä.
+
+Korjaus on suorakulmainen kuten FM 23-91:ssä: pituus tähystyslinjaa pitkin ja sivu kohtisuoraan sitä vastaan, piirut
+metreiksi tähystysetäisyydellä (tietolaatikossa).
 
 Sarjan jälkeen TJ korjaa omasta suunnastaan korjauskomennolla, esim. "TUKOM V30 J40": sivu (O = oikealle, V =
 vasempaan) piiruina TJ:n katselinjasta 10 piirun tarkkuudella ja pituus (J = jatka, L = lyhennä) metreinä katselinjaa
-pitkin 10 m:n tarkkuudella (tehoa, kun osuma on alle 15 m maalista); otsikossa myös TJ:n etäisyys maaliin. Korjaukseen käytetään **korjausneliötä**: läpinäkyvä korjauspaperi, joka keskeistetään korjattavaan pisteeseen ja
+pitkin 10 m:n tarkkuudella (tehoa, kun osuma on alle 15 m maalista); otsikossa myös korjausneliön nykyinen
+suunta: neliö käännetään tietolaatikon tähystyssuuntaan. Korjaukseen käytetään **korjausneliötä**: läpinäkyvä korjauspaperi, joka keskeistetään korjattavaan pisteeseen ja
 suunnastetaan tulenjohdolta maaliin. Ruudukon akselit ovat TJ:n komennon akselit — katselinjan suunnassa pituus
 metreinä (J/L) ja sitä vastaan sivu piiruina (O/V); viivat 50 m:n ja 50 piirun välein, luvut 100:n välein, ja
 sivuviivojen väli maastossa riippuu TJ:n etäisyydestä maaliin. Tarkemmat korjaukset arvioidaan silmämääräisesti.
+Korjaus lähtee ammuttujen arvojen mukaisesta paikasta: neula siirtyy sinne, vaikka viivain olisi käännetty siitä irti.
 Korjattaessa taso zoomaa iskemään (vanha neula keskellä; mittarivaiheessa koko taso).
 Korjattavan pisteen kohdalle piirretään ruutu: siitä korjataan. Neliö on valmiiksi laskettu suunnilleen
 katselinjan suuntaan, ja laskija viimeistelee suunnastuksen (←/→ 10 piirua, Shift 100), Enter; siirtää neulan korjauksen verran (nuolet ruudun suuntiin, mutta ←/→
-korjauspaperin kaarta 10 piirua ja ↑/↓ sädettä 10 m, Shiftillä 50, tai hiirellä: painallus tai veto kartalla), Enter; ja lukee uudet arvot mittarilta.
+neliön viivoja pitkin suorassa 10 piirua ja ↑/↓ 10 m, Shiftillä 50, tai hiirellä: painallus tai veto kartalla), Enter; ja lukee uudet arvot mittarilta.
 Jos pelaaja on suuntaaja, NPC-laskija tekee saman tarkasti.
 
 Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
@@ -148,13 +170,14 @@ Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 | J / K | suuntaajana kallistus (sivukupla; ←/→ tekee saman kuplavaiheessa) |
 | Shift | lukemat (pöytäkirja, suuntaajan rummut, laskijan mittari): 10 piirua painalluksella, korjausneliön suunnastuksessa 100, ilman 1; suuntauksessa putki rullaa nopeasti laatalle, ilman Shiftiä tähdätään tarkasti |
 | Välilyönti pohjassa | kiikari (johtaja, laskijalla TJ:n näkymä); ←/→ kääntää sitä enintään 200 piirua maalista, Shift nopeasti |
+| F (kiikarissa) | piirukiikari tai sormet (johtaja, suorasuuntaus) |
 | H (kiikarissa, vaikea) | vihje oikeasta korjauksesta näkyviin tai pois |
 | Esc | ohita cutscene; muulloin taukovalikko (jatka, uusi harjoitus, ääni, koko ruutu, grafiikka, lopeta peli) |
 
 ### Puhelin
 
 Kosketusnäytöllä (`scripts/kosketus.gd`) ruudun kulmissa on napit, jotka painavat samoja toimintoja kuin näppäimet:
-nuoliristi vasemmalla, iso Enter oikealla ja tauko tilanneruudun alla. Enterin vieressä on johtajalla KIIKARI (pidettäessä nuolet kääntävät sitä, ja vaikealla viereen tulee VIHJE) ja
+nuoliristi vasemmalla, iso Enter oikealla ja tauko tilanneruudun alla. Enterin vieressä on johtajalla KIIKARI (pidettäessä nuolet kääntävät sitä, ja vaikealla viereen tulee VIHJE, ja suorasuuntauksessa SORMET) ja
 NOPEA (Shift) silloin, kun pöytäkirja on auki, ja suuntaajalla NOPEA suuntauksen aikana. J/K:ta ei tarvita.
 Näppäinohjeriviä ei puhelimella näytetä, ja uusi harjoitus aloitetaan taukovalikosta. Nappien kuvat ovat Kenneyn Mobile Controls -paketista (`assets/kosketus/`). Suuntaajan kupla
 siirtyy kosketustilassa oikeaan yläkulmaan nuoliristin tieltä. Työpöydällä napit saa näkyviin: `godot ./ -- --kosketus`.
@@ -175,7 +198,7 @@ godot --headless ./ -- --tuhotesti                              # ajoneuvot räj
 godot --headless ./ -- --kiikaritesti                           # kiikarin kääntö, vaikean tason lukemat ja vihje, hajonta
 godot ./ -- --taukotesti                                        # taukovalikko
 godot ./ -- --kosketustesti                                     # puhelimen kosketusnapit
-godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta (--kirja: pöytäkirja/taso auki, --koord: koordinaattimenetelmä, --joukkue: joukkueena, --tj: TJ/kiikari)
+godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta (--vaikea: vaikea taso, --sormet: sormisääntö, --kirja: pöytäkirja/taso auki, --koord: koordinaattimenetelmä, --joukkue: joukkueena, --tj: TJ/kiikari)
 godot ./ -- --shot=kuva.png --rooli=johtaja --etene --rajahdys    # kuva iskemästä (iskemän hetkeä ei voi ajoittaa --odota-sekunneilla)
 godot ./ -- --mittaa=5                                          # ruutuaika, piirtokutsut, hahmojen asennonlaskenta
 ```
@@ -197,8 +220,13 @@ ampumataulukoita:
   arvot suuntaimelle ja suuntaa heittimen, apusuuntaaja tasaa kuplat ([Wikipedia: Kranaatinheitinryhmä](https://fi.wikipedia.org/wiki/Kranaatinheitinryhm%C3%A4)).
   Pelissä suuntaaja tekee molemmat.
 - Laskija (tasoryhmä) muuntaa tulenjohdon korjaukset ampuma-arvoiksi; "saapas" eli kulmaviivain, sivu kaarelta ja koro
-  suoralta asteikolta; sivun peruslukema 30-00 kiinnityspisteen ollessa edessä; PSS/SSS
+  suoralta asteikolta; sivun peruslukema 30-00 kiinnityspisteen ollessa edessä
   ([maanpuolustus.net, Kranaatinheittimistö](https://maanpuolustus.net/threads/kranaatinheittimist%C3%B6.3673/page-136)).
 - Korjauskomento TUKOM O/V (piirua) J/L (m) n KE AM, pienimmät korjaukset 10 piirua ja 10 m (tulenjohdon lyhenteet,
   esim. [Oppeja tarkka-ammunnasta](http://oppejatarkka-ammunnasta.blogspot.com/2016/04/tulenjohdon-perusteita-tarkka-ampujalle.html)).
+- MGRS-koordinaatin numerot katkaistaan, ei pyöristetä: [NGA.STND.0037 2.0.0](http://www.legallandconverter.com/files/NGA.STND.0037_2.0.0_GRIDS.pdf)
+  (kolmannen osapuolen kopio).
+- Korjaus piirretään tasolle tähystyssuunnan mukaan viimeksi ammutuista arvoista (sivu kohtisuoraan, pituus pitkin):
+  [FM 23-91 Mortar Gunnery](https://www.bits.de/NRANEU/others/amd-us-archive/FM23-91(00).pdf), luku 12 (Yhdysvaltain
+  menetelmä; pelin vertailukohta, koska suomalaista laskijan ohjetta ei löytynyt julkisena).
 - 81 KRH 71: kantama noin 100–5 800 m ([Wikipedia](https://en.wikipedia.org/wiki/81_KRH_71_Y)).

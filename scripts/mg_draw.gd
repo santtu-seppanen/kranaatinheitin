@@ -22,6 +22,19 @@ static func box(ci: CanvasItem, r: Rect2, col: Color, radius := 8, shadow := 0, 
 	ci.draw_style_box(sb, r)
 
 
+## Kenttälaatikko: maastonvihreä levy, suorat kulmat, khakinvärinen kaksoiskehys ja kulmaraudat.
+static func kentta(ci: CanvasItem, r: Rect2, k: float) -> void:
+	box(ci, r, Color(0.11, 0.13, 0.08, 0.94), 0, int(6 * k), Color(0.45, 0.47, 0.3), int(maxf(2.0, 3 * k)))
+	ci.draw_rect(r.grow(-6 * k), Color(0.45, 0.47, 0.3, 0.55), false, 1.0)
+	var d := minf(14 * k, r.size.y * 0.3)
+	for kulma: Array in [[r.position, Vector2(1, 1)], [Vector2(r.end.x, r.position.y), Vector2(-1, 1)],
+			[Vector2(r.position.x, r.end.y), Vector2(1, -1)], [r.end, Vector2(-1, -1)]]:
+		var p: Vector2 = kulma[0]
+		var v: Vector2 = kulma[1]
+		ci.draw_colored_polygon(PackedVector2Array([p, p + Vector2(v.x * d, 0), p + Vector2(0, v.y * d)]), Color(0.62, 0.62, 0.45))
+		ci.draw_circle(p + v * d * 0.32, 1.6 * k, Color(0.15, 0.15, 0.1))
+
+
 ## Pystysuunnassa liukuvärjätty suorakaide (ylhäältä top, alhaalta bottom).
 static func grad_rect(ci: CanvasItem, r: Rect2, top: Color, bottom: Color) -> void:
 	ci.draw_polygon(PackedVector2Array([r.position, r.position + Vector2(r.size.x, 0), r.end, r.position + Vector2(0, r.size.y)]),

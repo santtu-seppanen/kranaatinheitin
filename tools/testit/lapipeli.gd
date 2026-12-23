@@ -45,6 +45,7 @@ func _aja() -> void:
 	if peli == null:
 		_vika("peli ei käynnistynyt")
 		return _lopeta()
+	Settings.values["ei_maalialuetta"] = _lippu("piilossa")  # testi ei riipu käyttäjän asetuksesta
 	peli.set("auto", true)  # ei näppäinten lukua: testi kutsuu toimintoja suoraan
 	var viimeksi := ""
 	var jumi := 0
@@ -57,6 +58,8 @@ func _aja() -> void:
 		var vaihe := String(peli.get("phase"))
 		if _lippu("kiikari"):
 			peli.set("_kiikari_hold", peli.get("role") == "johtaja" and vaihe in ["ammunta", "cutscene", "havainto"])
+		if _lippu("sormet"):
+			peli.set("_sormet", true)
 		_nahdyt[vaihe] = int(_nahdyt.get(vaihe, 0)) + 1
 		if vaihe == viimeksi:
 			jumi += 1
@@ -155,6 +158,7 @@ func _komenna(peli: Node) -> void:
 	if not peli.get("_annettu"):
 		var maali: Dictionary = G.TARGETS[int(peli.get("target_i"))]
 		peli.set("val_s", 2600.0 if _lippu("rike") else (float(maali.s) + (100.0 if _lippu("huti") else 0.0)))
+		peli.set("val_p", int(maali.p))  # vaikealla lomake alkaa peruslukemista
 		peli.set("val_e", roundf(G.e_for(float(maali.r), int(peli.get("val_p"))) / 10.0) * 10.0)
 		peli.call("anna_komento")
 	else:
@@ -209,9 +213,9 @@ func _lopeta() -> void:
 	var vaiheet: Array = _nahdyt.keys()
 	vaiheet.sort()
 	print("TESTI vaiheet: %s" % ", ".join(vaiheet))
-	# Vaikealla iskemiä ei näytetä välinäytöksessä (ne nähdään vain kiikarista), joten cutscene-vaihetta ei ole.
+	# Kun maalialuetta ei näytetä, cutscene-vaihetta ei ole.
 	var pakolliset := ["varustus", "taso", "rooli", "pystytys", "kasky", "ammunta", "cutscene", "ruotu", "loppuruotu", "tulos"]
-	if "--vaikea" in OS.get_cmdline_user_args():
+	if Settings.get_v("ei_maalialuetta"):
 		pakolliset.erase("cutscene")
 	if _lippu("rike"):
 		pakolliset = ["varustus", "taso", "rooli", "pystytys", "kasky", "rike"]

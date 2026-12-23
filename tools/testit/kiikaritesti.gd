@@ -35,6 +35,7 @@ func _aja() -> void:
 	await _odota(1.0)
 	var peli: Node = main.get("game")
 	peli.set("auto", true)
+	peli.set("hajonta", 0.0)  # tarkat vertailut ilman satunnaishajontaa (hajonta testataan erikseen)
 	peli.set("role", "johtaja")
 	peli.set("taso", "vaikea")
 	for menetelma: String in ["suora", "koord", "joukkue"]:
@@ -44,8 +45,11 @@ func _aja() -> void:
 			peli.call("_start_target")
 			_vihje_osuu(peli, ti)
 			_lukemat(peli, ti)
+	_koordinaatit(peli)
+	_korjaukset(peli)
 	_joukkue(peli)
 	_hajonta(peli)
+	_taulukko(peli)
 	peli.set("menetelma", "suora")
 	await _kaanto(peli)
 	print("TESTI %s: vikoja %d" % ["HYLÄTTY" if vikoja > 0 else "OK", vikoja])
@@ -63,6 +67,7 @@ func _ammu(peli: Node, arvot: Vector2) -> Vector3:
 
 func _vihje_osuu(peli: Node, ti: int) -> void:
 	var m: Dictionary = G.TARGETS[ti]
+	peli.set("val_p", int(m.p))
 	peli.set("_shots", 1)  # ensimmäisen laukauksen satunnaishajonta pois
 	peli.set("_rounds", 1)
 	peli.set("ordered_p", int(m.p))
@@ -92,6 +97,106 @@ func _lukemat(peli: Node, ti: int) -> void:
 	peli.set("_kiikari_sivu", 60.0)
 	l = peli.call("kiikari_lukemat")
 	_ok(l.maali < 0.0 and absf(l.iskema - d.length() - 40.0) <= 2.5 and l.sivu == -60.0, "ristikko iskemässä: %s" % l)
+
+
+## MGRS-luku takaisin tason pisteeksi (m heittimestä).
+func _koordista(t: String) -> Vector2:
+	var o := t.split(" ")
+	var c := Vector2(int(o[2]), int(o[3])) * 10.0
+	return c + ((G.HEITIN_KOORD - c) / 100000.0).round() * 100000.0 - G.HEITIN_KOORD
+
+
+## Ilmoitettu koordinaatti on täsmälleen se piste, joka tasolla on: TJ, maali ja nuolilla siirretty neula.
+func _koordinaatit(peli: Node) -> void:
+	peli.set("menetelma", "koord")
+	for ti in G.TARGETS.size():
+		peli.set("target_i", ti)
+		peli.call("_start_target")
+		for nimi: String in ["_tj", "_tahystys"]:
+			var p: Vector2 = peli.get(nimi)
+			var ero := _koordista(peli.call("koord_teksti", p)).distance_to(p)
+			_ok(ero < 0.05, "maali %d: %s koordinaatti vastaa pistettä (ero %.2f m)" % [ti + 1, nimi, ero])
+	var laatikko := "\n".join(peli.call("tietolaatikon_rivit"))
+	_ok("35W NM 3456 1930" in laatikko and "Tähystys" in laatikko and "jäljellä 5" in laatikko, "tason tietolaatikko:\n" + laatikko)
+	var n := G.koord_ruutuun(Vector2(512.3, 298.7))
+	_ok(_koordista(peli.call("koord_teksti", n)).distance_to(n) < 0.05 and n.distance_to(Vector2(512.3, 298.7)) <= 7.1, "neula 10 m:n ruudulla")
+	var kt: String = peli.call("koord_teksti", Vector2(9.0, 9.0))  # (34571, 19317): katkaistaan, ei pyöristetä
+	_ok(kt.ends_with("3457 1931"), "koordinaatti katkaistaan 10 m:n ruutuun: " + kt)
+
+
+## Sivu- ja pituuskorjaus: TJ:n komennon suunta on oikea, sen mukaan korjattu neula osuu maaliin ja havainto on sanottu
+## tähystäjän suunnista (suorasuuntauksessa heittimeltä, koordinaattimenetelmässä tulenjohdolta).
+func _korjaukset(peli: Node) -> void:
+	peli.set("taso", "tutustuminen")  # tarkka havainto; vaikean karkea arvio testataan _taulukko-funktiossa
+	for menetelma: String in ["suora", "koord"]:
+		peli.set("menetelma", menetelma)
+		for ti in G.TARGETS.size():
+			peli.set("target_i", ti)
+			peli.call("_start_target")
+			peli.set("_tuuli", Vector3.ZERO)
+			var m: Dictionary = G.TARGETS[ti]
+			var tp := G.ground_at(m.s, m.r)
+			var o: Vector3 = peli.call("_tahystaja")
+			var u := Vector3(tp.x - o.x, 0, tp.z - o.z).normalized()
+			for suunta: Vector2 in [Vector2(30, 40), Vector2(-30, -40)]:  # (oikealle, pitkäksi) metreinä
+				var at := tp + u.cross(Vector3.UP) * suunta.x + u * suunta.y
+				peli.set("_series", [[at, at, true, true, G.OMA_RYHMA]])
+				peli.call("_tahysta")
+				var t: String = peli.get("_obs_sarja")
+				_ok(("30 m oikealle" if suunta.x > 0.0 else "30 m vasempaan") in t and ("40 m pitkäksi" if suunta.y > 0.0 else "40 m lyhyeksi") in t, "%s maali %d: %s" % [menetelma, ti + 1, t])
+				if menetelma == "koord":
+					peli.set("_hit", false)
+					peli.call("_tj_korjaa")
+					var k: Vector2 = peli.get("_korjaus")
+					var ots: float = peli.get("_tahystyssuunta")
+					var oikea_s := G.kartta_suunta(G.taso_piste(m.s, m.r) - (peli.get("_tj") as Vector2))
+					_ok(absf(wrapf(ots - oikea_s, -3000.0, 3000.0)) <= 5.0 and fmod(ots, 10.0) == 0.0, "maali %d: tähystyssuunta %s" % [ti + 1, G.suunta_text(ots)])
+					_ok(signf(k.x) == -signf(suunta.x) and signf(k.y) == -signf(suunta.y), "maali %d: %s" % [ti + 1, peli.call("korjaus_teksti")])
+		if menetelma != "koord":
+			continue
+		for ti in G.TARGETS.size():  # ilmoituksesta korjauksilla maaliin, tuulessa
+			peli.set("target_i", ti)
+			peli.call("_start_target")
+			var m: Dictionary = G.TARGETS[ti]
+			peli.set("ordered_p", int(m.p))
+			peli.set("_rounds", 1)
+			peli.set("_teho", false)
+			var ohi := INF
+			for i in 3:
+				(peli.get("_series") as Array).clear()
+				var a: Vector2 = peli.call("laskijan_arvot")
+				peli.set("ordered_s", a.x)
+				peli.set("ordered_e", a.y)
+				ohi = _ammu(peli, a).distance_to(G.ground_at(m.s, m.r))
+				if ohi <= G.HIT_R:
+					break
+				peli.set("_hit", false)
+				peli.call("_tj_korjaa")
+			_ok(ohi <= G.HIT_R, "maali %d: korjauksilla maaliin (%.1f m)" % [ti + 1, ohi])
+			# Neula jätetty sivuun ammutuista arvoista: korjaus lähtee silti niistä, ja tyynessä yksi korjaus riittää.
+			peli.call("_start_target")
+			peli.set("_tuuli", Vector3.ZERO)
+			peli.set("ordered_s", float(m.s) + 80.0)
+			peli.set("ordered_e", roundf(G.e_for(float(m.r) - 70.0, int(m.p))))
+			(peli.get("_series") as Array).clear()
+			_ammu(peli, Vector2(peli.get("ordered_s"), peli.get("ordered_e")))
+			peli.set("_neula", Vector2(123.0, 456.0))
+			peli.set("_hit", false)
+			peli.call("_tj_korjaa")
+			var lahto := G.taso_piste(peli.get("ordered_s"), G.range_of(peli.get("ordered_e"), int(m.p)))
+			_ok((peli.get("_vanha_neula") as Vector2).distance_to(lahto) < 0.1, "maali %d: korjaus lähtee ammutuista arvoista" % (ti + 1))
+			var k2: Vector2 = peli.get("_korjaus")
+			var suora: Vector2 = peli.call("_tj_siirto", lahto, k2.x, 0.0) - lahto
+			var ot := Vector2(sin(float(peli.get("_tahystyssuunta")) * G.MIL), cos(float(peli.get("_tahystyssuunta")) * G.MIL))
+			_ok(absf(suora.dot(ot)) < 0.05, "maali %d: sivukorjaus suoraan, kohtisuoraan tähystyslinjaa vastaan" % (ti + 1))
+			var uusi: Vector2 = peli.call("_arvot_pisteelle", peli.call("_tj_siirto", lahto, (peli.get("_korjaus") as Vector2).x, (peli.get("_korjaus") as Vector2).y))
+			peli.set("ordered_s", uusi.x)
+			peli.set("ordered_e", uusi.y)
+			ohi = _ammu(peli, uusi).distance_to(G.ground_at(m.s, m.r))
+			_ok(ohi <= 9.0, "maali %d: yhdellä korjauksella %.1f m maalista" % [ti + 1, ohi])
+	peli.set("_flying", [])
+	peli.set("_series", [])
+	peli.set("taso", "vaikea")
 
 
 ## Joukkue: muut ryhmät ampuvat käsketyillä arvoilla (oman heittimen suuntausvirhe ei vaikuta niihin), iskemät ovat ryhmien
@@ -143,27 +248,61 @@ func _kuvassa(cam: Camera3D, p: Vector3) -> bool:
 	return q.z < 0.0 and absf(q.x / q.z) < ty * 16.0 / 9.0 and absf(q.y / q.z) < ty
 
 
+## Hajonta on vain satunnaishajontaa: ilman sitä samat arvot osuvat samaan kohtaan myös usean kranaatin sarjassa,
+## sen kanssa jokainen kranaatti putoaa eri kohtaan.
 func _hajonta(peli: Node) -> void:
 	var m: Dictionary = G.TARGETS[0]
 	peli.set("target_i", 0)
 	peli.set("_tuuli", Vector3.ZERO)
-	peli.set("_teho", false)
-	for n: int in [1, 5]:
-		peli.set("_rounds", n)
+	peli.set("_teho", true)
+	peli.set("_rounds", 5)
+	peli.set("ordered_p", int(m.p))
+	for h: float in [0.0, 1.0]:
+		peli.set("hajonta", h)
 		peli.set("_shots", 1)
 		var osumat: Array = []
-		for i in 5:
+		for i in 20:
 			osumat.append(_ammu(peli, Vector2(m.s, G.e_for(m.r, m.p))))
-		var lahin := INF
-		var kauin := 0.0
-		for i in 5:
-			kauin = maxf(kauin, (osumat[i] as Vector3).distance_to(G.ground_at(m.s, m.r)))
-			for j in i:
-				lahin = minf(lahin, (osumat[i] as Vector3).distance_to(osumat[j]))
-		if n == 1:
-			_ok(kauin < 0.5, "yksittäinen laukaus osuu tarkasti (%.1f m)" % kauin)
+		var summa := 0.0
+		for p: Vector3 in osumat:
+			summa += p.distance_squared_to(G.ground_at(m.s, m.r))
+		var rms := sqrt(summa / osumat.size())
+		if h == 0.0:
+			_ok(rms < 0.5, "ilman satunnaishajontaa sarja osuu samaan kohtaan (%.1f m)" % rms)
 		else:
-			_ok(lahin > 0.01 and kauin > 1.0 and kauin < 17.0, "sarja hajautuu (enintään %.1f m)" % kauin)
+			_ok(rms > 3.0 and rms < 16.0, "satunnaishajonta (rms %.1f m)" % rms)
+	peli.set("hajonta", 0.0)
+	peli.set("_teho", false)
+
+
+## Panoksella 0 koro = etäisyys; vaikea suora-ammunta alkaa peruslukemista, hajonta on jokaisessa laukauksessa ja
+## johtaja saa karkean etäisyysarvion.
+func _taulukko(peli: Node) -> void:
+	_ok(G.range_of(320.0, 0) == 320.0 and G.e_for(555.0, 0) == 555.0, "panos 0: koro = etäisyys")
+	_ok(G.taulukon_koro(400.0, 0) == "400" and G.taulukon_koro(900.0, 0) == "–" and G.taulukon_koro(600.0, 1) != "–", "korotaulukko")
+	peli.set("menetelma", "suora")
+	peli.set("role", "johtaja")
+	peli.set("target_i", 0)
+	peli.call("_start_target")
+	_ok(peli.get("val_s") == 3000.0 and peli.get("val_p") == 0 and peli.get("val_e") == 500.0, "vaikea suora alkaa peruslukemista")
+	var m: Dictionary = G.TARGETS[0]
+	var lyhyt := G.ground_at(m.s, m.r - 110.0)
+	peli.set("_series", [[lyhyt, lyhyt, true, true, G.OMA_RYHMA]])
+	peli.call("_tahysta")
+	_ok(peli.get("_obs_sarja") == "Iskemät noin 100 m lyhyet." and peli.get("_obs_karkea") == peli.get("_obs_sarja"), String(peli.get("_obs_sarja")))
+	peli.set("hajonta", 1.0)
+	peli.set("_tuuli", Vector3.ZERO)
+	peli.set("_rounds", 1)
+	peli.set("_teho", false)
+	peli.set("ordered_p", 1)
+	peli.set("_shots", 1)
+	var arvot := Vector2(m.s, G.e_for(m.r, 1))
+	var a := _ammu(peli, arvot)
+	var b := _ammu(peli, arvot)
+	_ok(a.distance_to(b) > 0.1 and a.distance_to(b) < 60.0, "samoilla arvoilla eri iskemä (%.1f m)" % a.distance_to(b))
+	peli.set("hajonta", 0.0)
+	peli.set("_flying", [])
+	peli.set("_series", [])
 
 
 func _kaanto(peli: Node) -> void:
@@ -189,6 +328,14 @@ func _kaanto(peli: Node) -> void:
 	await _odota(0.1)
 	_paina("hint", false)
 	_ok(peli.get("_vihje"), "H näyttää vihjeen")
+	_paina("fingers", true)
+	await _odota(0.1)
+	_paina("fingers", false)
+	_ok(peli.get("_sormet") and peli.call("sormitila"), "F vaihtaa sormitilaan")
+	_paina("fingers", true)
+	await _odota(0.1)
+	_paina("fingers", false)
+	_ok(not peli.get("_sormet"), "toinen F palauttaa piirukiikarin")
 	_paina("sprint", true)
 	_paina("left", true)
 	await _odota(4.0)

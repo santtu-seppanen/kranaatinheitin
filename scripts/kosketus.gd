@@ -70,6 +70,8 @@ func _asettele() -> void:
 		_napit.append(["jump", kaari.call(200.0)])
 		if game.get("_kiikari_hold") and game.call("vaikea"):  # lomake on kiinni, joten NOPEA ei ole tässä
 			_napit.append(["hint", kaari.call(240.0)])
+		if game.get("_kiikari_hold") and not game.call("koord"):
+			_napit.append(["fingers", kaari.call(280.0)])
 
 
 func _input(ev: InputEvent) -> void:
@@ -190,4 +192,6 @@ func _nimi(a: String) -> String:
 			return "NOPEA"
 		"hint":
 			return "VIHJE"
+		"fingers":
+			return "PIIRUT" if is_instance_valid(main.game) and main.game.get("_sormet") else "SORMET"
 	return Settings.action_key(a)

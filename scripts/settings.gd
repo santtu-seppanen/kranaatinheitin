@@ -14,6 +14,7 @@ const KEY_ROWS := [
 	[["sprint"], "Hienosäätö", [KEY_SHIFT, 0]],
 	[["jump"], "Kiikari", [KEY_SPACE, 0]],
 	[["hint"], "Kiikarin vihje", [KEY_H, 0]],
+	[["fingers"], "Piirukiikari / sormet", [KEY_F, 0]],
 	[["interact"], "Toiminto", [KEY_ENTER, KEY_E]],  # Enter vahvistaa; E toimii yhä
 	[["punch"], "Valinta ylös", [KEY_J, 0]],
 	[["kick"], "Valinta alas", [KEY_K, 0]],
@@ -26,6 +27,7 @@ const HINT_KEYS := {"E": "interact", "J": "punch", "K": "kick"}
 var values := {
 	"fullscreen": false,
 	"vsync": true,
+	"ei_maalialuetta": false,  # true: sarjan iskemiä ei näytetä maalikameralla
 	"quality": 3,  # 0 erittäin matala (ei auringon varjoja), 1 matala, 2 keski, 3 korkea
 	"render_scale": 1.0,
 	"show_fps": false,
