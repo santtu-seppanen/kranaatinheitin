@@ -1,42 +1,53 @@
 #!/bin/sh
-# Tarkistaa kaikki skriptit (jäsennys ja varoitukset) ja ajaa taukovalikon, kosketusnappien, tuhoutumisen (ajoneuvot, puut) ja läpipelin
-# (johtaja ja laskija, kumpikin tutustumis- ja vaikealla tasolla) testit.
-# Ajo: tools/testit/tarkista.sh
-set -e
-cd "$(dirname "$0")/../.."
-vikoja=0
-for f in scripts/*.gd tools/testit/*.gd; do
+# Tarkistaa kaikkien skriptien jäsennyksen ja ajaa testit ja läpipelit rinnakkain (peliaika kolminkertaisena).
+# Ajo: tools/testit/tarkista.sh   (RINNAKKAIN=4 rajaa samanaikaiset ajot; oletus ytimien määrä)
+# Paluukoodi 1, jos jokin hylätään: testi ei tulosta "TESTI OK", tai lokissa on skripti- tai piirtovirhe.
+if [ "$1" = "--jasenna" ]; then  # yksi skripti (tämä kutsuu itseään rinnakkain)
 	# Autoloadit (Sfx, Settings) eivät ole käytössä --check-only -ajossa, joten niiden "Identifier not found"
 	# ja siitä seuraava "Failed to compile depended scripts" eivät ole virheitä.
-	out=$(godot --headless --check-only --script "res://$f" 2>&1 \
-		| grep -E "Parse Error|Compile Error" \
-		| grep -vE "Identifier not found: (Sfx|Settings)|Failed to compile depended scripts" || true)
-	if [ -n "$out" ]; then
-		echo "VIRHE $f"
-		echo "$out"
+	out=$(godot --headless --check-only --script "res://$2" 2>&1 | grep -E "Parse Error|Compile Error" \
+		| grep -vE "Identifier not found: (Sfx|Settings)|Failed to compile depended scripts")
+	touch "$LOKIT/$(basename "$2").tarkistettu"
+	[ -z "$out" ] || printf "VIRHE %s\n%s\n" "$2" "$out" > "$LOKIT/$(basename "$2").jasennys"
+	exit 0
+fi
+cd "$(dirname "$0")/../.." || exit 1
+rinnakkain=${RINNAKKAIN:-$(getconf _NPROCESSORS_ONLN)}
+LOKIT=$(mktemp -d)
+export LOKIT
+trap 'rm -rf "$LOKIT"' EXIT
+
+ls scripts/*.gd tools/testit/*.gd | xargs -P "$rinnakkain" -I{} tools/testit/tarkista.sh --jasenna {}
+vikoja=0
+for f in "$LOKIT"/*.jasennys; do
+	[ -e "$f" ] || continue
+	cat "$f"
+	vikoja=$((vikoja + 1))
+done
+echo "--- skriptejä tarkistettu $(ls "$LOKIT" | grep -c tarkistettu), virheitä: $vikoja"
+
+xargs -P "$rinnakkain" -I{} sh -c 'godot --headless ./ -- {} > "$LOKIT/$(echo "{}" | tr -d " ").loki" 2>&1' <<EOF
+--taukotesti
+--kosketustesti
+--tuhotesti
+--nopeus=3 --lapipeli=johtaja
+--nopeus=3 --lapipeli=johtaja --vaikea
+--nopeus=3 --lapipeli=johtaja --kiikari
+--nopeus=3 --lapipeli=laskija
+--nopeus=3 --lapipeli=laskija --korjaa
+--nopeus=3 --lapipeli=laskija --vaikea
+--nopeus=3 --lapipeli=suuntaaja
+--nopeus=3 --lapipeli=suuntaaja --koord --vaikea
+EOF
+for f in "$LOKIT"/*.loki; do
+	nimi=$(basename "$f" .loki)
+	if grep -q "TESTI OK" "$f" && ! grep -qE "SCRIPT ERROR|Invalid polygon" "$f"; then
+		echo "OK      $nimi  $(grep -m1 "TESTI tulos" "$f" | cut -d: -f2)"
+	else
 		vikoja=$((vikoja + 1))
+		echo "HYLÄTTY $nimi"
+		grep -E "TESTI|KRH RIKE|SCRIPT ERROR|Invalid polygon" -A3 "$f" | head -30
 	fi
 done
-echo "--- skriptit tarkistettu, virheitä: $vikoja"
-echo "--- taukovalikko"
-godot --headless ./ -- --taukotesti 2>&1 | grep -E "TESTI|SCRIPT ERROR" || true
-echo "--- kosketusnapit"
-godot --headless ./ -- --kosketustesti 2>&1 | grep -E "TESTI|SCRIPT ERROR" || true
-echo "--- ajoneuvot ja puut"
-godot --headless ./ -- --tuhotesti 2>&1 | grep -E "TESTI|SCRIPT ERROR" || true
-echo "--- läpipeli (johtaja)"
-godot --headless ./ -- --lapipeli=johtaja 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true
-echo "--- läpipeli (laskija)"
-godot --headless ./ -- --lapipeli=laskija 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true
-echo "--- läpipeli (laskija, TJ:n korjauksin)"
-godot --headless ./ -- --lapipeli=laskija --korjaa 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true
-echo "--- läpipeli (johtaja, vaikea)"
-godot --headless ./ -- --lapipeli=johtaja --vaikea 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true
-echo "--- läpipeli (laskija, vaikea)"
-godot --headless ./ -- --lapipeli=laskija --vaikea 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true
-echo "--- läpipeli (suuntaaja)"
-godot --headless ./ -- --lapipeli=suuntaaja --nopeus=3 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true
-echo "--- läpipeli (suuntaaja, vaikea, koordinaattimenetelmä)"
-godot --headless ./ -- --lapipeli=suuntaaja --koord --vaikea --nopeus=3 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true
-echo "--- läpipeli (johtaja, kiikari silmillä; eri virheet ja niiden määrät)"
-godot --headless ./ -- --lapipeli=johtaja --kiikari --nopeus=3 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR|Invalid polygon" | sort | uniq -c || true
+echo "--- vikoja yhteensä: $vikoja"
+[ "$vikoja" -eq 0 ]

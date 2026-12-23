@@ -20,6 +20,39 @@ func _ok(ehto: bool, t: String) -> void:
 		print("TESTI VIKA " + t)
 
 
+## Viholliset eivät kulje esteiden läpi eivätkä jää jumiin, kaatuva puu kaataa alle jäävän ja taulun tolpat särkyvät.
+func _liike_ja_puut(peli: Node) -> void:
+	peli.set("target_i", 0)
+	var ryhma: Array = peli.get("_jokot")[0]
+	for jk: Array in ryhma:
+		jk[1] = false
+	var sisalla := 0
+	var matka := 0.0
+	for i in 3000:  # 5 min peliaikaa
+		var ennen: Array = ryhma.map(func(jk: Array) -> Vector3: return (jk[0] as Node3D).position)
+		peli.call("_step_viholliset", 0.1)
+		for k in ryhma.size():
+			var p: Vector3 = (ryhma[k][0] as Node3D).position
+			matka += p.distance_to(ennen[k])
+			if i > 100 and peli.call("_este_kohdalla", 0, p, 0.0):
+				sisalla += 1
+	_ok(sisalla == 0, "viholliset eivät kulje esteiden läpi (%d)" % sisalla)
+	_ok(matka > 200.0, "viholliset liikkuvat (%.0f m)" % matka)
+	var uhri: Node3D = ryhma[0][0]
+	var kaato := {"tyvi": uhri.global_position + Vector3(-3, 0, 0), "karki": uhri.global_position + Vector3(3, 0, 0),
+		"latva": (peli.get("_latvat") as Array)[0], "palo": true}
+	(peli.get("_kaadot") as Array).append(kaato)
+	peli.call("_puu_maahan", kaato)
+	_ok(ryhma[0][1], "kaatuva puu kaatoi alle jääneen")
+	_ok((kaato.latva as Node3D).has_meta("palaa"), "bensapalon latva syttyi")
+	peli.set("target_i", 2)
+	var tolpat: Array = (peli.get("_props")[2].palat as Array).filter(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Node).has_meta("tolppa") and not (q as Node).has_meta("rikki"))
+	if not tolpat.is_empty():  # aiempi räjähdys on voinut jo rikkoa ne
+		peli.call("_hit_props", (tolpat[0] as Node3D).global_position, 9.0, 2)
+		_ok(not is_instance_valid(tolpat[0]) or (tolpat[0] as Node).has_meta("rikki"), "taulun tolppa särkyi")
+	await get_tree().process_frame
+
+
 func _aja() -> void:
 	await get_tree().create_timer(1.0).timeout
 	var peli: Node = main.get("game")
@@ -62,6 +95,7 @@ func _aja() -> void:
 		_ok(puu.poikki, "puu katkesi")
 		_ok((peli.get("_stage") as Node).get_child_count() > ennen, "tynkä ja latva syntyivät")
 		peli.call("_explosion", (puu.p as Vector3) + Vector3(2, 0, 0))
+	await _liike_ja_puut(peli)
 	await get_tree().create_timer(6.0).timeout  # myös ketjuräjähdysten katkomat ehtivät kaatua
 	var pystyssa := 0  # kaatuneen latvan pitää olla lähes vaakatasossa
 	for latva: Node3D in peli.get("_latvat"):

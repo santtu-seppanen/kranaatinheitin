@@ -89,9 +89,9 @@ Käynnistyksen rakennusvaiheet saa näkyviin diagnostiikka-ajossa (`LATAUS`-rivi
 
 - Räjähdys (`_explosion`): välähdys, nouseva oranssi tulipallo ja tulipatsas tummine ytimineen, multapatsas,
   pölyrengas, kipinät, sirpaleet ja paksut tummanharmaat savupilvet, jotka ajautuvat tuulen (`_tuuli`) mukana.
-- Vihollishahmo (`_build_jokko`): khakinruskea asu, sinelli, makuurulla, SSh-40-tyylinen kypärä ja pitkä kivääri;
-  yhdistetty yhdeksi verkoksi (kolme versiota). Liike `_step_viholliset`: kävely ryhmän alueella, vain ammuttavan ja
-  seuraavan maalin hahmot.
+- Vihollishahmo (`_build_jokko`, ulkoasu ks. Maalialue): yhdistetty yhdeksi verkoksi (kolme versiota). Liike
+  `_step_viholliset`: kävely ryhmän alueella, vain ammuttavan ja seuraavan maalin hahmot. Puut, isot kivet, kannot,
+  poterot, maamerkki ja ajoneuvo kierretään (`_kokoa_esteet`, `_kierra_esteet`).
 
 ## Maasto ja kartta
 
@@ -140,6 +140,8 @@ kohdaltaan. Maaston verkon rivit ovat maalien kohdalla 11 m:n välein, jotta mat
 **Katkeavat puut.** Maalialueella on 24 puuta ryhmän takana ja etuvasemmalla (ei kiikarin, tulenjohdon eikä
 maalikameran näkölinjalla). Ne ovat samoissa MultiMesheissä kuin muu metsä. Iskemä (`_katko_puut`, säde `PUU_R`)
 piilottaa puun osat ja tekee tilalle tyngän ja kaatuvan latvan (`_katkaise`), kumpikin yhdeksi verkoksi yhdistettynä.
+Maahan osuva latva (`_puu_maahan`) kaataa alle jäävät hahmot, sytyttää bensatynnyrin ja painaa ajoneuvon katon;
+bensapalossa katkennut latva jää palamaan.
 Testi: `godot --headless ./ -- --tuhotesti`.
 
 **Räjähdys ja savupilvi.** Iskemä mallinnetaan oikean kranaatin iskemän mukaan: matala ja leveä tulipallo maan

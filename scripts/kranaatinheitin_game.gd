@@ -412,6 +412,7 @@ func _build_world() -> void:
 	_build_forest()  # maalien jälkeen: maalialueen puut väistävät ajoneuvoja
 	_aika("  metsä")
 	_build_yksityiskohdat()
+	_kokoa_esteet()
 	_aika("  maalialueen yksityiskohdat")
 
 
@@ -1007,9 +1008,64 @@ func _build_yksityiskohdat() -> void:
 				n += 1
 				paikat.append(_maahan(juuri.to_global(l), r.randf() * TAU, r.randf_range(t[4], t[5])))
 		var mm := _monista(t[0], paikat, B.vcol_srgb_mat())
+		if laji in ["kivi", "kanto", "potero"]:
+			for xf: Transform3D in paikat:
+				_kiinteat.append([xf.origin, 1.5 if laji == "potero" else 0.6 * xf.basis.get_scale().x])
 		if t[6]:
 			for i in paikat.size():
 				_kasvit.append([mm, i, paikat[i]])
+
+
+## Esteet, jotka viholliset kiertävät: puut, kivet, kannot, poterot, maamerkki ja ajoneuvo (ympyröinä korin matkalla).
+var _kiinteat: Array = []  # [paikka, säde]
+var _esteet: Array = []  # maaleittain: [Vector2 (ryhmän koordinaateissa x, z), säde]
+
+
+func _kokoa_esteet() -> void:
+	for ti in TARGETS.size():
+		var juuri := _maalijuuri(ti)
+		var lista: Array = [[Vector2(-1.5, -10), 1.4], [Vector2(0, -10), 1.6], [Vector2(1.5, -10), 1.4]]
+		var ehdokkaat: Array = _kiinteat.duplicate()
+		for puu: Dictionary in _puut:
+			ehdokkaat.append([puu.p, 0.9 if puu.laji == "kuusi" else 0.3])
+		for aj: Dictionary in _props[ti].ajoneuvot:
+			var ab: AABB = aj.laatikko
+			var r := ab.size.x * 0.5 + 0.2
+			var n := maxi(2, ceili(ab.size.z / 0.8))
+			for i in n:
+				ehdokkaat.append([(aj.n as Node3D).to_global(Vector3(0, 0, lerpf(ab.position.z + r, ab.end.z - r, float(i) / (n - 1)))), r])
+		for e: Array in ehdokkaat:
+			var l := juuri.to_local(e[0])
+			if Vector2(l.x, l.z).length() < 24.0:
+				lista.append([Vector2(l.x, l.z), e[1]])
+		_esteet.append(lista)
+
+
+func _este_kohdalla(ti: int, l: Vector3, vara: float) -> bool:
+	for e: Array in _esteet[ti]:
+		if Vector2(l.x, l.z).distance_to(e[0]) < float(e[1]) + vara:
+			return true
+	return false
+
+
+## Askel paikasta p kohti kohdetta: esteen reunalla liutaan sen ympäri sille puolelle, jolla kohde on.
+func _kierra_esteet(ti: int, p: Vector3, askel: Vector3) -> Vector3:
+	var q := Vector2(p.x + askel.x, p.z + askel.z)
+	var suunta := Vector2(askel.x, askel.z)
+	for e: Array in _esteet[ti]:
+		var raja := float(e[1]) + HAHMO_R
+		var ero: Vector2 = q - (e[0] as Vector2)
+		if ero.length() >= raja:
+			continue
+		var ulos := ero.normalized() if ero.length() > 0.01 else Vector2.RIGHT
+		var sivu := ulos.orthogonal()
+		if sivu.dot(suunta) < 0.0:
+			sivu = -sivu
+		q = (e[0] as Vector2) + (ulos * raja + sivu * suunta.length()).normalized() * raja
+	var uusi := Vector3(q.x, p.y, q.y)
+	if _este_kohdalla(ti, uusi, 0.0) and not _este_kohdalla(ti, p, 0.0):  # limittäiset esteet: ei toisen läpi, uusi kohde aikanaan
+		return p
+	return uusi
 
 
 ## Asento maan pinnalla rinteen kaltevuuden mukaan.
@@ -1044,7 +1100,7 @@ func _build_targets() -> void:
 			var w := root.to_global(off)
 			j.position = off + Vector3(0, _h(w.x, w.z) - root.position.y, 0)
 			j.rotation.y = (i % 3 - 1) * 0.12
-			group.append([j, false, off, rng.randf_range(0.0, 3.0), 0.0])  # [solmu, kaatunut, kohde (paikallinen), odotus, juoksu]
+			group.append([j, false, off, rng.randf_range(0.0, 3.0), 0.0, 0.0])  # [solmu, kaatunut, kohde (paikallinen), odotus, juoksu, matkalla (s)]
 		_jokot.append(group)
 		var prop := Node3D.new()
 		prop.position = Vector3(0, 0, -10.0)  # maamerkki ryhmän takana
@@ -1089,7 +1145,9 @@ func _build_targets() -> void:
 					palat.append(bt)
 			"taulu":  # pressutaulu: 3 x 3 paloista, revinnät osumista
 				for sx in [-1.7, 1.7]:
-					B.mesh(root, B.boxm(Vector3(0.14, 2.6, 0.14)), Vector3(sx, 1.3, 0), Color(0.45, 0.33, 0.2))
+					var tolppa := B.mesh(root, B.boxm(Vector3(0.14, 2.6, 0.14)), Vector3(sx, 1.3, 0), Color(0.45, 0.33, 0.2))
+					tolppa.set_meta("tolppa", true)
+					palat.append(tolppa)
 				for cx in 3:
 					for cy2 in 3:
 						var pc := B.mesh(root, B.boxm(Vector3(1.2, 0.77, 0.05)), Vector3((cx - 1) * 1.2, 0.74 + cy2 * 0.77, 0), Color(0.92, 0.92, 0.88))
@@ -2588,11 +2646,13 @@ func _viholliset_pakenevat(at: Vector3) -> void:
 		jk[2] = Vector3(kohde.x, 0, kohde.z)
 		jk[3] = 0.0
 		jk[4] = rng.randf_range(2.5, 4.0)
+		jk[5] = 0.0
 
 
 ## Viholliset liikkuvat maastossa: kävelevät rauhallisesti satunnaisiin paikkoihin ryhmänsä alueella (säde 16 m),
 ## pysähtyvät hetkeksi ja jatkavat. Kaatuneet jäävät paikalleen. Vain maali, jota ammutaan (ja seuraava näkyvissä).
 const KAVELY := 1.1  # m/s
+const HAHMO_R := 0.35  # hahmon säde esteitä kierrettäessä (m)
 
 
 func _step_viholliset(delta: float) -> void:
@@ -2609,17 +2669,22 @@ func _step_viholliset(delta: float) -> void:
 			var kohde: Vector3 = jk[2]
 			var ero := kohde - n.position
 			ero.y = 0.0
-			if ero.length() < 0.3:
-				var a := rng.randf() * TAU
-				jk[2] = Vector3(cos(a), 0, sin(a)) * rng.randf_range(2.0, 16.0)
+			jk[5] += delta
+			if ero.length() < 0.3 or jk[5] > 20.0:  # perillä, tai este on tiellä eikä kohteeseen pääse
+				for yritys in 12:
+					var a := rng.randf() * TAU
+					jk[2] = Vector3(cos(a), 0, sin(a)) * rng.randf_range(2.0, 16.0)
+					if not _este_kohdalla(ti, jk[2], HAHMO_R + 0.2):
+						break
 				jk[3] = rng.randf_range(1.0, 5.0)
+				jk[5] = 0.0
 				continue
 			var nopeus := KAVELY
 			if jk[4] > 0.0:  # pakenee räjähdystä juosten
 				jk[4] -= delta
 				nopeus = KAVELY * 3.2
 			var askel := ero.normalized() * minf(nopeus * delta, ero.length())
-			n.position += askel
+			n.position = _kierra_esteet(ti, n.position, askel)
 			var w: Vector3 = (n.get_parent() as Node3D).to_global(n.position)
 			n.position.y = _h(w.x, w.z) - (n.get_parent() as Node3D).position.y
 			n.rotation.y = atan2(ero.x, ero.z)
@@ -3148,6 +3213,8 @@ func _hit_props(at: Vector3, rad: float, tears: int) -> void:
 		if pala.global_position.distance_to(at) > rad * 0.75:
 			continue  # kauempana oleva osa jää pystyyn (tynnyri voi silti lentää, ks. alla)
 		pala.set_meta("rikki", true)
+		if pala.has_meta("tolppa"):  # tolpan kaatuessa loputkin pressut irtoavat, eivät jää ilmaan
+			tears = maxi(tears, 9)
 		_pirstaloi(pala, at)
 		pirstaloitu += 1
 	if pirstaloitu > 0:
@@ -3228,7 +3295,7 @@ func _rajayta_ajoneuvo(aj: Dictionary, at: Vector3) -> void:
 
 ## Kranaatti tai bensaroihu katkaisee säteellä olevat puut: runko poikki keskivaiheilta, latvaosa kaatuu iskemästä
 ## poispäin ja tynkä jää pystyyn sälöisenä. Lähimmät katkeavat alempaa. Myös heinät ja pensaat iskemän kohdalta häviävät.
-func _katko_puut(at: Vector3, sade: float) -> void:
+func _katko_puut(at: Vector3, sade: float, palo := false) -> void:
 	for kv: Array in _kasvit:
 		var xf: Transform3D = kv[2]
 		if xf.origin.distance_squared_to(at) < sade * sade * 0.2:
@@ -3241,12 +3308,12 @@ func _katko_puut(at: Vector3, sade: float) -> void:
 			continue
 		puu.poikki = true
 		aani = true
-		_katkaise(puu, at, clampf(0.3 + 0.25 * d / sade + rng.randf_range(-0.06, 0.06), 0.25, 0.6))
+		_katkaise(puu, at, clampf(0.3 + 0.25 * d / sade + rng.randf_range(-0.06, 0.06), 0.25, 0.6), palo)
 	if aani:
 		Sfx.play("rattle_hard", -5.0, 0.5)
 
 
-func _katkaise(puu: Dictionary, at: Vector3, osuus: float) -> void:
+func _katkaise(puu: Dictionary, at: Vector3, osuus: float, palo := false) -> void:
 	var p: Vector3 = puu.p
 	var h: float = puu.h
 	var y := h * osuus  # katkeamiskorkeus
@@ -3310,7 +3377,53 @@ func _katkaise(puu: Dictionary, at: Vector3, osuus: float) -> void:
 		var q := alku.lerp(tyvi, k)
 		q.y = lerpf(alku.y, tyvi.y, k * k)  # tyvi putoaa vasta, kun latva on jo kallellaan
 		latva.position = q, 0.0, 1.0, 0.9 + (h - y) * 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_callback(func() -> void: _puff(karki + Vector3(0, 0.4, 0), Color(0.45, 0.4, 0.32, 0.6), 0.9, 1.6, 2.0, Vector3(0, 0.5, 0)))
+	latva.set_meta("palopituus", h - y)
+	var kaato := {"tyvi": tyvi, "karki": karki, "latva": latva, "palo": palo}
+	_kaadot.append(kaato)
+	tw.tween_callback(func() -> void:
+		_puu_maahan(kaato)
+		_puff(karki + Vector3(0, 0.4, 0), Color(0.45, 0.4, 0.32, 0.6), 0.9, 1.6, 2.0, Vector3(0, 0.5, 0)))
+
+
+## Kaatuvat latvat, joiden vaikutus on vielä tulossa. Yhteenveto ja ohitus laskevat ne heti loppuun (_puut_maahan),
+## jotta puun kaatamat eivät siirry seuraavan sarjan tiliin.
+var _kaadot: Array = []
+
+
+func _puut_maahan() -> void:
+	for kaato: Dictionary in _kaadot.duplicate():
+		_puu_maahan(kaato)
+
+
+## Latva osuu maahan: alle jäävä hahmo kaatuu, bensatynnyri syttyy ja ajoneuvon katto painuu. Bensapalon katkaisema
+## latva jää palamaan.
+func _puu_maahan(kaato: Dictionary) -> void:
+	if not kaato in _kaadot:
+		return
+	_kaadot.erase(kaato)
+	var tyvi: Vector3 = kaato.tyvi
+	var karki: Vector3 = kaato.karki
+	Sfx.play("punch_heavy", -8.0, 0.6)
+	var alla := func(p: Vector3, leveys: float) -> bool:
+		return p.distance_to(Geometry3D.get_closest_point_to_segment(p, tyvi, karki)) < leveys
+	for jk: Array in _jokot[_maali_i()]:
+		if not jk[1] and alla.call((jk[0] as Node3D).global_position, 1.2):
+			_topple(jk, tyvi)
+	var pr: Dictionary = _props[_maali_i()]
+	for pv in pr.palat:
+		if is_instance_valid(pv) and (pv as Node3D).has_meta("bensa") and alla.call((pv as Node3D).global_position, 1.0):
+			_sytyta(pv, 10.0)
+	for aj: Dictionary in pr.ajoneuvot:
+		if aj.rikki or aj.has("painunut"):
+			continue
+		for i in 9:
+			if _ajoneuvon_etaisyys(aj, tyvi.lerp(karki, i / 8.0)) < 0.3:
+				aj["painunut"] = true
+				Sfx.play("glass", -6.0, 0.9)
+				(aj.n as Node3D).create_tween().tween_property(aj.n, "scale:y", 0.82, 0.12)
+				break
+	if kaato.palo:
+		_sytyta(kaato.latva, rng.randf_range(14.0, 24.0))
 
 
 ## Bensatynnyri: punainen tynnyri, keltainen vyö ja musta palava-merkki kyljessä. Osuma sytyttää bensaroihun
@@ -3392,7 +3505,10 @@ func _bensa_roihu(at: Vector3, teho := 1.0) -> void:
 		for aj: Dictionary in _props[target_i].ajoneuvot:  # palava bensa sytyttää viereisen ajoneuvon
 			if not aj.rikki and _ajoneuvon_etaisyys(aj, at) < 5.0 * teho:
 				_after(rng.randf_range(0.4, 1.0), func() -> void: _rajayta_ajoneuvo(aj, at))
-	_katko_puut(at, 4.0 * teho)
+	for latva: Node3D in _latvat:  # ennestään maassa olevat latvat syttyvät
+		if latva.global_position.distance_to(at) < 5.0 * teho and not _kaadot.any(func(k: Dictionary) -> bool: return k.latva == latva):
+			_sytyta(latva, rng.randf_range(14.0, 24.0))
+	_katko_puut(at, 4.0 * teho, true)
 	if _roihu_syvyys < ROIHU_KETJU:  # painevaikutus pirstaloi lähimmät esineet heti
 		_roihu_syvyys += 1
 		_after(0.25, func() -> void:
@@ -3431,6 +3547,8 @@ func _step_palot(delta: float) -> void:
 			var loppu := clampf(1.0 - e.t / maxf(1.0, e.kesto), 0.15, 1.0)  # liekki hiipuu loppua kohti
 			var koko: Vector2 = n.get_meta("palokoko", Vector2(0.3, 0.3))  # hylky palaa koko pituudeltaan
 			var p: Vector3 = n.global_position + (n.global_basis.orthonormalized() if n.has_meta("palokoko") else Basis()) * Vector3(rng.randf_range(-koko.x, koko.x), 0.35, rng.randf_range(-koko.y, koko.y))
+			if n.has_meta("palopituus"):  # maassa makaava latva palaa rungon matkalta
+				p = n.global_position + n.global_basis.y * rng.randf() * float(n.get_meta("palopituus")) + Vector3(0, 0.4, 0)
 			_puff(p, Color(1.0, 0.62 - rng.randf() * 0.25, 0.12, 0.85 * loppu), 0.4 * loppu, 0.55, 2.2,
 				Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(2.2, 3.6), rng.randf_range(-0.6, 0.6)), true)
 			if rng.randf() < 0.5:
@@ -3834,6 +3952,7 @@ func _start_cutscene() -> void:
 			_reveal(i)  # räjähdykset nähtiin jo iskemän hetkellä (sr[3])
 		for i in 90:  # sirpaleet maahan ennen yhteenvetoa, ettei kaatuneita siirry seuraavan sarjan tiliin
 			_step_debris(1.0 / 30.0)
+		_puut_maahan()
 		_cut_summary()
 		_set_cam("wide")
 		_after_impacts()
@@ -3861,6 +3980,7 @@ func skip_cutscene() -> void:
 	# muuta tulosta (kaatuneet menisivät muuten seuraavan sarjan tiliin).
 	for i in 90:
 		_step_debris(1.0 / 30.0)
+	_puut_maahan()
 	_cut_summary()
 	_end_cutscene()
 

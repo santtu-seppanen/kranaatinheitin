@@ -27,6 +27,6 @@ tai muita hahmojärjestelmän osia, jotka on karsittu (ks. `docs/grafiikka.md`),
 ## Testit
 
 `tools/testit/tarkista.sh` ajaa kaikki (ilman ikkunaa, --headless): skriptien jäsennystarkistuksen (pelkkä `godot ./` käynnistyy, vaikka jossakin
-skriptissä olisi jäsennysvirhe, joten tätä ei voi jättää väliin), taukovalikon ja kosketusnappien testit sekä läpipelin varustuksesta
+skriptissä olisi jäsennysvirhe, joten tätä ei voi jättää väliin), taukovalikon, kosketusnappien ja tuhoutumisen testit sekä läpipelit eri rooleissa varustuksesta
 tulosruutuun. Aja se ennen kuin viet työn mainiin. Kuvat jokaisesta vaiheesta:
 `godot ./ -- --lapipeli=johtaja --kuvat=/tmp/vaiheet`.

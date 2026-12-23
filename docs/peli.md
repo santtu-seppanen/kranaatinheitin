@@ -31,6 +31,7 @@
    on sotilasajoneuvo (paketti-, maasto-, henkilö- tai kuorma-auto). Kaikki ne räjähtävät lähelle osuneesta
    kranaatista, sirpaleesta tai viereisestä bensapalosta: pellit ja pyörät lentävät ja kori jää palavaksi hylyksi.
    Puut katkeavat keskeltä, kun kranaatti tai bensaräjähdys osuu lähelle: latva kaatuu iskemästä poispäin ja tynkä jää.
+   Kaatuva puu kaataa alle jäävät viholliset ja sytyttää bensatynnyrit. Viholliset kiertävät puut, kivet ja ajoneuvot.
    Kranaatti valuu putkeen ("suuih") ja lähtee ("pum"); räjähdys kuuluu läheltä, kun kamera seuraa kranaattia, ja
    heittimelle viiveellä (ääni kulkee noin 340 m/s); kuulosuojaimet vaimentavat. Puhesynteesi käyttää suomenkielistä
    miesääntä, jos järjestelmässä on sellainen. Suuntaajan näkymä suuntaimen läpi on peilattu kuten oikeassa

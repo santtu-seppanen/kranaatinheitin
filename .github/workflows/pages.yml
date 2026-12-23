@@ -36,6 +36,9 @@ jobs:
       - name: Tuo resurssit
         run: godot --headless --import || true
 
+      - name: Testit  # hylätty testi estää julkaisun
+        run: tools/testit/tarkista.sh
+
       - name: Vie Web-versio
         run: |
           mkdir -p export/web
