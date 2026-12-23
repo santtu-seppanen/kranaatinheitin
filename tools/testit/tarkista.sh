@@ -1,6 +1,7 @@
 #!/bin/sh
 # Tarkistaa kaikkien skriptien jäsennyksen ja ajaa testit ja läpipelit rinnakkain (peliaika kolminkertaisena).
-# Ajo: tools/testit/tarkista.sh   (RINNAKKAIN=4 rajaa samanaikaiset ajot; oletus ytimien määrä)
+# Ajo: tools/testit/tarkista.sh   (RINNAKKAIN=4 rajaa samanaikaiset ajot; oletus: jäsennys
+# ytimien määrä, pelit kaksi ydintä kohti, koska peliajo odottaa enimmäkseen kelloa ja vie ytimestä noin viidenneksen)
 # Paluukoodi 1, jos jokin hylätään: testi ei tulosta "TESTI OK", tai lokissa on skripti- tai piirtovirhe.
 if [ "$1" = "--jasenna" ]; then  # yksi skripti (tämä kutsuu itseään rinnakkain)
 	# Autoloadit (Sfx, Settings) eivät ole käytössä --check-only -ajossa, joten niiden "Identifier not found"
@@ -12,7 +13,9 @@ if [ "$1" = "--jasenna" ]; then  # yksi skripti (tämä kutsuu itseään rinnakk
 	exit 0
 fi
 cd "$(dirname "$0")/../.." || exit 1
-rinnakkain=${RINNAKKAIN:-$(getconf _NPROCESSORS_ONLN)}
+ytimia=$(getconf _NPROCESSORS_ONLN)
+rinnakkain=${RINNAKKAIN:-$ytimia}
+peleja=${RINNAKKAIN:-$((ytimia * 2))}
 LOKIT=$(mktemp -d)
 export LOKIT
 trap 'rm -rf "$LOKIT"' EXIT
@@ -26,11 +29,9 @@ for f in "$LOKIT"/*.jasennys; do
 done
 echo "--- skriptejä tarkistettu $(ls "$LOKIT" | grep -c tarkistettu), virheitä: $vikoja"
 
-xargs -P "$rinnakkain" -I{} sh -c 'godot --headless ./ -- {} > "$LOKIT/$(echo "{}" | tr -d " ").loki" 2>&1' <<EOF
---taukotesti
---kosketustesti
---tuhotesti
---kiikaritesti
+# Pisimmät ensin, jottei pitkä ajo jää yksin loppuun.
+xargs -P "$peleja" -I{} sh -c 'godot --headless ./ -- {} > "$LOKIT/$(echo "{}" | tr -d " ").loki" 2>&1' <<EOF
+--nopeus=3 --lapipeli=laskija --joukkue --korjaa --katso
 --nopeus=3 --lapipeli=johtaja
 --nopeus=3 --lapipeli=johtaja --vaikea
 --nopeus=3 --lapipeli=johtaja --kiikari
@@ -39,11 +40,14 @@ xargs -P "$rinnakkain" -I{} sh -c 'godot --headless ./ -- {} > "$LOKIT/$(echo "{
 --nopeus=3 --lapipeli=laskija --korjaa
 --nopeus=3 --lapipeli=laskija --vaikea
 --nopeus=3 --lapipeli=laskija --joukkue
---nopeus=3 --lapipeli=laskija --joukkue --korjaa --katso
 --nopeus=3 --lapipeli=laskija --joukkue --vaikea
 --nopeus=3 --lapipeli=suuntaaja --joukkue
 --nopeus=3 --lapipeli=suuntaaja
 --nopeus=3 --lapipeli=suuntaaja --koord --vaikea
+--tuhotesti
+--kiikaritesti
+--taukotesti
+--kosketustesti
 EOF
 for f in "$LOKIT"/*.loki; do
 	nimi=$(basename "$f" .loki)
