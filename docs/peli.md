@@ -28,7 +28,9 @@
    (noin 2 m tuulen m/s kohden) ja kuljettaa räjähdysten savua. Viholliset (vanhan neuvostotyylin jalkaväkeä, pelin
    omia tyyliteltyjä hahmoja) liikkuvat maastossa ryhmänsä alueella ja kaatuvat osumasta; lähelle osunut
    räjähdys saa eloonjääneet juoksemaan kauemmas, joten tehoammunnan on tultava nopeasti. Jokaisella maalialueella
-   on kevyt sotilasajoneuvo (UAZ-tyylinen maastoauto), joka räjähtää ja syttyy palamaan lähelle osuneesta kranaatista.
+   on sotilasajoneuvo (paketti-, maasto-, henkilö- tai kuorma-auto). Kaikki ne räjähtävät lähelle osuneesta
+   kranaatista, sirpaleesta tai viereisestä bensapalosta: pellit ja pyörät lentävät ja kori jää palavaksi hylyksi.
+   Puut katkeavat keskeltä, kun kranaatti tai bensaräjähdys osuu lähelle: latva kaatuu iskemästä poispäin ja tynkä jää.
    Kranaatti valuu putkeen ("suuih") ja lähtee ("pum"); räjähdys kuuluu läheltä, kun kamera seuraa kranaattia, ja
    heittimelle viiveellä (ääni kulkee noin 340 m/s); kuulosuojaimet vaimentavat. Puhesynteesi käyttää suomenkielistä
    miesääntä, jos järjestelmässä on sellainen. Suuntaajan näkymä suuntaimen läpi on peilattu kuten oikeassa
@@ -150,6 +152,8 @@ Lataus ennen kuin heitin on suunnattu ja suuntaaminen turvakulman
 tools/testit/tarkista.sh                                        # skriptit, taukovalikko, kosketusnapit ja läpipeli
 godot ./ -- --lapipeli=johtaja --kuvat=/tmp/vaiheet             # koko harjoitus läpi, kuva jokaisesta vaiheesta
 godot ./ -- --lapipeli=johtaja --vaikea                         # läpipeli vaikealla tasolla
+godot --headless ./ -- --lapipeli=suuntaaja --nopeus=3          # suuntaajana, kolminkertaisella nopeudella; muut muunnelmat (--kiikari, --huti, --katso, --rike, --uusi) lapipeli.gd:ssä
+godot --headless ./ -- --tuhotesti                              # ajoneuvot räjähtävät ja puut katkeavat
 godot ./ -- --taukotesti                                        # taukovalikko
 godot ./ -- --kosketustesti                                     # puhelimen kosketusnapit
 godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta (--kirja: pöytäkirja/taso auki, --koord: koordinaattimenetelmä, --tj: TJ/kiikari)

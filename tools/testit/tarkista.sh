@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tarkistaa kaikki skriptit (jäsennys ja varoitukset) ja ajaa taukovalikon, kosketusnappien ja läpipelin
+# Tarkistaa kaikki skriptit (jäsennys ja varoitukset) ja ajaa taukovalikon, kosketusnappien, tuhoutumisen (ajoneuvot, puut) ja läpipelin
 # (johtaja ja laskija, kumpikin tutustumis- ja vaikealla tasolla) testit.
 # Ajo: tools/testit/tarkista.sh
 set -e
@@ -22,6 +22,8 @@ echo "--- taukovalikko"
 godot --headless ./ -- --taukotesti 2>&1 | grep -E "TESTI|SCRIPT ERROR" || true
 echo "--- kosketusnapit"
 godot --headless ./ -- --kosketustesti 2>&1 | grep -E "TESTI|SCRIPT ERROR" || true
+echo "--- ajoneuvot ja puut"
+godot --headless ./ -- --tuhotesti 2>&1 | grep -E "TESTI|SCRIPT ERROR" || true
 echo "--- läpipeli (johtaja)"
 godot --headless ./ -- --lapipeli=johtaja 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true
 echo "--- läpipeli (laskija)"
@@ -32,3 +34,7 @@ echo "--- läpipeli (johtaja, vaikea)"
 godot --headless ./ -- --lapipeli=johtaja --vaikea 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true
 echo "--- läpipeli (laskija, vaikea)"
 godot --headless ./ -- --lapipeli=laskija --vaikea 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true
+echo "--- läpipeli (suuntaaja)"
+godot --headless ./ -- --lapipeli=suuntaaja --nopeus=3 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true
+echo "--- läpipeli (suuntaaja, vaikea, koordinaattimenetelmä)"
+godot --headless ./ -- --lapipeli=suuntaaja --koord --vaikea --nopeus=3 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true

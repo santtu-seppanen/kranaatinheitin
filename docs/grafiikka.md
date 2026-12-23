@@ -13,7 +13,7 @@ maastopuvussa, joten järjestelmästä on jäljellä vain se osa, jota maastopuk
 | Paljaan vartalon lisäosat (`*_lisa.glb`), karvoitusmaski ja ihovarjostin | kaikki ovat puettuja; iho on vain kasvoissa ja käsissä |
 | Hatut, kampaukset, hameet, reput, rannekello, kassit | varusteina vain kypärä, kuulosuojaimet ja kiikari |
 | Hiusten heilahdus, rintojen ja vatsan hyllyntä, kontaktipainumat | näkyvät vain paljaalla iholla ja pitkillä hiuksilla |
-| Ajoneuvokirjasto (2 900 riviä) | maalialueen kevyt sotilasajoneuvo on noin 40 riviä (`_lisaa_ajoneuvo`) |
+| Ajoneuvokirjasto (2 900 riviä) | maalialueen sotilasajoneuvo (`_lisaa_ajoneuvo`) |
 | Pelaajan sininen tuulipuku ja vaihto maastopukuun, oma kangasmateriaali (`_cloth_mat`), lenkkarit | kaikki ovat maastopuvussa alusta asti; yksi kangasmateriaali vähemmän (piirtokutsuja 425 → 417) |
 
 Skriptejä 29 → 15, riviä noin 22 000 → 12 000, assetteja 100 MB+ → 14 MB (myös Quaterniuksen hahmomalli
@@ -36,7 +36,7 @@ poistetaan luurangosta kokonaan sen sijaan, että ne piilotettaisiin.
 
 - **Liikkumattomat ryhmät yhdistetään yhdeksi verkoksi** (`build.gd merge`, väri verteksivärinä): ammuslaatikot, laskijan tuliasemataso ja jokainen maalialueen vihollishahmo (18 kpl × noin 40 palaa, kolme verkkoa väriversioittain). Hahmo kaatuu
   yhtenä kappaleena, joten yhdistäminen ei estä mitään. Solmuja 1 131 → 462, piirtokutsuja 471 → 425.
-- **Pirstoutuvat osat jätetään erilleen** (tynnyrit, pressutaulun palat, romuauton pellit): kranaatti rikkoo
+- **Pirstoutuvat osat jätetään erilleen** (tynnyrit, pressutaulun palat): kranaatti rikkoo
   niistä lähimmät.
 - Sekametsä (noin 1 900 puuta: mänty, kuusi ja koivu) on viisi MultiMeshiä ilman varjoja (yksi piirtokutsu per puulajin
   osa). Heitinaseman reunoilla on puita, mutta ei kameroiden, laskijan eikä suuntalaatan näkölinjalla. Taustan kuorma-auto on poistettu. Heitinkuopan ympärillä on hiekkasäkkien sijaan maavalli (yksi verkko
@@ -128,8 +128,19 @@ arvotaan maalialueittain (paketti-, kuorma-, maasto- ja henkilöauto), jotta koh
 samanlaisia. `Vehicles.sotilasmaali` vaihtaa siviiliauton kiiltävän lakkapinnan himmeäksi sotilasmaaliksi ja
 rekisterikilven mustaksi valkoisin kirjaimin — siviilikilven sinistä EU-kaistaa ei sotilasajoneuvossa ole.
 Yli 15 m pitkä kuorma-auto siirretään kauemmas ryhmästä, ettei kori jää hahmomaalien päälle. Malli yhdistää
-osansa yhdeksi verkoksi, joten auto on yksi piirtokutsu; kranaatti pirstaloi sen ja irrottaa pyörät kuten muutkin
-kohteet. Siviiliautojen kyljissä olleet mainoskyltit on poistettu tuodusta tiedostosta.
+osansa yhdeksi verkoksi, joten auto on yksi piirtokutsu. Räjähdys (`_rajayta_ajoneuvo`) laukeaa, kun iskemä on
+lähellä korin laatikkoa (ei keskipistettä, joten myös kuorma-auton pää kelpaa): pellit ja pyörät lentävät, ja sama
+verkko jää jaetulla mustalla materiaalilla palavaksi hylyksi. Siviiliautojen kyljissä olleet mainoskyltit on poistettu tuodusta tiedostosta.
+
+**Maaston yksityiskohdat** (`_build_yksityiskohdat`): heinätuppaat, kanerva, pensaat, kivet, kannot, kaatuneet
+rungot, vanhat kranaattikuopat ja hiekkasäkkipoterot. Jokainen laji on yksi yhdistetty verkko ja yksi MultiMesh
+kaikille maaleille, eli kahdeksan piirtokutsua. Ne väistävät maamerkkiä ja ajoneuvoa, ja iskemä pyyhkii kasvit
+kohdaltaan. Maaston verkon rivit ovat maalien kohdalla 11 m:n välein, jotta matalat esineet istuvat pintaan.
+
+**Katkeavat puut.** Maalialueella on 24 puuta ryhmän takana ja etuvasemmalla (ei kiikarin, tulenjohdon eikä
+maalikameran näkölinjalla). Ne ovat samoissa MultiMesheissä kuin muu metsä. Iskemä (`_katko_puut`, säde `PUU_R`)
+piilottaa puun osat ja tekee tilalle tyngän ja kaatuvan latvan (`_katkaise`), kumpikin yhdeksi verkoksi yhdistettynä.
+Testi: `godot --headless ./ -- --tuhotesti`.
 
 **Räjähdys ja savupilvi.** Iskemä mallinnetaan oikean kranaatin iskemän mukaan: matala ja leveä tulipallo maan
 tasolla, siitä nouseva kapea ja tiivis multapatsas ja sen jatkeena korkea, vaalea savupylväs, joka levenee vasta

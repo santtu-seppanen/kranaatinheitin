@@ -407,10 +407,12 @@ func _build_world() -> void:
 	_build_roads()
 	_build_water()
 	_aika("  tiet ja vesi")
-	_build_forest()
-	_aika("  metsä")
 	_build_targets()
 	_aika("  maalit")
+	_build_forest()  # maalien jälkeen: maalialueen puut väistävät ajoneuvoja
+	_aika("  metsä")
+	_build_yksityiskohdat()
+	_aika("  maalialueen yksityiskohdat")
 
 
 ## Järvet (x, z, säde m): maasto painuu niiden kohdalla, ja vesi on tasaisena pintana (_build_water). Tasaisella
@@ -554,6 +556,11 @@ func _build_ground() -> void:
 	for i in range(-n, n + 1):
 		xs.append(_axis(i, n, 130.0, 1300.0))
 		zs.append(_axis(i, n, 130.0, 1500.0) if i < 0 else _axis(i, n, 120.0, 400.0))
+	# Maalialueilla rivit tiheämmässä (muuten ~36 m välein): verkko seuraa korkeutta _h, jolloin kuopat, kivet ja heinät
+	# istuvat pintaan eivätkä uppoa tai leiju.
+	for i in 34:
+		zs.append(-430.0 - i * 11.0)
+	zs.sort()
 	var noise := FastNoiseLite.new()
 	noise.frequency = 0.02
 	var w := xs.size()
@@ -777,6 +784,15 @@ func _build_roads() -> void:
 ## Suomalainen sekametsä: mänty (pitkä runko, latvus ylhäällä), kuusi (tumma kartio maasta asti) ja koivu (valkoinen
 ## runko, vaalea latvus). Ei ampumasektorissa eikä teillä; heitinaseman reunoilla puita, mutta ei kameroiden,
 ## laskijan eikä suuntalaatan näkölinjalla. Jokainen puulaji on MultiMesh (yksi piirtokutsu per osa).
+const PUU_VARIT := {"manty_runko": Color(0.36, 0.25, 0.18), "manty_latva": Color(0.17, 0.27, 0.13), "kuusi": Color(0.1, 0.2, 0.11),
+	"koivu_runko": Color(0.86, 0.85, 0.8), "koivu_latva": Color(0.36, 0.5, 0.2)}
+const MAALIN_PUITA := 24  # puita maalialuetta kohden
+var _puut: Array = []  # {"p", "laji", "h", "lev", "osat": [[avain, indeksi, asento]], "poikki"}
+var _latvat: Array = []  # katkenneiden puiden kaatuneet latvat (Node3D)
+var _puu_mm := {}  # avain -> MultiMesh
+var _kasvit: Array = []  # heinä, kanerva ja pensaat: [MultiMesh, indeksi, asento]
+
+
 func _build_forest() -> void:
 	var osat := {"manty_runko": [], "manty_latva": [], "kuusi": [], "koivu_runko": [], "koivu_latva": []}
 	var r := RandomNumberGenerator.new()
@@ -809,44 +825,208 @@ func _build_forest() -> void:
 			continue
 		p.y = _h(p.x, p.z)
 		puita += 1
-		var laji := r.randf()
-		if laji < 0.45:  # mänty
-			var h := r.randf_range(13.0, 19.0)
-			osat.manty_runko.append(Transform3D(Basis().scaled(Vector3(1.0, h, 1.0) * r.randf_range(0.8, 1.1)), p + Vector3(0, h * 0.5, 0)))
-			for k in 2:
-				var cw := r.randf_range(2.6, 3.6) * (1.0 - 0.25 * k)
-				var basis := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(cw, cw * 0.62, cw * r.randf_range(0.8, 1.0)))
-				osat.manty_latva.append(Transform3D(basis, p + Vector3(r.randf_range(-0.6, 0.6), h - 1.2 + k * 1.4, r.randf_range(-0.6, 0.6))))
-		elif laji < 0.8:  # kuusi: kaksi kartiota päällekkäin
-			var h := r.randf_range(10.0, 17.0)
-			var lev := h * r.randf_range(0.2, 0.26)
-			osat.kuusi.append(Transform3D(Basis().scaled(Vector3(lev, h * 0.7, lev)), p + Vector3(0, h * 0.38, 0)))
-			osat.kuusi.append(Transform3D(Basis().scaled(Vector3(lev * 0.62, h * 0.45, lev * 0.62)), p + Vector3(0, h * 0.74, 0)))
-		else:  # koivu
-			var h := r.randf_range(9.0, 14.0)
-			osat.koivu_runko.append(Transform3D(Basis().scaled(Vector3(0.8, h, 0.8)), p + Vector3(0, h * 0.5, 0)))
-			for k in 3:
-				var cw := r.randf_range(1.8, 2.6)
-				var basis := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(cw, cw * 1.1, cw))
-				osat.koivu_latva.append(Transform3D(basis, p + Vector3(r.randf_range(-1.0, 1.0), h * 0.68 + k * 1.3, r.randf_range(-1.0, 1.0))))
+		_lisaa_puu(osat, r, r.randf(), p)
+	_maalien_puut(osat)
 	var runko := B.cyl(0.11, 0.17, 1.0, 7)
 	var latva := B.sphere(1.0, 10)
 	var kartio := B.cyl(0.0, 1.0, 1.0, 9)
-	for osa: Array in [[runko, osat.manty_runko, Color(0.36, 0.25, 0.18)], [latva, osat.manty_latva, Color(0.17, 0.27, 0.13)],
-			[kartio, osat.kuusi, Color(0.1, 0.2, 0.11)], [runko, osat.koivu_runko, Color(0.86, 0.85, 0.8)],
-			[latva, osat.koivu_latva, Color(0.36, 0.5, 0.2)]]:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = osa[0]
-		var list: Array = osa[1]
-		mm.instance_count = list.size()
-		for i in list.size():
-			mm.set_instance_transform(i, list[i])
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.material_override = B.mat(osa[2])
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_stage.add_child(mmi)
+	for avain: String in osat:
+		var m: Mesh = latva if avain.ends_with("latva") else (kartio if avain == "kuusi" else runko)
+		_puu_mm[avain] = _monista(m, osat[avain], B.mat(PUU_VARIT[avain]))
+
+
+## Sama verkko monessa paikassa yhtenä piirtokutsuna (MultiMesh), lavastukseen lisättynä.
+func _monista(m: Mesh, paikat: Array, mat: Material) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = m
+	mm.instance_count = paikat.size()
+	for i in paikat.size():
+		mm.set_instance_transform(i, paikat[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_stage.add_child(mmi)
+	return mm
+
+
+## Puu: osat MultiMeshien listoihin ja puu muistiin (_puut), jotta kranaatti voi katkaista sen (_katko_puut).
+## laji 0–1: mänty, kuusi tai koivu; koko pienentää maalialueen puut.
+func _lisaa_puu(osat: Dictionary, r: RandomNumberGenerator, laji: float, p: Vector3, koko := 1.0) -> void:
+	var puu := {"p": p, "laji": "koivu", "h": 0.0, "lev": 0.0, "osat": [], "poikki": false}
+	var lisaa := func(avain: String, basis: Basis, ero: Vector3) -> void:
+		var xf := Transform3D(basis, p + ero)
+		(puu.osat as Array).append([avain, (osat[avain] as Array).size(), xf])
+		(osat[avain] as Array).append(xf)
+	if laji < 0.45:  # mänty
+		var h := r.randf_range(13.0, 19.0) * koko
+		puu.laji = "manty"
+		puu.h = h
+		var paks := r.randf_range(0.8, 1.1)
+		lisaa.call("manty_runko", Basis().scaled(Vector3(paks, h, paks)), Vector3(0, h * 0.5, 0))
+		for k in 2:
+			var cw := r.randf_range(2.6, 3.6) * (1.0 - 0.25 * k) * koko
+			var basis := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(cw, cw * 0.62, cw * r.randf_range(0.8, 1.0)))
+			lisaa.call("manty_latva", basis, Vector3(r.randf_range(-0.6, 0.6) * koko, h + (k * 1.4 - 1.2) * koko, r.randf_range(-0.6, 0.6) * koko))
+	elif laji < 0.8:  # kuusi: kaksi kartiota päällekkäin
+		var h := r.randf_range(10.0, 17.0) * koko
+		var lev := h * r.randf_range(0.2, 0.26)
+		puu.laji = "kuusi"
+		puu.h = h
+		puu.lev = lev
+		lisaa.call("kuusi", Basis().scaled(Vector3(lev, h * 0.7, lev)), Vector3(0, h * 0.38, 0))
+		lisaa.call("kuusi", Basis().scaled(Vector3(lev * 0.62, h * 0.45, lev * 0.62)), Vector3(0, h * 0.74, 0))
+	else:  # koivu
+		var h := r.randf_range(9.0, 14.0) * koko
+		puu.h = h
+		lisaa.call("koivu_runko", Basis().scaled(Vector3(0.8, h, 0.8)), Vector3(0, h * 0.5, 0))
+		for k in 3:
+			var cw := r.randf_range(1.8, 2.6) * koko
+			var basis := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(cw, cw * 1.1, cw))
+			lisaa.call("koivu_latva", basis, Vector3(r.randf_range(-1.0, 1.0) * koko, h * 0.68 + k * 1.3 * koko, r.randf_range(-1.0, 1.0) * koko))
+	_puut.append(puu)
+
+
+## Maalialueiden puut: harva metsikkö ryhmän takana ja muutama puu etuvasemmalla. Edustalla (+Z heittimen kiikari),
+## sivuilla ryhmän tasalla (tulenjohdon katselinja) ja etuoikealla (maalikamera) ei ole puita, jotta maali näkyy.
+func _maalien_puut(osat: Dictionary) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 4417
+	for ti in TARGETS.size():
+		var juuri := _maalijuuri(ti)
+		var paikat: Array = []
+		for yritys in 400:
+			if paikat.size() >= MAALIN_PUITA:
+				break
+			var l := Vector3(r.randf_range(-30.0, 30.0), 0, r.randf_range(-34.0, -7.0))
+			if paikat.size() % 6 == 5:
+				l = Vector3(r.randf_range(-32.0, -17.0), 0, r.randf_range(14.0, 26.0))
+			elif paikat.size() % 2 == 0:  # joka toinen lähelle ryhmää: tehoammunta katkoo ne
+				l = Vector3(r.randf_range(-13.0, 13.0), 0, r.randf_range(-15.0, -7.0))
+			if not _maalissa_vapaa(ti, l, 1.5) or paikat.any(func(q: Vector3) -> bool: return q.distance_to(l) < 2.6):
+				continue
+			paikat.append(l)
+			var w := juuri.to_global(l)
+			_lisaa_puu(osat, r, r.randf(), Vector3(w.x, _h(w.x, w.z), w.z), r.randf_range(0.5, 0.75))
+
+
+func _maalijuuri(ti: int) -> Node3D:
+	return (_jokot[ti][0][0] as Node3D).get_parent() as Node3D
+
+
+## Onko maalialueen kohta l (ryhmän keskeltä) vapaa: ei maamerkin, hahmojen lähtöpaikkojen eikä ajoneuvon päällä.
+func _maalissa_vapaa(ti: int, l: Vector3, vara: float) -> bool:
+	if absf(l.x) < 3.2 + vara and absf(l.z + 10.0) < 2.0 + vara:
+		return false
+	for j: Vector3 in JOKOT:
+		if j.distance_to(l) < 0.8 + vara:
+			return false
+	var w := _maalijuuri(ti).to_global(l)
+	for aj: Dictionary in _props[ti].ajoneuvot:
+		if _ajoneuvon_etaisyys(aj, Vector3(w.x, (aj.n as Node3D).global_position.y, w.z)) < vara + 0.5:
+			return false
+	return true
+
+
+## Maalialueiden pienet yksityiskohdat: heinätuppaat, kanerva, pensaat, kivet, kannot, kaatuneet rungot, vanhat
+## kranaattikuopat ja hiekkasäkkipoterot. Jokainen laji on yksi yhdistetty verkko ja yksi MultiMesh kaikille maaleille.
+func _build_yksityiskohdat() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 2608
+	# laji: [verkko, määrä maalia kohden, säde ryhmän keskeltä, vara muihin, pienin ja suurin koko, kasvi (lakoaa osumasta)]
+	var lajit := {
+		"heina": [_yhdista(func(n: Node3D) -> void:
+			for k in 4:
+				var a := TAU * k / 4.0
+				B.mesh(n, B.cyl(0.0, 0.035, 0.5 + 0.08 * (k % 3), 3), Vector3(cos(a) * 0.09, 0.22, sin(a) * 0.09),
+					Color(0.56, 0.53, 0.27) if k % 2 == 0 else Color(0.42, 0.48, 0.2), Vector3(sin(a) * 18.0, 0, -cos(a) * 18.0))),
+			200, 34.0, 0.0, 0.7, 1.5, true],
+		"kanerva": [_yhdista(func(n: Node3D) -> void:
+			for k in 3:
+				B.mesh(n, B.sphere(0.3, 6), Vector3(cos(k * 2.1) * 0.28, 0.04, sin(k * 2.1) * 0.28),
+					[Color(0.42, 0.26, 0.34), Color(0.3, 0.33, 0.17), Color(0.38, 0.28, 0.27)][k]).scale.y = 0.7),
+			70, 34.0, 0.0, 0.7, 1.5, true],
+		"pensas": [_yhdista(func(n: Node3D) -> void:
+			for k in 4:
+				B.mesh(n, B.sphere(0.36 - 0.04 * k, 8), Vector3(cos(k * 1.9) * 0.3, 0.28 + 0.13 * k, sin(k * 1.9) * 0.3),
+					Color(0.2, 0.31, 0.13).lightened(0.05 * k))),
+			18, 32.0, 0.6, 0.8, 1.5, true],
+		"kivi": [_yhdista(func(n: Node3D) -> void:
+			B.mesh(n, B.sphere(0.5, 7), Vector3(0, 0.1, 0), Color(0.46, 0.46, 0.44), Vector3(12, 0, 9)).scale = Vector3(1.0, 0.65, 0.8)
+			B.mesh(n, B.sphere(0.26, 6), Vector3(0.52, 0.04, 0.2), Color(0.38, 0.39, 0.37))
+			B.mesh(n, B.sphere(0.3, 6), Vector3(-0.08, 0.3, 0.04), Color(0.36, 0.41, 0.24)).scale.y = 0.45),  # sammal
+			22, 32.0, 0.6, 0.4, 1.7, false],
+		"kanto": [_yhdista(func(n: Node3D) -> void:
+			B.mesh(n, B.cyl(0.19, 0.27, 0.5, 9), Vector3(0, 0.2, 0), Color(0.33, 0.24, 0.17))
+			B.mesh(n, B.cyl(0.175, 0.175, 0.02, 9), Vector3(0, 0.455, 0), Color(0.74, 0.6, 0.4))
+			for k in 4:  # juurenniskat
+				B.mesh(n, B.cyl(0.04, 0.09, 0.4, 5), Vector3(cos(k * 1.6) * 0.27, 0.03, sin(k * 1.6) * 0.27), Color(0.3, 0.22, 0.16),
+					Vector3(sin(k * 1.6) * 65.0, 0, -cos(k * 1.6) * 65.0))),
+			7, 28.0, 0.5, 0.8, 1.3, false],
+		"maapuu": [_yhdista(func(n: Node3D) -> void:
+			B.mesh(n, B.cyl(0.11, 0.2, 5.0, 8), Vector3(0, 0.16, 0), Color(0.4, 0.36, 0.31), Vector3(90, 0, 0))
+			for k in 5:  # oksantyngät
+				B.mesh(n, B.cyl(0.012, 0.035, 0.7, 4), Vector3((k % 2 - 0.5) * 0.35, 0.36, 0.2 + k * 0.5), Color(0.36, 0.32, 0.27),
+					Vector3(0, 0, -45.0 if k % 2 == 1 else 45.0))),
+			3, 26.0, 2.6, 0.7, 1.1, false],
+		"kuoppa": [_yhdista(func(n: Node3D) -> void:  # tumma pohja ja multaharja
+			B.mesh(n, B.cyl(1.0, 1.15, 0.16, 14), Vector3.ZERO, Color(0.17, 0.13, 0.09))
+			for k in 12:
+				var a := TAU * k / 12.0
+				B.mesh(n, B.sphere(0.34 + 0.07 * (k % 3), 6), Vector3(cos(a) * 1.15, 0.03, sin(a) * 1.15),
+					Color(0.33, 0.25, 0.16).darkened(0.08 * (k % 3))).scale.y = 0.55),
+			5, 26.0, 1.4, 0.7, 1.3, false],
+		"potero": [_yhdista(func(n: Node3D) -> void:  # hiekkasäkit hevosenkenkänä, aukko taakse (-Z)
+			B.mesh(n, B.cyl(1.0, 1.0, 0.14, 14), Vector3.ZERO, Color(0.24, 0.18, 0.12))
+			for rivi in 3:
+				for k in 8 - rivi:
+					var a := lerpf(-0.45, PI + 0.45, (k + 0.5 * (rivi % 2)) / 7.5)
+					B.mesh(n, B.capsule(0.13, 0.52), Vector3(cos(a) * 1.15, 0.12 + rivi * 0.2, sin(a) * 1.15),
+						Color(0.5, 0.45, 0.31).darkened(0.07 * ((k + rivi) % 3)), Vector3(0, 90.0 - rad_to_deg(a), 90))),
+			0, 0.0, 0.0, 1.0, 1.0, false],
+	}
+	for laji: String in lajit:
+		var t: Array = lajit[laji]
+		var paikat: Array = []
+		for ti in TARGETS.size():
+			var juuri := _maalijuuri(ti)
+			if laji == "potero":
+				for q: Vector3 in [Vector3(-9.5, 0, 6.0), Vector3(9.5, 0, 7.0)]:
+					if _maalissa_vapaa(ti, q, 1.3):
+						paikat.append(_maahan(juuri.to_global(q), juuri.rotation.y, 1.0))
+				continue
+			var n := 0
+			for yritys in int(t[1]) * 6:
+				if n >= int(t[1]):
+					break
+				var a := r.randf() * TAU
+				var l := Vector3(cos(a), 0, sin(a)) * float(t[2]) * sqrt(r.randf())
+				if not _maalissa_vapaa(ti, l, t[3]):
+					continue
+				n += 1
+				paikat.append(_maahan(juuri.to_global(l), r.randf() * TAU, r.randf_range(t[4], t[5])))
+		var mm := _monista(t[0], paikat, B.vcol_srgb_mat())
+		if t[6]:
+			for i in paikat.size():
+				_kasvit.append([mm, i, paikat[i]])
+
+
+## Asento maan pinnalla rinteen kaltevuuden mukaan.
+static func _maahan(w: Vector3, yaw: float, koko: float) -> Transform3D:
+	var ylos := Vector3(_h(w.x - 1.0, w.z) - _h(w.x + 1.0, w.z), 2.0, _h(w.x, w.z - 1.0) - _h(w.x, w.z + 1.0)).normalized()
+	var b := Basis(Quaternion(Vector3.UP, ylos)) * Basis(Vector3.UP, yaw)
+	return Transform3D(b.scaled_local(Vector3.ONE * koko), Vector3(w.x, _h(w.x, w.z), w.z))
+
+
+## Rakentajan tekemät palat yhdeksi verkoksi (väri verteksivärinä, B.merge).
+static func _yhdista(rakenna: Callable) -> Mesh:
+	var n := Node3D.new()
+	rakenna.call(n)
+	B.merge(n)
+	var m: Mesh = (n.get_child(n.get_child_count() - 1) as MeshInstance3D).mesh
+	n.free()
+	return m
 
 
 ## Maalit rinteessä: vihollisryhmä (kuusi hahmomaalia JOKOT, liikkuvat maastossa ja kaatuvat osumasta) ja maamerkki
@@ -874,7 +1054,6 @@ func _build_targets() -> void:
 		var barrels: Array = []
 		var sheet: Array = []
 		var palat: Array = []  # kaikki särkyvät osat: osuma pirstaloi niistä lähimmät (_hit_props)
-		var pyorat: Array = []
 		root = prop
 		match String(t.id):
 			"puupino":  # halkopino: kolme kerrosta pölkkyjä, päädyt vaaleina
@@ -924,11 +1103,13 @@ func _build_targets() -> void:
 		if String(t.id) == "taulu":
 			for bp3: Vector3 in [Vector3(-2.6, 0, 1.0), Vector3(2.4, 0, 1.2)]:  # bensatynnyrit taulun kummallakin puolella
 				palat.append(_bensatynnyri(root, bp3))
-		# Kevyt sotilasajoneuvo (UAZ-tyylinen maastoauto) ryhmän sivulla: osuma lähelle räjäyttää sen (tankki keskellä).
+		# Sotilasajoneuvo ryhmän sivulla (paikka ryhmän keskeltä), malli arvotaan. Räjähtää lähiosumasta (_rajayta_ajoneuvo).
+		var malli: String = AJONEUVO_MALLIT[rng.randi() % AJONEUVO_MALLIT.size()]
 		var paikka: Vector3 = {"puupino": Vector3(9.0, 0, -5.0), "tynnyrit": Vector3(-9.5, 0, -4.0), "taulu": Vector3(3.95, 0, 1.75)}.get(String(t.id), Vector3(9, 0, -5))
-		_lisaa_ajoneuvo(parent, paikka, 0.12 if String(t.id) == "taulu" else rng.randf_range(-0.8, 0.8), palat, pyorat,
-			AJONEUVO_MALLIT[rng.randi() % AJONEUVO_MALLIT.size()])  # ryhmän keskeltä, malli arvotaan
-		_props.append({"barrels": barrels, "sheet": sheet, "palat": palat, "pyorat": pyorat})
+		if malli == "kuorma_auto":  # yli 15 m pitkä: kauemmas, muuten kori jäisi hahmomaalien päälle
+			paikka = Vector3(-11.0, 0, -1.0) if String(t.id) == "taulu" else paikka * 1.8
+		var ajoneuvo := _lisaa_ajoneuvo(parent, paikka, 0.12 if String(t.id) == "taulu" else rng.randf_range(-0.8, 0.8), malli)
+		_props.append({"barrels": barrels, "sheet": sheet, "palat": palat, "ajoneuvot": [ajoneuvo]})
 		root = parent
 
 
@@ -996,21 +1177,17 @@ func _build_jokko(parent: Node3D, i: int) -> Node3D:
 	return j
 
 
-## Kevyt sotilasajoneuvo maalialueella (UAZ-tyylinen maastoauto, pelin oma tyylitelty malli): oliivinvihreä kori,
-## pressukatto, vararengas takana. Osat erillisinä, jotta kranaatti pirstaloi ne (_pirstaloi); polttoainetankki korin
-## keskellä, joten lähelle osuva kranaatti sytyttää auton (meta "bensa": _bensa_roihu).
-func _lisaa_ajoneuvo(root: Node3D, pos: Vector3, yaw: float, palat: Array, pyorat: Array, malli := "pakettiauto") -> void:
+## Sotilasajoneuvo maalialueella. Palauttaa tiedot räjäytystä varten: solmu, pyörät, korin laatikko (etäisyys iskemään
+## mitataan siitä, joten myös pitkän kuorma-auton päähän osunut kranaatti räjäyttää sen), tankin paikka ja maalin väri.
+func _lisaa_ajoneuvo(root: Node3D, pos: Vector3, yaw: float, malli := "pakettiauto") -> Dictionary:
 	var car := Node3D.new()
-	# Kuorma-auto on yli 15 m pitkä, joten se siirretään kauemmas ryhmästä: muuten kori jäisi hahmomaalien päälle.
-	var p2 := pos * (1.8 if malli == "kuorma_auto" else 1.0)
-	car.position = p2
-	car.position.y = _h(root.to_global(p2).x, root.to_global(p2).z) - root.position.y
+	car.position = pos
+	car.position.y = _h(root.to_global(pos).x, root.to_global(pos).z) - root.position.y
 	car.rotation.y = yaw
 	root.add_child(car)
 	Vehicles.sotilasmaali = true  # himmeä sotilasmaali ja musta sotilaskilpi, ei kiiltävää siviiliautoa
 	# Kori Normipäivän ajoneuvomalleista (Vehicles), maalattuna armeijan väreihin. Malli yhdistää osansa yhdeksi
-	# verkoksi, joten auto on yksi piirtokutsu; kranaatti pirstaloi sen kuten muutkin kohteet (_pirstaloi toimii
-	# verkon laatikon mukaan). Pyörät palautuvat erikseen ja irtoavat osumasta.
+	# verkoksi, joten auto on yksi piirtokutsu. Pyörät palautuvat erikseen ja irtoavat räjähdyksessä.
 	var vari: Color = AJONEUVO_VARIT[rng.randi() % AJONEUVO_VARIT.size()]
 	var rek := "CA-%d" % rng.randi_range(1000, 9999)  # puolustusvoimien rekisteritunnus
 	var pyorat_uudet: Array = []
@@ -1023,14 +1200,20 @@ func _lisaa_ajoneuvo(root: Node3D, pos: Vector3, yaw: float, palat: Array, pyora
 			pyorat_uudet = Vehicles.henkiloauto(car, ["lada", "saab", "volvo"][rng.randi() % 3], vari, rek)
 		_:
 			pyorat_uudet = Vehicles.van(car, vari, rek)
-	for w: Node3D in pyorat_uudet:
-		pyorat.append(w)
+	var laatikko := AABB()
 	for c in car.get_children():
-		if c is MeshInstance3D and (c as Node3D).get_child_count() == 0:
-			palat.append(c)
-	var tankki := B.mesh(car, B.boxm(Vector3(0.9, 0.3, 0.9)), Vector3(0, 0.55, 0.2), Color(0.25, 0.24, 0.22))  # korin sisällä
-	tankki.set_meta("bensa", 1.6)
-	palat.append(tankki)
+		if c is MeshInstance3D:
+			var osa: AABB = (c as MeshInstance3D).transform * (c as MeshInstance3D).get_aabb()
+			laatikko = osa if laatikko.size == Vector3.ZERO else laatikko.merge(osa)
+	var tankki := Vector3(0, 1.0, -4.6) if malli == "kuorma_auto" else Vector3(0, 0.6, 0.2)
+	return {"n": car, "pyorat": pyorat_uudet, "laatikko": laatikko, "tankki": tankki, "vari": vari, "rikki": false}
+
+
+## Etäisyys pisteestä ajoneuvon korin laatikkoon (m), 0 = korin kohdalla.
+static func _ajoneuvon_etaisyys(aj: Dictionary, at: Vector3) -> float:
+	var l: Vector3 = (aj.n as Node3D).to_local(at)
+	var ab: AABB = aj.laatikko
+	return l.distance_to(l.clamp(ab.position, ab.end))
 
 
 ## 81 KRH 71 -tyyppinen heitin umpinaisista paloista. Suunta = _heitin.rotation.y (nivelen ympäri), korotus = putken kulma.
@@ -2949,8 +3132,8 @@ func _topple(jk: Array, at: Vector3) -> void:
 
 
 ## Maamerkit: tynnyrit lentelevät säteellä rad (sirpaleesta pienemmällä), taulu repeää (palasia irtoaa ja jäljelle palaa jälkiä).
-## Maamerkin särkyminen osumakohdasta: lähimmät osat pirstaloituvat (_pirstaloi), vähän kauempana olevat tynnyrit
-## ja auton pyörät lentävät kokonaisina, ja reunalle jäävät osat saavat reikiä ja kärventymiä.
+## Maamerkin särkyminen osumakohdasta: lähimmät osat pirstaloituvat (_pirstaloi), ajoneuvot räjähtävät, vähän kauempana olevat
+## tynnyrit lentävät kokonaisina, ja reunalle jäävät osat saavat reikiä ja kärventymiä.
 func _hit_props(at: Vector3, rad: float, tears: int) -> void:
 	if target_i >= _props.size():
 		return
@@ -2968,7 +3151,10 @@ func _hit_props(at: Vector3, rad: float, tears: int) -> void:
 		_pirstaloi(pala, at)
 		pirstaloitu += 1
 	if pirstaloitu > 0:
-		Sfx.play("glass" if pr.get("pyorat", []).size() > 0 else "rattle_hard", -7.0, 0.8)
+		Sfx.play("rattle_hard", -7.0, 0.8)
+	for aj: Dictionary in pr.ajoneuvot:
+		if _ajoneuvon_etaisyys(aj, at) <= rad * 0.75:
+			_rajayta_ajoneuvo(aj, at)
 	for bv in pr.barrels:
 		if not is_instance_valid(bv):
 			continue
@@ -2999,22 +3185,132 @@ func _hit_props(at: Vector3, rad: float, tears: int) -> void:
 		d2.y = 0.0
 		var dir2 := d2.normalized() if d2.length() > 0.05 else Vector3.BACK
 		_launch(pc2, dir2 * rng.randf_range(2.0, 7.0) + Vector3(0, rng.randf_range(4.0, 9.0), 0), 6.0, 0.03)
-	for wv in pr.get("pyorat", []):  # auton pyörät irti lähiosumasta
-		if not is_instance_valid(wv):
-			continue
-		var w: Node3D = wv
-		if w.has_meta("lent") or w.global_position.distance_to(at) > rad * 0.9:
-			continue
-		w.set_meta("lent", true)
-		var wd := w.global_position - at
-		wd.y = 0.0
-		var wdir := wd.normalized() if wd.length() > 0.05 else Vector3.BACK
-		_launch(w, wdir * rng.randf_range(4.0, 10.0) + Vector3(0, rng.randf_range(5.0, 11.0), 0), 99.0, 0.34, false, true)
 	for pc3v in alive:  # jäljelle jääneisiin palaoloihin: reikä- ja kärventymäjälkiä
 		var pc3: Node3D = pc3v
 		if pc3.global_position.distance_to(at) < rad + 3.0 and not pc3.has_meta("lent"):
 			var hole := B.mesh(pc3, B.boxm(Vector3(rng.randf_range(0.1, 0.35), rng.randf_range(0.08, 0.3), 0.01)), Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.25, 0.25), 0.03), Color(0.05, 0.05, 0.04))
 			hole.rotation.z = rng.randf() * PI
+
+
+## Ajoneuvo räjähtää: polttoaine roihahtaa, peltejä ja pyörät lentävät, kori hypähtää ja jää kärventyneenä hylkynä palamaan.
+func _rajayta_ajoneuvo(aj: Dictionary, at: Vector3) -> void:
+	if aj.rikki:
+		return
+	aj.rikki = true
+	var car: Node3D = aj.n
+	var ab: AABB = aj.laatikko
+	var keski := car.to_global(ab.get_center())
+	Sfx.play("glass", -5.0, 0.8)
+	for i in 14:  # pellinpalat korin eri kohdista
+		var gp := car.to_global(ab.position + Vector3(rng.randf(), rng.randf_range(0.4, 1.0), rng.randf()) * ab.size)
+		var ulos := Vector3(gp.x - keski.x, 0, gp.z - keski.z).normalized()
+		_debris_piece(gp, Vector3(rng.randf_range(0.3, 0.9), 0.05, rng.randf_range(0.25, 0.7)), (aj.vari as Color).darkened(rng.randf_range(0.1, 0.7)),
+			ulos * rng.randf_range(3.0, 10.0) + Vector3(0, rng.randf_range(6.0, 14.0), 0), 99.0)
+		_debris[-1]["keep"] = true
+	for w: Node3D in aj.pyorat:
+		w.reparent(_stage)  # irti korista: hylyn liike ei vie pyörää mukanaan
+		var wd := Vector3(w.global_position.x - keski.x, 0, w.global_position.z - keski.z).normalized()
+		_launch(w, wd * rng.randf_range(4.0, 10.0) + Vector3(0, rng.randf_range(5.0, 11.0), 0), 99.0, 0.34, false, true)
+	for mi: MeshInstance3D in car.find_children("*", "MeshInstance3D", true, false):
+		mi.material_override = B.mat(Color(0.07, 0.06, 0.055))  # palanut pelti
+	# Kori hypähtää ja putoaa pyörittä vatsalleen, hieman kallellaan iskemästä poispäin.
+	var maassa := car.position.y - maxf(0.0, ab.position.y)
+	var isku := car.to_local(at)
+	var hyppy := clampf(12.0 / maxf(ab.size.z, 1.0), 0.4, 2.2)  # raskas kuorma-auto nousee vähemmän
+	var tw := car.create_tween()
+	tw.tween_property(car, "position:y", car.position.y + hyppy, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(car, "position:y", maassa - 0.05, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	car.create_tween().tween_property(car, "rotation:z", (0.09 if isku.x > 0.0 else -0.09), 0.5)  # oma tween: ei viivytä putoamista
+	car.set_meta("palokoko", Vector2(ab.size.x, ab.size.z) * 0.4)
+	_sytyta(car, 45.0)
+	_bensa_roihu(car.to_global(aj.tankki), 1.6)
+
+
+## Kranaatti tai bensaroihu katkaisee säteellä olevat puut: runko poikki keskivaiheilta, latvaosa kaatuu iskemästä
+## poispäin ja tynkä jää pystyyn sälöisenä. Lähimmät katkeavat alempaa. Myös heinät ja pensaat iskemän kohdalta häviävät.
+func _katko_puut(at: Vector3, sade: float) -> void:
+	for kv: Array in _kasvit:
+		var xf: Transform3D = kv[2]
+		if xf.origin.distance_squared_to(at) < sade * sade * 0.2:
+			(kv[0] as MultiMesh).set_instance_transform(kv[1], Transform3D(Basis().scaled(Vector3.ONE * 0.001), xf.origin))
+	var aani := false
+	for puu: Dictionary in _puut:
+		var p: Vector3 = puu.p
+		var d := Vector2(p.x - at.x, p.z - at.z).length()
+		if puu.poikki or d > sade:
+			continue
+		puu.poikki = true
+		aani = true
+		_katkaise(puu, at, clampf(0.3 + 0.25 * d / sade + rng.randf_range(-0.06, 0.06), 0.25, 0.6))
+	if aani:
+		Sfx.play("rattle_hard", -5.0, 0.5)
+
+
+func _katkaise(puu: Dictionary, at: Vector3, osuus: float) -> void:
+	var p: Vector3 = puu.p
+	var h: float = puu.h
+	var y := h * osuus  # katkeamiskorkeus
+	var puuaines := Color(0.83, 0.68, 0.43)
+	var latva := Node3D.new()  # origo katkeamiskohdassa
+	latva.position = p + Vector3(0, y, 0)
+	_stage.add_child(latva)
+	_latvat.append(latva)
+	var tynka := Node3D.new()
+	tynka.position = p
+	_stage.add_child(tynka)
+	var paks := 0.9
+	var kuori: Color = PUU_VARIT.get(String(puu.laji) + "_runko", PUU_VARIT.manty_runko)
+	for o: Array in puu.osat:
+		var xf: Transform3D = o[2]
+		(_puu_mm[o[0]] as MultiMesh).set_instance_transform(o[1], Transform3D(Basis().scaled(Vector3.ONE * 0.001), xf.origin))
+		if String(o[0]).ends_with("runko"):
+			paks = xf.basis.get_scale().x
+		elif String(o[0]).ends_with("latva"):
+			var c := B.mesh(latva, B.sphere(1.0, 10), Vector3.ZERO, PUU_VARIT[o[0]])
+			c.transform = Transform3D(xf.basis, xf.origin - latva.position)
+	var sade_y := lerpf(0.17, 0.11, osuus) * paks
+	B.mesh(tynka, B.cyl(sade_y, 0.17 * paks, y, 7), Vector3(0, y * 0.5, 0), kuori)
+	if puu.laji == "kuusi":  # havukartiot poikki samasta kohdasta: alaosa tynkään, yläosa latvaan
+		var lev: float = puu.lev
+		var ala := h * 0.03
+		var yla := h * 0.73
+		var kr := lev * (yla - y) / (yla - ala)
+		var vari: Color = PUU_VARIT.kuusi
+		B.mesh(tynka, B.cyl(kr, lev, y - ala - 0.4, 9), Vector3(0, (y + ala - 0.4) * 0.5, 0), vari)
+		B.mesh(latva, B.cyl(0.0, kr, yla - y, 9), Vector3(0, (yla - y) * 0.5, 0), vari)
+		B.mesh(latva, B.cyl(0.0, lev * 0.62, h * 0.45, 9), Vector3(0, h * 0.74 - y, 0), vari)
+		B.mesh(latva, B.cyl(sade_y * 0.9, sade_y, 0.8, 7), Vector3(0, -0.2, 0), kuori)
+	else:
+		B.mesh(latva, B.cyl(0.11 * paks, sade_y, h - y, 7), Vector3(0, (h - y) * 0.5, 0), kuori)
+	for k in 5:  # vaaleat sälöt katkeamiskohdassa
+		var a := TAU * k / 5.0
+		var ero := Vector3(cos(a), 0, sin(a)) * sade_y * 0.6
+		var pit := rng.randf_range(0.25, 0.7)
+		B.mesh(tynka, B.cyl(0.0, sade_y * 0.42, pit, 4), ero + Vector3(0, y + pit * 0.45, 0), puuaines)
+		B.mesh(latva, B.cyl(sade_y * 0.42, 0.0, pit, 4), ero - Vector3(0, pit * 0.45, 0), puuaines)
+	B.merge(latva)
+	B.merge(tynka)
+	var pois := Vector3(p.x - at.x, 0, p.z - at.z)
+	pois = pois.normalized() if pois.length() > 0.05 else Vector3.RIGHT
+	pois = pois.rotated(Vector3.UP, rng.randf_range(-0.35, 0.35))
+	for k in 6:
+		_debris_piece(latva.position, Vector3(0.05, rng.randf_range(0.2, 0.6), 0.05), puuaines,
+			pois.rotated(Vector3.UP, rng.randf_range(-1.2, 1.2)) * rng.randf_range(2.0, 8.0) + Vector3(0, rng.randf_range(2.0, 7.0), 0), 4.0)
+	_puff(latva.position, Color(0.42, 0.37, 0.28, 0.7), 0.7, 1.4, 1.6, Vector3(0, 0.6, 0))
+	# Latva kääntyy nurin ja sen tyvi putoaa tyngän viereen; lopussa runko makaa maan pinnan suuntaisena.
+	var tyvi := p + pois * 0.9
+	tyvi.y = _h(tyvi.x, tyvi.z) + sade_y
+	var karki := tyvi + pois * (h - y)
+	var kulma := PI / 2.0 - atan2(_h(karki.x, karki.z) + 0.5 - tyvi.y, h - y)  # latvus jää hieman koholle
+	var akseli := Vector3.UP.cross(pois).normalized()
+	var alku := latva.position
+	var tw := latva.create_tween()
+	tw.tween_method(func(k: float) -> void:
+		latva.basis = Basis(akseli, kulma * k)
+		var q := alku.lerp(tyvi, k)
+		q.y = lerpf(alku.y, tyvi.y, k * k)  # tyvi putoaa vasta, kun latva on jo kallellaan
+		latva.position = q, 0.0, 1.0, 0.9 + (h - y) * 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void: _puff(karki + Vector3(0, 0.4, 0), Color(0.45, 0.4, 0.32, 0.6), 0.9, 1.6, 2.0, Vector3(0, 0.5, 0)))
 
 
 ## Bensatynnyri: punainen tynnyri, keltainen vyö ja musta palava-merkki kyljessä. Osuma sytyttää bensaroihun
@@ -3038,6 +3334,7 @@ func _bensatynnyri(parent: Node3D, pos: Vector3, kallellaan := false) -> MeshIns
 ## Bensaroihu: tulipallo, musta savupatsas ja painevalo, joka kaataa hahmot ja pirstaloi lähellä olevat osat
 ## (ketjureaktio tynnyristä toiseen, enintään ROIHU_KETJU askelta).
 const ROIHU_KETJU := 3
+const PUU_R := 7.0  # kranaatti katkaisee puut tällä säteellä (m)
 var _roihu_syvyys := 0
 var _palavat: Array = []  # palavat kohteet: {"n", "t", "kesto", "seur"}
 
@@ -3092,6 +3389,10 @@ func _bensa_roihu(at: Vector3, teho := 1.0) -> void:
 				continue
 			var wo: WeakRef = weakref(osa)
 			_after(0.15 + d2 * 0.08, func() -> void: _sytyta(wo.get_ref(), rng.randf_range(8.0, 16.0)))
+		for aj: Dictionary in _props[target_i].ajoneuvot:  # palava bensa sytyttää viereisen ajoneuvon
+			if not aj.rikki and _ajoneuvon_etaisyys(aj, at) < 5.0 * teho:
+				_after(rng.randf_range(0.4, 1.0), func() -> void: _rajayta_ajoneuvo(aj, at))
+	_katko_puut(at, 4.0 * teho)
 	if _roihu_syvyys < ROIHU_KETJU:  # painevaikutus pirstaloi lähimmät esineet heti
 		_roihu_syvyys += 1
 		_after(0.25, func() -> void:
@@ -3128,7 +3429,8 @@ func _step_palot(delta: float) -> void:
 		if e.seur <= 0.0:
 			e.seur = rng.randf_range(0.1, 0.2) * maxf(1.0, _palavat.size() / 6.0)  # monta palavaa: harvemmin (partikkeleita rajallisesti)
 			var loppu := clampf(1.0 - e.t / maxf(1.0, e.kesto), 0.15, 1.0)  # liekki hiipuu loppua kohti
-			var p: Vector3 = n.global_position + Vector3(rng.randf_range(-0.3, 0.3), 0.35, rng.randf_range(-0.3, 0.3))
+			var koko: Vector2 = n.get_meta("palokoko", Vector2(0.3, 0.3))  # hylky palaa koko pituudeltaan
+			var p: Vector3 = n.global_position + (n.global_basis.orthonormalized() if n.has_meta("palokoko") else Basis()) * Vector3(rng.randf_range(-koko.x, koko.x), 0.35, rng.randf_range(-koko.y, koko.y))
 			_puff(p, Color(1.0, 0.62 - rng.randf() * 0.25, 0.12, 0.85 * loppu), 0.4 * loppu, 0.55, 2.2,
 				Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(2.2, 3.6), rng.randf_range(-0.6, 0.6)), true)
 			if rng.randf() < 0.5:
@@ -3305,6 +3607,7 @@ func _explosion(at: Vector3) -> void:
 	dec.size = Vector3(6.0, 3.0, 6.0)
 	dec.position = at
 	_stage.add_child(dec)
+	_katko_puut(at, PUU_R)
 	_hit_props(at, 9.0, 2)
 
 

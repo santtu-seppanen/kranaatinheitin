@@ -3,6 +3,9 @@ extends Node
 ## jumitu. Ajo: `godot ./ -- --lapipeli=johtaja` tai `--lapipeli=suuntaaja` (main.gd lisää tämän solmun).
 ## `--lapipeli=laskija --korjaa`: laskija aloittaa TJ:n ilmoituksesta ja korjaa TJ:n käskyjen mukaan.
 ##
+## Muunnelmat: `--kiikari` pitää kiikaria silmillä koko ajan, `--huti` ampuu aina ohi, `--katso` katsoo välinäytökset loppuun,
+## `--nopeus=3` nopeuttaa peliaikaa, `--rike` komentaa turvakulman ulkopuolelle (odotettu lopputulos on rike) ja `--uusi` pelaa heti perään toisen harjoituksen.
+##
 ## Testi ei pelaa hyvin: johtaja antaa komennot oikeassa järjestyksessä mutta ei korjaa tulta, joten maali
 ## loppuu laukauksiin (MAX_SHOTS). Tarkoitus on käydä läpi kaikki vaiheet: varustus, rooli, pystytys, kolme
 ## tulitehtävää cutsceneineen, ruodut ja tulos.
@@ -14,12 +17,16 @@ var main: Node
 var rooli := "johtaja"
 var vikoja := 0
 var kuvat := ""  # --kuvat=<kansio>: kuva jokaisesta vaiheesta ja mitalin kiinnityksestä
+var _pelattu := 0  # valmiiksi pelattuja harjoituksia (--uusi)
 var _nahdyt := {}  # vaiheet, joissa on käyty
 var _t0 := 0.0
 
 
 func _ready() -> void:
 	_t0 = Time.get_ticks_msec() / 1000.0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--nopeus="):
+			Engine.time_scale = a.substr(9).to_float()
 	_aja()
 
 
@@ -46,7 +53,10 @@ func _aja() -> void:
 		peli = _peli()
 		if peli == null:
 			continue
+		peli.set("auto", true)
 		var vaihe := String(peli.get("phase"))
+		if _lippu("kiikari"):
+			peli.set("_kiikari_hold", peli.get("role") == "johtaja" and vaihe in ["ammunta", "cutscene", "havainto"])
 		_nahdyt[vaihe] = int(_nahdyt.get(vaihe, 0)) + 1
 		if vaihe == viimeksi:
 			jumi += 1
@@ -70,8 +80,14 @@ func _aja() -> void:
 					return _lopeta()
 				await _komenna(peli)
 			"cutscene":
-				peli.call("skip_cutscene")
+				if not _lippu("katso"):
+					peli.call("skip_cutscene")
 			"suuntaus":
+				# Suuntaaja tekee työnsä tarkasti: rummut, putki ja kuplat käskyn mukaan, sitten vaiheen kuittaus.
+				for k: String in ["s", "e"]:
+					peli.set("dial_" + k, peli.get("ordered_" + k))
+					peli.set("tube_" + k, peli.get("ordered_" + k))
+				peli.set("tilt", 0.0)
 				peli.call("lay_confirm")
 			"ruotu", "loppuruotu":
 				# Ruodussa vääpeli puhuu ja kiinnittää mitalin omilla ajastimillaan: odotetaan rauhassa ja
@@ -81,9 +97,17 @@ func _aja() -> void:
 			"tulos":
 				print("TESTI tulos: arvosana %s, pisteet %.0f, mitali '%s', kaatuneita %d/18" % [peli.call("grade"),
 					peli.call("score"), peli.get("_mitali"), _kaatuneet(peli)])
+				_pelattu += 1
+				if _lippu("uusi") and _pelattu < 2:  # tulosruudusta uuteen harjoitukseen
+					peli.call("advance")
+					_t0 = Time.get_ticks_msec() / 1000.0
+					continue
 				return _lopeta()
 			"rike":
-				_vika("harjoitus keskeytyi rikkeeseen: " + String(peli.get("_rike")))
+				if _lippu("rike"):
+					print("TESTI rike kuten pitää: %s, arvosana %s" % [peli.get("_rike"), peli.call("grade")])
+				else:
+					_vika("harjoitus keskeytyi rikkeeseen: " + String(peli.get("_rike")))
 				return _lopeta()
 			_:
 				peli.call("advance")
@@ -129,11 +153,15 @@ func _komenna(peli: Node) -> void:
 	# Komento vihkosta (anna_komento), sitten Enter: korjaus väärin toistettuun tai VALMIIN jälkeen tuli.
 	if not peli.get("_annettu"):
 		var maali: Dictionary = G.TARGETS[int(peli.get("target_i"))]
-		peli.set("val_s", float(maali.s))
+		peli.set("val_s", 2600.0 if _lippu("rike") else (float(maali.s) + (100.0 if _lippu("huti") else 0.0)))
 		peli.set("val_e", roundf(G.e_for(float(maali.r), int(peli.get("val_p"))) / 10.0) * 10.0)
 		peli.call("anna_komento")
 	else:
 		peli.call("johtaja_enter")
+
+
+func _lippu(nimi: String) -> bool:
+	return "--" + nimi in OS.get_cmdline_user_args()
 
 
 ## Kaatuneet hahmomaalit kaikissa maaleissa (18 = kaikki).
@@ -170,6 +198,8 @@ func _lopeta() -> void:
 	var pakolliset := ["varustus", "taso", "rooli", "pystytys", "kasky", "ammunta", "cutscene", "ruotu", "loppuruotu", "tulos"]
 	if "--vaikea" in OS.get_cmdline_user_args():
 		pakolliset.erase("cutscene")
+	if _lippu("rike"):
+		pakolliset = ["varustus", "taso", "rooli", "pystytys", "kasky", "rike"]
 	for pakollinen in pakolliset:
 		if not _nahdyt.has(pakollinen):
 			_vika("vaihe '%s' jäi käymättä" % pakollinen)
