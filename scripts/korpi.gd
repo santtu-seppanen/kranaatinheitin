@@ -1,5 +1,5 @@
 extends RefCounted
-## Maalialueiden korpikuusikko: neulaskarikkeen ruskea maa, sammalmättäät ja vanhat juoksuhaudat, paljaat rungot kuivine
+## Maalialueiden ja heitinaseman korpikuusikko: neulaskarikkeen ruskea maa, sammalmättäät ja vanhat juoksuhaudat, paljaat rungot kuivine
 ## oksineen ja risut. Kaikki koordinaatit ovat maalin omia: origo ryhmän keskellä, +Z kohti heitintä.
 ##
 ## Mättäät ja hautojen vallit ovat pelkkää kohokuviota maaston (_h) päällä, joten poteron ja ajoneuvon kohdalla maa pysyy
@@ -69,22 +69,43 @@ static func kohouma(p: Vector2) -> float:
 	return h * paino * (0.45 if p.y > 10.0 else 1.0) * (0.3 if tj_linjalla(p) else 1.0)
 
 
-static func _vari(p: Vector2, nousu: float) -> Color:
+## Heitinaseman kohokuvio (p maailmassa, -Z = maali): tasaista aseman ympärillä, ruodussa ja laskijan luona sekä
+## edessä, jossa ovat suuntalaatan ja apukepin näkölinja.
+static func _paino_asema(p: Vector2) -> float:
+	var w := smoothstep(12.0, 17.0, p.length()) * (1.0 - smoothstep(SADE - 9.0, SADE - 1.0, p.length()))
+	return w * smoothstep(0.75, 1.1, absf(atan2(p.x, -p.y)))
+
+
+static func kohouma_asema(p: Vector2) -> float:
+	var paino := _paino_asema(p)
+	if paino <= 0.0:
+		return 0.0
+	var d := _haudan_etaisyys(p)
+	var valli := smoothstep(0.5, 1.2, d) * (1.0 - smoothstep(1.4, 3.0, d))
+	return (maxf(0.0, _mattaat.get_noise_2d(p.x, p.y) + 0.05) * 1.5 * smoothstep(0.6, 2.2, d) + valli * 0.75) * paino
+
+
+static func _vari(p: Vector2, nousu: float, paino: float) -> Color:
 	var laikku := _laikut.get_noise_2d(p.x, p.y)
 	var rae := _rae.get_noise_2d(p.x, p.y)
 	var col := KARIKE.lerp(KARIKE_VAALEA, clampf(0.5 + rae * 1.2, 0.0, 1.0))
 	var sammal := SAMMAL.lerp(SAMMAL_VAALEA, clampf(0.5 + _laikut.get_noise_2d(p.y * 2.3, p.x * 2.3) * 1.4 + rae * 0.5, 0.0, 1.0))
 	col = col.lerp(sammal, clampf(smoothstep(-0.05, 0.25, laikku + rae * 0.18) + smoothstep(0.15, 0.6, nousu), 0.0, 1.0))
 	var d := _haudan_etaisyys(p)
-	col = col.lerp(MULTA, (1.0 - smoothstep(0.5, 1.3, d)) * _paino(p))
+	col = col.lerp(MULTA, (1.0 - smoothstep(0.5, 1.3, d)) * paino)
 	# Poterossa tallattu karike.
 	col = col.lerp(KARIKE_VAALEA.darkened(0.08), (1.0 - smoothstep(5.0, 9.0, p.length() + laikku * 4.0)) * 0.7)
 	col = col.darkened(clampf(-rae * 0.35, 0.0, 0.22))
 	return col.lerp(REUNA, smoothstep(SADE - 12.0, SADE - 1.0, p.length()))
 
 
+## Maaston väri pisteessä p (maalin tai aseman koordinaatit); nousu nostaa sammaleen osuutta kuten mättäillä.
+static func vari(p: Vector2, nousu: float, asema: bool) -> Color:
+	return _vari(p, nousu, _paino_asema(p) if asema else _paino(p))
+
+
 ## Maalialueen maa yhtenä verkkona juuren koordinaateissa. korkeus: maaston korkeus maailman pisteessä (x, z).
-static func maa(juuri: Node3D, korkeus: Callable) -> MeshInstance3D:
+static func maa(juuri: Node3D, korkeus: Callable, asema := false, kumpareet: Array = []) -> MeshInstance3D:
 	var n := int(SADE * 2.0 / RUUTU) + 1
 	var verts := PackedVector3Array()
 	var cols := PackedColorArray()
@@ -98,11 +119,15 @@ static func maa(juuri: Node3D, korkeus: Callable) -> MeshInstance3D:
 		for i in n:
 			var p := Vector2(-SADE + i * RUUTU, -SADE + j * RUUTU)
 			var w := juuri.to_global(Vector3(p.x, 0, p.y))
-			var nousu := kohouma(p)
+			var nousu := kohouma_asema(p) if asema else kohouma(p)
+			# Asemalla hahmot seisovat maan tasossa: verkko aivan sen pinnassa, kauempana tavalliseen tapaan ylempänä.
+			var nosto := lerpf(0.012, NOSTO, smoothstep(22.0, 34.0, p.length())) if asema else NOSTO
+			for m: Vector4 in kumpareet:  # kumpareiden juurella karkea maasto kulkee käyrän yläpuolella
+				nosto = maxf(nosto, lerpf(NOSTO * 1.6, 0.012, smoothstep(m.w - 0.5, m.w + 2.5, p.distance_to(Vector2(m.x, m.y)))))
 			var k := j * n + i
-			ys[k] = float(korkeus.call(w.x, w.z)) + nousu + NOSTO - juuri.global_position.y
+			ys[k] = float(korkeus.call(w.x, w.z)) + nousu + nosto - juuri.global_position.y
 			verts[k] = Vector3(p.x, ys[k], p.y)
-			cols[k] = _vari(p, nousu)
+			cols[k] = _vari(p, nousu, _paino_asema(p) if asema else _paino(p))
 	for j in n:
 		for i in n:
 			var dx := (ys[j * n + mini(i + 1, n - 1)] - ys[j * n + maxi(i - 1, 0)]) / (2.0 * RUUTU)

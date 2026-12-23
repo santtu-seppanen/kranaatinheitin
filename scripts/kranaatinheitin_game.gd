@@ -44,7 +44,12 @@ const HIT_R := 15.0  # maalialue (m): tätä lähempänä tehoammunta (hahmot ka
 ## raja on väljä: osumien pitää näkyä, vaikka ryhmä jää silloin kuvassa pienemmäksi. Vain täysin hakoteille mennyt
 ## laukaus rajataan pois, ettei ryhmä katoa pisteeksi.
 const MAALI_KAUKO := 150.0
-const MAX_SHOTS := 5  # kranaatteja tulitehtävää kohden
+const MAX_SHOTS := 5  # kranaatteja tulitehtävää kohden (joukkueen isku ei kuulu tähän)
+## Joukkueen isku: 18 kranaattia putkea kohti minuutissa. 17 ammutaan pikatulena ja viimeinen yhteislaukauksena
+## johtajan käskystä.
+const ISKU_N := 18
+const ISKU_VALI := 3.0  # pikatulen laukausväli (s)
+const ISKU_VIIMEINEN := 54.0  # viimeisen kranaatin käsky (s iskun alusta)
 const HAJONTA_MATKA := 8.0  # tehoammunnan (2+ kranaattia) satunnaishajonta: etäisyys (m) ja sivu (piirua), keskihajonta
 const HAJONTA_SIVU := 3.0
 var hajonta := 1.0  # satunnaishajonnan kerroin (testit: 0)
@@ -90,9 +95,10 @@ const PARTS := [
 	["nelja", "NELJÄ KERTAA AMPUKAA!", "lataus"],
 	["viisi", "VIISI KERTAA AMPUKAA!", "lataus"],
 	["tuli", "HUOMIO, TULTA!", "laukaisu"],
+	["isku", "ISKU, AMPUKAA!", "lataus"],
 ]
 const ORDER := ["varoitus", "ammus", "suunta", "korotus", "lataus", "laukaisu"]
-const ROUNDS_OF := {"kerta": 1, "kaksi": 2, "kolme": 3, "nelja": 4, "viisi": 5}
+const ROUNDS_OF := {"kerta": 1, "kaksi": 2, "kolme": 3, "nelja": 4, "viisi": 5, "isku": ISKU_N}
 const LATAUS_IDS := ["kerta", "kaksi", "kolme", "nelja", "viisi"]
 ## Kiinnityspiste: suuntalaatta (ampumahiihtotaulun kaltainen levy, viisi mustaa palloa) ja apukeppi heittimen edessä (-Z),
 ## jolloin sivun peruslukema on 30-00 (takana johtaja joutuisi lisäämään sivulukemiin 3000 piirua). Etäisyydet
@@ -246,6 +252,8 @@ var _teho := false
 var _haarukka := 0  # laukauksia ennen ensimmäistä osumaa (pisteytys: tehoammunnan kranaatit eivät ole virhe)
 var _hit := false  # maali haarukassa
 var _shots := 0
+var _isku_alku := -1  # laukaukset ennen iskua (-1 = tässä tehtävässä ei ole ammuttu iskua)
+var _sarja_id := 0  # ohitettu sarja: sen ajastetut laukaukset eivät enää tapahdu
 var _tt := 0.0  # aika maalilla
 var _order_err := 0
 var _impacts: Array = []  # tämän maalin osumat (paikka)
@@ -401,6 +409,7 @@ func _build_world() -> void:
 	sun.directional_shadow_max_distance = 40.0
 	_stage.add_child(sun)
 	_build_ground()
+	Korpi.maa(_stage, _h, true, KUMPAREET)
 	_aika("  maasto")
 	var floor_body := StaticBody3D.new()  # heitinaseman maa (läpimenotarkistus: jalat ja polvet)
 	floor_body.collision_layer = GROUND_LAYER
@@ -538,6 +547,8 @@ static func koro_words(e: float) -> String:
 
 
 static func lataus_words(n: int, p: int) -> String:
+	if n >= ISKU_N:
+		return "Lataan iskun %s" % PANOS_ORD[clampi(p, 0, PANOS_MAX)]
 	return "Lataan %s %s" % [["kerran", "kaksi kertaa", "kolme kertaa", "neljä kertaa", "viisi kertaa"][clampi(n, 1, 5) - 1], PANOS_ORD[clampi(p, 0, PANOS_MAX)]]
 
 
@@ -555,6 +566,13 @@ static func ground_at(s: float, r: float) -> Vector3:
 static func _axis(v: float, n: int, near: float, far: float) -> float:
 	var t := float(v) / n
 	return signf(t) * (absf(t) * near + pow(absf(t), 3.0) * far)
+
+
+## Kuusikoiden keskipisteet (x, z): heitinasema ja maalit.
+static func _korpien_keskukset() -> Array:
+	return [Vector2.ZERO] + TARGETS.map(func(m: Dictionary) -> Vector2:
+		var d := _dir(m.s) * float(m.r)
+		return Vector2(d.x, d.z))
 
 
 ## Maasto yhtenä indeksoituna verkkona: ruudukon kärjet lasketaan kerran (129 x 129) ja kolmiot viittaavat niihin.
@@ -599,9 +617,8 @@ func _build_ground() -> void:
 			var col := Color(0.36, 0.44, 0.2).lerp(Color(0.48, 0.47, 0.25), g)
 			col = col.lerp(Color(0.42, 0.36, 0.24).lerp(Color(0.3, 0.38, 0.18), g), heath * 0.7)  # kanerva ja varvikko rinteessä
 			col = col.lerp(Color(0.58, 0.5, 0.36), clampf((6.0 - p.length()) / 3.0, 0.0, 1.0))  # tallattu hiekka kuopassa
-			for m: Dictionary in TARGETS:
-				var d := _dir(m.s) * float(m.r)
-				col = col.lerp(Korpi.REUNA, 1.0 - smoothstep(Korpi.SADE, Korpi.SADE + 40.0, p.distance_to(Vector2(d.x, d.z))))
+			for c: Vector2 in _korpien_keskukset():
+				col = col.lerp(Korpi.REUNA, 1.0 - smoothstep(Korpi.SADE, Korpi.SADE + 40.0, p.distance_to(c)))
 			var k := zi * w + xi
 			verts[k] = Vector3(p.x, hs[k], p.y)
 			norms[k] = Vector3(-nx, 2.0, -nz).normalized()
@@ -674,16 +691,9 @@ const MAAMERKKI_Z := -11.8  # maamerkki poteron kulkuaukon takana
 ## seuraa rinteen maastoa ja aukko on maalin takana (-Z, heittimestä poispäin).
 func _rakenna_valli(juuri: Node3D = null, sade := VALLI_R) -> void:
 	# Poikkileikkaus: [säteen siirtymä harjasta, korkeuskerroin, väri]
-	var hiekka := Color(0.6, 0.52, 0.36)
-	var turve := Color(0.4, 0.46, 0.25)
-	var nurmi := Color(0.45, 0.55, 0.28)
-	var prof := [[-0.55, 0.0, hiekka], [-0.28, 0.62, hiekka], [-0.1, 0.95, turve], [0.12, 1.0, nurmi], [0.45, 0.7, nurmi],
-		[0.75, 0.25, nurmi], [1.1, 0.0, nurmi]]
-	if juuri != null:  # vihollisen potero metsässä: multaa ja sammalta
-		hiekka = Korpi.KARIKE
-		turve = Korpi.KARIKE_VAALEA.lerp(Korpi.SAMMAL, 0.5)
-		nurmi = Korpi.SAMMAL
-	var seg := 96
+	# Poikkileikkaus: [etäisyys harjan keskisäteestä, korkeus osuutena]. Väri tulee maastosta (korpi.gd), sama kuin ympärillä.
+	var prof := [[-0.55, 0.0], [-0.42, 0.32], [-0.28, 0.62], [-0.1, 0.95], [0.12, 1.0], [0.45, 0.7], [0.75, 0.25], [1.1, 0.0]]
+	var seg := 160
 	var takakulma := PI * 0.5 if juuri == null else -PI * 0.5
 	var verts := PackedVector3Array()
 	var cols := PackedColorArray()
@@ -705,7 +715,7 @@ func _rakenna_valli(juuri: Node3D = null, sade := VALLI_R) -> void:
 				var w := juuri.to_global(p)
 				p.y += _h(w.x, w.z) - juuri.position.y
 			verts.append(p)
-			cols.append((pr[2] as Color).darkened(0.05 * sin(a * 9.0) + 0.04))
+			cols.append(Korpi.vari(Vector2(p.x, p.z), float(pr[1]) * korkeus, juuri == null))
 		rivit += 1
 	var n := prof.size()
 	for i in rivit - 1:
@@ -840,22 +850,8 @@ func _build_forest() -> void:
 		var a := r.randf() * TAU
 		var d := r.randf_range(9.0, 32.0) if lahi else lerpf(14.0, 1150.0, pow(r.randf(), 1.5))
 		var p := Vector3(sin(a) * d, 0, -cos(a) * d)
-		var ang := absf(wrapf(a, -PI, PI))
-		if ang < 0.42 and d > 6.0:
-			continue  # ampumasektori ja avoin rinne
-		if d < 60.0:  # heitinaseman puut sivuilla ja takana, ei kameroiden edessä eikä takaa oikealta katsovien kameroiden tiellä
-			var kulma := rad_to_deg(atan2(p.x, p.z))
-			var taakse_ok := p.z >= 4.0 and absf(kulma - 25.0) >= 45.0 and d >= 8.0  # ei takaa oikealta katsovien kameroiden kuvassa
-			var eteen_ok := d >= 18.0 and ang > 0.75  # aseman reunat edessä sivuilla, kaukana sektorista
-			var sivu_ok := d >= 10.0 and ang > 0.9 and ang < 2.3 and absf(p.x) >= 9.0  # aseman sivuilla
-			if not (taakse_ok or eteen_ok or sivu_ok):
-				continue
-		if p.distance_to(Vector3(-5.5, 0, 3.0)) < 4.5:
-			continue  # laskijan ja harjoituksen johtajan paikka
-		if absf(p.x) < 6.0 and p.z > 3.0 and p.z < 11.0:
-			continue  # ruotu aseman takana
-		if p.z < 0.0 and absf(p.x - p.z * 0.03) < 3.5 and -p.z < LAATTA_D + 8.0:
-			continue  # kollimaattorin näkölinja suuntalaattaan (edessä)
+		if not _puulle_tilaa(a, p):
+			continue
 		if _tien_etaisyys(Vector2(p.x, p.z)) < 5.0 or jarvessa(p.x, p.z):
 			continue
 		if TARGETS.any(func(m: Dictionary) -> bool: return p.distance_to(_dir(m.s) * float(m.r)) < Korpi.SADE):
@@ -866,7 +862,11 @@ func _build_forest() -> void:
 			continue
 		p.y = _h(p.x, p.z)
 		puita += 1
-		_lisaa_puu(osat, r, r.randf(), p)
+		if Vector2(p.x, p.z).length() < Korpi.SADE:
+			_lisaa_honka(osat, r, p + Vector3(0, Korpi.kohouma_asema(Vector2(p.x, p.z)), 0), false)
+		else:
+			_lisaa_puu(osat, r, r.randf(), p)
+	_aseman_puut(osat)
 	_maalien_puut(osat)
 	var runko := B.cyl(0.11, 0.17, 1.0, 7)
 	var latva := B.sphere(1.0, 10)
@@ -881,6 +881,46 @@ func _build_forest() -> void:
 	for avain: String in osat:
 		var m: Mesh = latva if avain.ends_with("latva") else (kartio if avain == "kuusi" else runko)
 		_puu_mm[avain] = _monista(m, osat[avain], B.mat(PUU_VARIT[avain]))
+
+
+## Saako kohtaan p (suunta a edestä) puun heitinaseman puolesta: sektori, kamerat, ruotu, laskija ja näkölinja vapaina.
+func _puulle_tilaa(a: float, p: Vector3) -> bool:
+	var d := Vector2(p.x, p.z).length()
+	var ang := absf(wrapf(a, -PI, PI))
+	if ang < 0.42 and d > 6.0:
+		return false  # ampumasektori ja avoin rinne
+	if d < 60.0:  # heitinaseman puut sivuilla ja takana, ei kameroiden edessä eikä takaa oikealta katsovien kameroiden tiellä
+		var kulma := rad_to_deg(atan2(p.x, p.z))
+		var taakse_ok := p.z >= 4.0 and absf(kulma - 25.0) >= 45.0 and d >= 8.0  # ei takaa oikealta katsovien kameroiden kuvassa
+		var eteen_ok := d >= 18.0 and ang > 0.75  # aseman reunat edessä sivuilla, kaukana sektorista
+		var sivu_ok := d >= 10.0 and ang > 0.9 and ang < 2.3 and absf(p.x) >= 9.0  # aseman sivuilla
+		if not (taakse_ok or eteen_ok or sivu_ok):
+			return false
+	if p.distance_to(Vector3(-5.5, 0, 3.0)) < 4.5:
+		return false  # laskijan ja harjoituksen johtajan paikka
+	if absf(p.x) < 6.0 and p.z > 3.0 and p.z < 11.0:
+		return false  # ruotu aseman takana
+	if p.z < 0.0 and absf(p.x - p.z * 0.03) < 3.5 and -p.z < LAATTA_D + 8.0:
+		return false  # kollimaattorin näkölinja suuntalaattaan (edessä)
+	return true
+
+
+## Heitinaseman kuusikko: tiheämpää kuin yleismetsä, ohuita riukuja joukossa.
+func _aseman_puut(osat: Dictionary) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 5201
+	var paikat: Array = []
+	for yritys in 1400:
+		if paikat.size() >= MAALIN_PUITA:
+			break
+		var a := r.randf() * TAU
+		var d := r.randf_range(9.0, Korpi.SADE)
+		var p := Vector3(sin(a) * d, 0, -cos(a) * d)
+		if not _puulle_tilaa(a, p) or paikat.any(func(q: Vector3) -> bool: return q.distance_to(p) < 2.4):
+			continue
+		paikat.append(p)
+		p.y = _h(p.x, p.z) + Korpi.kohouma_asema(Vector2(p.x, p.z))
+		_lisaa_honka(osat, r, p, r.randf() < 0.25)
 
 
 ## Sama verkko monessa paikassa yhtenä piirtokutsuna (MultiMesh), lavastukseen lisättynä.
@@ -1074,6 +1114,21 @@ func _build_yksityiskohdat() -> void:
 				var xf := _maahan(juuri.to_global(l), r.randf() * TAU, r.randf_range(t[4], t[5]))
 				xf.origin.y += Korpi.kohouma(Vector2(l.x, l.z)) + Korpi.NOSTO
 				paikat.append(xf)
+		var asemalle := int(t[1]) if laji != "kuoppa" else 0  # ei vanhoja kuoppia omaan asemaan
+		for yritys in asemalle * 6:
+			if asemalle <= 0:
+				break
+			var a := r.randf() * TAU
+			var p := Vector3(cos(a), 0, sin(a)) * float(t[2]) * sqrt(r.randf())
+			var d := Vector2(p.x, p.z).length()
+			# Lähellä asemaa vain heinää ja risua vallin ulkopuolella; muu pysyy kauempana eikä näkölinjoilla.
+			if d < (5.5 if laji in ["heina", "risu"] else 13.0) or (absf(atan2(p.x, -p.z)) < 0.42 and laji != "heina") \
+					or (absf(p.x) < 7.0 and p.z > 2.0 and p.z < 12.0) or p.distance_to(Vector3(-5.2, 0, 2.6)) < 2.0:
+				continue
+			asemalle -= 1
+			var xf := _maahan(p, r.randf() * TAU, r.randf_range(t[4], t[5]))
+			xf.origin.y += Korpi.kohouma_asema(Vector2(p.x, p.z)) + 0.012
+			paikat.append(xf)
 		var mm := _monista(t[0], paikat, B.vcol_srgb_mat())
 		if laji in ["kivi", "kanto"]:
 			for xf: Transform3D in paikat:
@@ -1404,20 +1459,25 @@ func _build_laatta() -> void:
 	_laatta.position = Vector3(at.x, 0, at.z)
 	_laatta.rotation.y = LAATTA_YAW  # levyn etupuoli (+Z) kohti heitintä
 	var cy := LAATTA_Y
-	B.mesh(_laatta, B.boxm(Vector3(1.42, 0.5, 0.04)), Vector3(0, cy, -0.03), Color(0.1, 0.11, 0.1))  # kehys
-	B.mesh(_laatta, B.boxm(Vector3(1.32, 0.4, 0.03)), Vector3(0, cy, -0.01), Color(0.95, 0.95, 0.92))
-	B.mesh(_laatta, B.boxm(Vector3(1.32, 0.05, 0.032)), Vector3(0, cy + 0.175, -0.008), Color(1.0, 1.0, 0.98))  # vaalea yläreuna
-	B.mesh(_laatta, B.boxm(Vector3(1.32, 0.05, 0.032)), Vector3(0, cy - 0.175, -0.008), Color(0.78, 0.78, 0.74))  # tumma alareuna
+	var levy := Node3D.new()  # kiinnitetään seipääseen asemaanajossa
+	levy.name = "levy"
+	_laatta.add_child(levy)
+	B.mesh(levy, B.boxm(Vector3(1.42, 0.5, 0.04)), Vector3(0, cy, -0.03), Color(0.1, 0.11, 0.1))  # kehys
+	B.mesh(levy, B.boxm(Vector3(1.32, 0.4, 0.03)), Vector3(0, cy, -0.01), Color(0.95, 0.95, 0.92))
+	B.mesh(levy, B.boxm(Vector3(1.32, 0.05, 0.032)), Vector3(0, cy + 0.175, -0.008), Color(1.0, 1.0, 0.98))  # vaalea yläreuna
+	B.mesh(levy, B.boxm(Vector3(1.32, 0.05, 0.032)), Vector3(0, cy - 0.175, -0.008), Color(0.78, 0.78, 0.74))  # tumma alareuna
 	for i in 5:
 		var x := (i - 2) * 0.25
-		var ball := B.mesh(_laatta, B.cyl(0.09, 0.09, 0.012, 24), Vector3(x, cy, 0.01), Color(0.04, 0.04, 0.04))
+		var ball := B.mesh(levy, B.cyl(0.09, 0.09, 0.012, 24), Vector3(x, cy, 0.01), Color(0.04, 0.04, 0.04))
 		ball.rotation.x = PI / 2.0
-		var glint := B.mesh(_laatta, B.cyl(0.02, 0.02, 0.004, 10), Vector3(x - 0.035, cy + 0.04, 0.018), Color(0.3, 0.3, 0.3))
+		var glint := B.mesh(levy, B.cyl(0.02, 0.02, 0.004, 10), Vector3(x - 0.035, cy + 0.04, 0.018), Color(0.3, 0.3, 0.3))
 		glint.rotation.x = PI / 2.0
-	B.mesh(_laatta, B.boxm(Vector3(0.03, 0.1, 0.034)), Vector3(0, cy + 0.27, -0.008), Color(0.85, 0.1, 0.08))  # keskusta-merkki
-	B.mesh(_laatta, B.boxm(Vector3(0.03, 0.06, 0.034)), Vector3(0, cy - 0.26, -0.008), Color(0.85, 0.1, 0.08))
-	for sx in [-0.6, 0.6]:
-		B.mesh(_laatta, B.boxm(Vector3(0.06, cy, 0.06)), Vector3(sx, cy * 0.5 - 0.1, -0.06), Color(0.42, 0.32, 0.2))
+	B.mesh(levy, B.boxm(Vector3(0.03, 0.1, 0.034)), Vector3(0, cy + 0.27, -0.008), Color(0.85, 0.1, 0.08))  # keskusta-merkki
+	B.mesh(levy, B.boxm(Vector3(0.03, 0.06, 0.034)), Vector3(0, cy - 0.26, -0.008), Color(0.85, 0.1, 0.08))
+	var seivas := Node3D.new()  # kiinnityspisteseiväs
+	seivas.name = "seivas"
+	_laatta.add_child(seivas)
+	B.mesh(seivas, B.boxm(Vector3(0.07, cy + 0.1, 0.06)), Vector3(0, (cy + 0.1) * 0.5 - 0.1, -0.07), Color(0.42, 0.32, 0.2))
 	_keppi = Node3D.new()
 	root.add_child(_keppi)
 	for k in 10:  # puna-valkoinen seiväs 2 m, kärki maassa
@@ -1606,7 +1666,7 @@ func _rakenna_ammuspoyta() -> void:
 
 
 func _paivita_ammuspoyta(otettu := 0) -> void:
-	var jaljella := kranaatteja_jaljella() - otettu
+	var jaljella := MAX_SHOTS if isku() else kranaatteja_jaljella() - otettu
 	for i in _poydan_kranaatit.size():
 		_poydan_kranaatit[i].visible = i < jaljella
 
@@ -1801,6 +1861,8 @@ func _pose_hands() -> void:
 			var out: Vector3 = right if lr == "_r" else -right  # kranaatin keskeltä tämän käden puolelle
 			_hand(lt, lr, mid + out * 0.041, -out, 1.0 if lr == "_r" else -1.0, fwd, PALM_GAP + 0.027)  # kaareva kylki: sormet eivät uppoa
 	var jo: Node3D = _people.get("johtaja")
+	if asemaan and not _asema.johtaja_tahtaa():
+		jo = null
 	if jo != null and jo.has_meta("kiikari"):
 		var bino: Node3D = jo.get_meta("kiikari")
 		var at: Vector3 = jo.bone_position("Head") + BINO_AT
@@ -2032,6 +2094,9 @@ func _read_input(delta: float) -> void:
 				_turn_dials(delta)  # suuntaaja: rummut käyvät jo käskyn kuuluessa
 				if Input.is_action_just_pressed("interact"):
 					repeat()
+		"ammunta":
+			if Input.is_action_just_pressed("interact"):
+				ohita_isku()
 		"suuntaus":
 			if role == "suuntaaja":
 				if _lay_step < 1:
@@ -2222,6 +2287,8 @@ func _start_target() -> void:
 	_kirja_nakyvissa = false
 	_impacts.clear()
 	_shots = 0
+	_isku_alku = -1
+	_rounds = 1
 	_tt = 0.0
 	_order_err = 0
 	_hit = false
@@ -2264,7 +2331,7 @@ func _begin_command() -> void:
 	_kentta = 0
 	if koord() and _shots > 0:  # tulitehtävässä jo ammuttu: TJ korjaa
 		_tj_korjaa()
-	val_n = mini(int(TARGETS[target_i].teho), kranaatteja_jaljella()) if _hit else 1  # haarukointi kerran, maalissa teho
+	val_n = _kaskyn_koko(int(TARGETS[target_i].teho))  # haarukointi kerran, maalissa teho (joukkueella isku)
 	# Vastin painuu laukauksissa: apukeppi ja laatta näkyvät kollimaattorista eri välein joka suuntauksessa.
 	var q := force_q if force_q != 0.0 else rng.randf_range(12.0, 24.0) * (1.0 if rng.randf() < 0.5 else -1.0)
 	_place_keppi(q)
@@ -2313,6 +2380,25 @@ func kranaatteja_jaljella() -> int:
 	return maxi(0, MAX_SHOTS - _shots)
 
 
+## Ammutaanko (tai ammuttiinko viimeksi) joukkueen iskua.
+func isku() -> bool:
+	return joukkue() and _rounds == ISKU_N
+
+
+## Valmis ampumiskomento: haarukointi kerran, maalissa tehoammunta (joukkueella isku).
+func _kaskyn_koko(teho: int) -> int:
+	if not _hit:
+		return 1
+	return ISKU_N if joukkue() else mini(teho, kranaatteja_jaljella())
+
+
+## Ampumiskomento sallituissa rajoissa: 1–5 jäljellä olevien mukaan, joukkueella myös isku.
+func _rajaa_n(n: int) -> int:
+	if joukkue() and (n >= ISKU_N or kranaatteja_jaljella() == 0):
+		return ISKU_N
+	return clampi(n, 1, maxi(1, kranaatteja_jaljella()))
+
+
 ## Painallus tai pohjassa pidetty toiminto: ensin kerran, sitten toistuen (Shift: heti ja nopeasti).
 func _painettu(a: String, delta: float) -> bool:
 	if not Input.is_action_pressed(a):
@@ -2352,7 +2438,13 @@ func _kirja_input(delta: float) -> void:
 		"korotus":
 			val_e = clampf(val_e + ax * (10.0 if Input.is_action_pressed("sprint") else 1.0), E_MIN, E_MAX)
 		"lataus":
-			val_n = clampi(val_n + ax, 1, maxi(1, kranaatteja_jaljella()))
+			var suurin := mini(5, maxi(1, kranaatteja_jaljella()))
+			if val_n == ISKU_N:
+				val_n = suurin if ax < 0 and kranaatteja_jaljella() > 0 else ISKU_N
+			elif ax > 0 and val_n >= suurin and joukkue():
+				val_n = ISKU_N
+			else:
+				val_n = _rajaa_n(val_n + ax)
 	Sfx.play("sot_naksu", -12.0, 1.1)
 
 
@@ -2375,7 +2467,7 @@ func johtaja_enter() -> void:
 func anna_komento() -> void:
 	if _annettu or role != "johtaja" or phase != "kasky":
 		return
-	val_n = clampi(val_n, 1, maxi(1, kranaatteja_jaljella()))
+	val_n = _rajaa_n(val_n)
 	var osat: Array[String] = ["varoitus"]
 	if not _vanhat or val_p != ordered_p:
 		osat.append("ammus")
@@ -2383,7 +2475,7 @@ func anna_komento() -> void:
 		osat.append("suunta")
 	if not _vanhat or absf(val_e - ordered_e) > 0.5:
 		osat.append("korotus")
-	osat.append(LATAUS_IDS[val_n - 1])
+	osat.append("isku" if val_n == ISKU_N else LATAUS_IDS[val_n - 1])
 	_kirja.append({"p": val_p, "s": val_s, "e": val_e, "n": val_n})
 	_annettu = true
 	_sarja_kesken = true
@@ -2674,7 +2766,7 @@ func _taso_enter() -> void:
 	val_p = _mittari_panos  # panos luetaan mittarilta (valittu sarake)
 	val_s = roundf(_varsi + _saakorj.x)  # ampuma-arvot = tasolta luetut + sääkorjaus
 	val_e = clampf(roundf(e_for(_varren_matka() + _saakorj.y, val_p)), E_MIN, E_MAX)  # 1 piiru: pienikään korjaus ei katoa pyöristykseen
-	val_n = mini(int(t.teho), kranaatteja_jaljella()) if _hit else 1
+	val_n = _kaskyn_koko(int(t.teho))
 	anna_komento()
 
 
@@ -2885,7 +2977,7 @@ func give(id: String) -> void:
 			_after(0.7, func() -> void: _say("suuntaaja", koro_line(ordered_e) + "!", 3.2))
 			_start_lay(1.0)
 		"lataus":
-			_rounds = mini(ROUNDS_OF[id], maxi(1, kranaatteja_jaljella()))  # ei enempää kuin kranaatteja on jäljellä
+			_rounds = ISKU_N if id == "isku" else mini(ROUNDS_OF[id], maxi(1, kranaatteja_jaljella()))  # enintään jäljellä olevat
 			_teho = _hit
 			_after(0.8, func() -> void: _say("lataaja", lataus_words(_rounds, ordered_p) + "!", 3.4))
 			if not _laying and not _valmis:  # ei uutta sivua eikä koroa: suuntaaja tarkistaa vanhat arvot ja kuplat
@@ -2935,7 +3027,7 @@ func _step_world(delta: float) -> void:
 		sight_e = dial_e  # korotuskupla on keskellä, kun putki on suuntaimeen asetetulla korolla
 		if phase == "suuntaus" and auto:
 			tilt *= exp(-2.0 * delta)  # heitin asettuu itsekseen (puoliintuu alle 0,4 s): kuplista ei tehdä numeroa
-	if phase in ["kasky", "suuntaus", "ammunta", "havainto"]:
+	if phase in ["kasky", "suuntaus", "ammunta", "havainto"] and not (phase == "ammunta" and isku()):
 		_tt += delta
 	if _laying and role == "johtaja":
 		_lay_t += delta
@@ -3136,10 +3228,10 @@ func _npc_command() -> void:
 		_queue.append(["suunta", suunta_line(new_s) + "!", "suuntaaja"])
 	if e_changed:
 		_queue.append(["korotus", koro_line(new_e) + "!", "suuntaaja"])
-	_rounds = mini(int(t.teho), maxi(1, kranaatteja_jaljella())) if _hit else 1
+	_rounds = maxi(1, _kaskyn_koko(int(t.teho)))
 	_teho = _hit
 	# Johtaja sanoo ensin vain sivun ja koron, odottaa suuntauksen ja tasauksen (VALMIS) ja sanoo vasta sitten lopun.
-	_queue_tail = [["lataus", PARTS[3 + _rounds][1], "lataaja"], ["laukaisu", "HUOMIO, TULTA!", "suuntaaja"]]
+	_queue_tail = [["lataus", _part_text("isku") if isku() else PARTS[3 + _rounds][1], "lataaja"], ["laukaisu", "HUOMIO, TULTA!", "suuntaaja"]]
 	ordered_s = new_s
 	ordered_e = new_e
 	_next_part(0.8)
@@ -3320,8 +3412,50 @@ func _try_fire() -> void:
 	_valmis = false
 	_vanhat = true
 	_series.clear()
+	_sarja_id += 1
+	if isku():
+		_isku_alku = _shots
+		_set_cam("wide")
+		_narrate("ISKU: %d kranaattia putkea kohti minuutissa, joukkueelta %d. %s ohittaa." % [ISKU_N, _sarjan_iskemat(),
+			Settings.cap("interact")], 8.0)
+		_say("johtaja", "ISKU, AM!", 3.0)
+		for n in ISKU_N - 1:
+			_after(n * ISKU_VALI, _load_and_fire.bind(false, _sarja_id))
+		var id := _sarja_id
+		_after(ISKU_VIIMEINEN, func() -> void:
+			if id == _sarja_id:
+				_say("johtaja", "TULTA!", 3.0))
+		_after(ISKU_VIIMEINEN, _load_and_fire.bind(true, _sarja_id))
+		return
 	for n in _rounds:
-		_after(n * 2.2, _load_and_fire.bind(n == _rounds - 1))
+		_after(n * 2.2, _load_and_fire.bind(n == _rounds - 1, _sarja_id))
+
+
+## Iskun ohitus: ampumatta olevat ja ilmassa olevat kranaatit merkitään saman tien maahan ja siirrytään iskemiin.
+func ohita_isku() -> void:
+	if phase != "ammunta" or not isku():
+		return
+	_sarja_id += 1
+	for fl: Array in _flying:
+		(fl[0] as Node3D).queue_free()
+	_flying.clear()
+	if _held != null:
+		_held.queue_free()
+		_held = null
+	(_people.lataaja as Node3D).clear_ik()
+	for nro: int in [1, OMA_RYHMA, 3]:
+		var paikka: Vector3 = MUUT_RYHMAT[nro][0] if MUUT_RYHMAT.has(nro) else Vector3.ZERO
+		var ammuttu := _series.filter(func(sr: Array) -> bool: return sr[4] == nro).size()
+		for i in ISKU_N - ammuttu:
+			var kasky := ground_at(ordered_s, range_of(ordered_e, ordered_p))
+			_series.append([_iskemapiste(ordered_s, range_of(ordered_e, ordered_p), paikka), _siirretty(kasky, paikka), false, false, nro])
+			if nro == OMA_RYHMA:
+				_shots += 1
+	for sr: Array in _series:
+		if not sr[2]:
+			sr[2] = true
+			_impacts.append(sr[0])
+	_start_cutscene()
 
 
 ## Joukkueen tietokoneen ohjaamat heitinryhmät: numero -> [paikka pelaajan ryhmästä (m), ennakko (s)]. Ne ovat kuvan
@@ -3346,8 +3480,8 @@ func ryhmien_tila() -> String:
 
 
 ## Muun heitinryhmän laukaus: lähtö kuuluu sivulta vaimeampana, iskemä lentoajan päästä.
-func _ryhma_ampuu(nro: int) -> void:
-	if _done or phase != "ammunta":
+func _ryhma_ampuu(nro: int, id: int) -> void:
+	if _done or phase != "ammunta" or id != _sarja_id:
 		return
 	var paikka: Vector3 = MUUT_RYHMAT[nro][0]
 	Sfx.play("krh_lahto", -10.0 if not _wear_muffs else -16.0, rng.randf_range(0.85, 0.95))
@@ -3389,8 +3523,8 @@ func _lampo_siirto(r: float) -> float:
 const VALUU := 0.4  # kranaatin valumisaika putkeen (s): päästöstä lähtöön
 
 
-func _load_and_fire(_last: bool) -> void:
-	if _done:
+func _load_and_fire(viimeinen: bool, id: int) -> void:
+	if _done or id != _sarja_id:
 		return
 	var am: Node3D = _people.ammusmies
 	am.play("Interact", 0.15)
@@ -3398,8 +3532,11 @@ func _load_and_fire(_last: bool) -> void:
 	var lt: Node3D = _people.lataaja
 	if joukkue():
 		for nro: int in MUUT_RYHMAT:
-			_after(1.8 + VALUU - float(MUUT_RYHMAT[nro][1]), _ryhma_ampuu.bind(nro))
+			var ennakko := 0.0 if viimeinen and isku() else float(MUUT_RYHMAT[nro][1])  # viimeinen yhteislaukauksena
+			_after(1.8 + VALUU - ennakko, _ryhma_ampuu.bind(nro, id))
 	_after(0.5, func() -> void:
+		if id != _sarja_id:
+			return
 		_paivita_ammuspoyta(1)  # lataaja otti kranaatin pöydältä (laukaus lasketaan vasta lähdössä)
 		_held = _round()
 		_stage.add_child(_held)
@@ -3410,6 +3547,8 @@ func _load_and_fire(_last: bool) -> void:
 		if _cam_mode != "lataus" and role == "johtaja" and _rounds == 1:
 			_set_cam("lataus"))
 	_after(1.8, func() -> void:  # lataaja päästää: kranaatti valuu putkeen ("suuih"), sitten lähtö ("pum")
+		if id != _sarja_id:
+			return
 		lt.clear_ik()
 		Sfx.play("krh_valuu", -3.0 if not _wear_muffs else -9.0, rng.randf_range(0.95, 1.05))
 		if _held != null:
@@ -3417,6 +3556,8 @@ func _load_and_fire(_last: bool) -> void:
 			var tw := _held.create_tween()
 			tw.tween_property(_held, "global_position", _held.global_position - d * (TUBE_L * 0.9), VALUU).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD))
 	_after(1.8 + VALUU, func() -> void:
+		if id != _sarja_id:
+			return
 		if _held != null:
 			_held.queue_free()
 			_held = null
@@ -3457,9 +3598,10 @@ func _shoot() -> void:
 	_flying.append([rnd, m, to, 0.0, FLIGHT, s_eff, r_eff])
 	_diag("KRH laukaus %d maali %d: suunta %.1f korotus %.1f panos %d kallistus %.1f -> osuma suunta %.1f, kantama %.1f m, paikka %s" % [
 		_shots, target_i + 1, tube_s, tube_e, ordered_p, tilt, s_eff, r_eff, to.snapped(Vector3.ONE * 0.1)])  # suunta ja kantama ennen hajontaa ja tuulta
-	_set_cam("lataus")  # pamaus putken suulta (suuliekki ja savu), sitten kranaatin perään
+	if not isku():  # iskussa kamera pysyy heitinasemalla
+		_set_cam("lataus")  # pamaus putken suulta (suuliekki ja savu), sitten kranaatin perään
 	_after(0.45, func() -> void:
-		if phase == "ammunta" and not _flying.is_empty():
+		if phase == "ammunta" and not isku() and not _flying.is_empty():
 			_set_cam("lento"))
 	_after(1.3, func() -> void:
 		_people.suuntaaja.play(_idle_anim("suuntaaja"), 0.3)
@@ -3476,7 +3618,7 @@ func _impact(at: Vector3) -> void:
 	_impacts.append(at)
 	var heti := maalialue_piilossa() or _kiikari_hold
 	if heti:
-		_explosion(at)
+		_explosion(at, isku())
 		_rajahdys_kaukaa(at)
 		_kaada_lahella(at)
 	var landed := 0
@@ -4078,7 +4220,8 @@ var _rajahdysvalo_tw: Tween
 static var _torus: TorusMesh
 
 
-func _explosion(at: Vector3) -> void:
+func _explosion(at: Vector3, kevyt := false) -> void:
+	var osa := 0.3 if kevyt else 1.0  # iskussa 54 räjähdystä peräkkäin: kustakin vain osa hiukkasista
 	_viholliset_pakenevat.call_deferred(at)  # kaatuneet ensin (_impact), sitten eloonjääneet pakenevat
 	if _rajahdysvalo == null:
 		_rajahdysvalo = OmniLight3D.new()
@@ -4100,7 +4243,7 @@ func _explosion(at: Vector3) -> void:
 	# (1) Välähdys
 	_fx(at + Vector3(0, 0.8, 0), Color(1.0, 0.97, 0.85), Color(1.0, 0.8, 0.4), 2.6, 0.09, 4.0, Vector3.ZERO, true)
 	# (2) Tulipallo: kuumat ytimet laajenevat, nousevat patsaana ja jäähtyvät oranssista punaiseksi; tumma ydin sisällä.
-	for k in 18:
+	for k in int(18 * osa):
 		var dir := Vector3(rng.randf_range(-1, 1), rng.randf_range(0.4, 1.6), rng.randf_range(-1, 1)).normalized()
 		_fx(at + Vector3(0, 0.8, 0) + dir * 0.6, Color(1.0, 0.58, 0.16), Color(0.7, 0.14, 0.02), rng.randf_range(1.0, 1.6), rng.randf_range(0.5, 1.0),
 			rng.randf_range(3.0, 4.8), dir * rng.randf_range(5.0, 10.0) + Vector3(0, 3.0, 0), true, 3.0, true, 0.5)
@@ -4112,7 +4255,7 @@ func _explosion(at: Vector3) -> void:
 			rng.randf_range(1.0, 1.6), rng.randf_range(1.5, 2.2), rng.randf_range(3.0, 4.0), Vector3(0, rng.randf_range(4.0, 7.0), 0), false, 1.5, false)
 	# (3) Multapatsas: tumma maa nousee kapeana, lähes pystysuorana patsaana (ei leveänä kartiona) ja vaalenee
 	# noustessaan. Iskemän tuntomerkki on kapea korkea patsas, ei matala pölypilvi.
-	for k in 16:
+	for k in int(16 * osa):
 		var a := rng.randf() * TAU
 		var lean := rng.randf_range(0.0, 0.16)
 		var dir := Vector3(cos(a) * lean, 1.0, sin(a) * lean).normalized()
@@ -4120,8 +4263,8 @@ func _explosion(at: Vector3) -> void:
 		_fx(at + Vector3(0, 0.3, 0), Color(tone * 1.1, tone * 0.9, tone * 0.7, 0.95), Color(0.5, 0.48, 0.45, 0.9), rng.randf_range(0.45, 0.8),
 			rng.randf_range(2.8, 4.4), rng.randf_range(2.2, 3.2), dir * rng.randf_range(16.0, 28.0) + wind * 0.3, false, 1.5, false)
 	# (4) Paineaalto: pölyrengas maata pitkin (nopea alku, vastus hidastaa) ja painerengas.
-	for k in 22:
-		var a := TAU * float(k) / 22.0 + rng.randf_range(-0.1, 0.1)
+	for k in int(22 * osa):
+		var a := TAU * float(k) / int(22 * osa) + rng.randf_range(-0.1, 0.1)
 		var d := Vector3(cos(a), 0.0, sin(a))
 		_fx(at + d * 0.8 + Vector3(0, 0.35, 0), Color(0.5, 0.43, 0.33, 0.8), Color(0.62, 0.6, 0.56, 0.6), rng.randf_range(0.6, 0.9),
 			rng.randf_range(1.8, 2.6), 2.4, d * rng.randf_range(13.0, 18.0) + Vector3(0, 0.4, 0), false, 3.2, false)
@@ -4144,32 +4287,32 @@ func _explosion(at: Vector3) -> void:
 	rt.tween_property(rm, "albedo_color:a", 0.0, 0.4)
 	rt.chain().tween_callback(ring.queue_free)
 	# (5) Kipinäviirut
-	for k in 26:
+	for k in int(26 * osa):
 		var a := rng.randf() * TAU
 		var sp := rng.randf_range(9.0, 22.0)
 		_streak(at + Vector3(0, 0.5, 0), Vector3(cos(a) * sp, rng.randf_range(6.0, 20.0), sin(a) * sp), rng.randf_range(0.5, 1.1))
 	# (6) Roskat: multakokkareet (joka neljännellä savuvana), puun ja pahvin lastut, metallisirpaleet.
-	for k in 30:
+	for k in int(30 * osa):
 		var a2 := rng.randf() * TAU
 		var sp := rng.randf_range(3.0, 13.0)
 		_debris_piece(at + Vector3(0, 0.3, 0), Vector3.ONE * rng.randf_range(0.08, 0.3), Color(0.28, 0.2, 0.12).lerp(Color(0.45, 0.43, 0.4), rng.randf() * 0.5),
 			Vector3(cos(a2) * sp, rng.randf_range(7.0, 17.0), sin(a2) * sp), 3.5)
 		if k % 4 == 0:
 			_debris[-1]["trail"] = 0.0
-	for k in 14:
+	for k in int(14 * osa):
 		var a3 := rng.randf() * TAU
 		var sp2 := rng.randf_range(4.0, 14.0)
 		_debris_piece(at + Vector3(0, 0.6, 0), Vector3(rng.randf_range(0.04, 0.1), rng.randf_range(0.2, 0.55), 0.02), Color(0.7, 0.55, 0.33).lerp(Color(0.85, 0.82, 0.7), rng.randf()),
 			Vector3(cos(a3) * sp2, rng.randf_range(5.0, 14.0), sin(a3) * sp2), 3.0)
-	for k in 16:  # metallisirpaleet: nopeita, matalia, tekevät tuhoa maahan osuessaan
+	for k in int(16 * osa):  # metallisirpaleet: nopeita, matalia, tekevät tuhoa maahan osuessaan
 		var a4 := rng.randf() * TAU
 		var sp3 := rng.randf_range(9.0, 24.0)
 		_debris_piece(at + Vector3(0, 0.4, 0), Vector3(0.14, 0.03, 0.06), Color(0.24, 0.24, 0.26), Vector3(cos(a4) * sp3, rng.randf_range(2.0, 9.0), sin(a4) * sp3), 2.4, true)
 	# (7) Savupatsas: kranaatin savu nousee kapeana, tiiviinä ja vaaleana pylväänä korkealle tulipallon yläpuolelle ja
 	# levenee vasta ylhäällä sieneksi; alaosa on vielä tulen valaisema. Pylväs ajautuu tuulessa ja jää näkymään
 	# tähystykseen. Aiemmin savu levisi heti sivuille matalaksi pilveksi, jolloin iskemää ei erottanut kauas.
-	for k in 14:
-		var korkeus := 1.0 + k * 1.15  # puskat pitkin pystysuoraa linjaa: alin heti, ylin patsaan nokassa
+	for k in (5 if kevyt else 14):
+		var korkeus := 1.0 + k * (3.0 if kevyt else 1.15)  # puskat pitkin pystysuoraa linjaa: alin heti, ylin patsaan nokassa
 		var leveys := 0.35 + k * 0.22  # pylväs kapenee alhaalla ja levenee ylöspäin
 		var a5 := rng.randf() * TAU
 		var sivu := Vector3(cos(a5), 0, sin(a5)) * rng.randf_range(0.0, leveys)
@@ -4177,7 +4320,7 @@ func _explosion(at: Vector3) -> void:
 		_fx(at + sivu + Vector3(0, korkeus, 0), Color(tone * 1.02, tone, tone * 0.98, 0.0), Color(0.62, 0.62, 0.61, 0.0),
 			rng.randf_range(1.1, 1.8) + k * 0.12, rng.randf_range(12.0, 18.0), rng.randf_range(4.0, 7.0),
 			wind * (0.4 + k * 0.08) + sivu * 0.25 + Vector3(0, rng.randf_range(7.0, 11.0) - k * 0.35, 0), false, 0.25, false, 0.9)
-	for k in 5:  # patsaan nokka pullistuu sieneksi
+	for k in (1 if kevyt else 5):  # patsaan nokka pullistuu sieneksi
 		var a6 := rng.randf() * TAU
 		var sivu2 := Vector3(cos(a6), 0, sin(a6)) * rng.randf_range(0.8, 3.0)
 		_fx(at + sivu2 + Vector3(0, rng.randf_range(15.0, 19.0), 0), Color(0.58, 0.58, 0.57, 0.0), Color(0.66, 0.66, 0.65, 0.0),
@@ -4426,9 +4569,11 @@ func _start_cutscene() -> void:
 	var id := _cut_id
 	# Joukkueena ryhmien iskemät tulevat yhteislaukauksina: saman kierroksen iskemät lähes yhtä aikaa.
 	var ryhmia := _sarjan_iskemat() / maxi(1, _rounds)
-	var kesto := 0.9 + ceilf(float(_series.size()) / ryhmia) * 1.7
+	var vali := 0.35 if isku() else 1.7  # iskun iskemät tiheänä ryöppynä
+	var porras := 0.11 if isku() else 0.35
+	var kesto := 0.9 + ceilf(float(_series.size()) / ryhmia) * vali
 	for i in _series.size():
-		_after(0.9 + (i / ryhmia) * 1.7 + (i % ryhmia) * 0.35, func() -> void:
+		_after(0.9 + (i / ryhmia) * vali + (i % ryhmia) * porras, func() -> void:
 			if id == _cut_id:
 				_reveal(i))
 	_after(kesto + 0.3, func() -> void:
@@ -4472,7 +4617,7 @@ func _reveal(i: int) -> void:
 	var at: Vector3 = _series[i][0]
 	if not bool(_series[i][3]):
 		_series[i][3] = true
-		_explosion(at)
+		_explosion(at, isku())
 		_shake = 0.5
 		Sfx.play("krh_rajahdys", -2.0, rng.randf_range(0.92, 1.05))
 	_kaada_lahella(at)
@@ -4546,8 +4691,9 @@ func _after_impacts() -> void:
 	var maalissa := dist <= HIT_R
 	if maalissa and not _hit:
 		_hit = true
-		_haarukka = _shots  # haarukointiin menneet laukaukset (pisteytys)
-	if _shots >= MAX_SHOTS:  # koko tulitehtävän 5 kranaattia ammuttu: tehtävä päättyy
+		_haarukka = _isku_alku + 1 if isku() else _shots  # haarukointiin menneet laukaukset (pisteytys)
+	# Tehtävä päättyy iskuun tai kun 5 kranaattia on ammuttu; joukkue, joka on maalissa, saa silti ampua iskun.
+	if isku() or (_shots >= MAX_SHOTS and not (joukkue() and _hit)):
 		_after(1.5, func() -> void:
 			_say("johtaja" if role == "suuntaaja" else "valvoja", "TULI SEIS, TEHTÄVÄ PÄÄTTYI." + (
 				" Maali on tuhottu." if _hit else " Maali on pelästytetty, jos ei muuta."), 3.5)
@@ -4556,7 +4702,10 @@ func _after_impacts() -> void:
 	# Kranaatteja on jäljellä: osumasta tehoammuntaan, muuten johtaja korjaa ja ampuu uudestaan.
 	_after(1.4 if not maalissa else 1.2, func() -> void:
 		if maalissa:
-			_say("valvoja" if role == "johtaja" else "johtaja", ("Maalissa! Nyt tehoammunta: loput kranaatit maaliin." if _teho == false else
+			if joukkue():
+				_say("valvoja" if role == "johtaja" else "johtaja", "Maalissa! Nyt isku!", 3.0)
+			else:
+				_say("valvoja" if role == "johtaja" else "johtaja", ("Maalissa! Nyt tehoammunta: loput kranaatit maaliin." if _teho == false else
 				"Jatketaan tehoammuntaa, loput kranaatit maaliin.") if role == "johtaja" else "Maalissa! Tehoammunta tulee.", 3.0)
 		_cmd_new = false
 		_begin_command())
@@ -4565,7 +4714,7 @@ func _after_impacts() -> void:
 func _end_target(out: bool) -> void:
 	var t: Dictionary = TARGETS[target_i]
 	if role == "johtaja":
-		var adj := _haarukka if _hit else _shots  # haarukointiin käytetyt laukaukset (tehoammunta ei ole virhe)
+		var adj := _haarukka if _hit else mini(_shots, MAX_SHOTS)  # haarukointiin käytetyt laukaukset (tehoammunta ei ole virhe)
 		var fallen := float(fallen_count(target_i)) / JOKOT.size()
 		var pts := 100.0 - 15.0 * maxf(0.0, adj - 2.0) - 6.0 * _order_err - 0.4 * maxf(0.0, _tt - t.par) - (25.0 if out else 0.0) \
 			- 20.0 * maxf(0.0, 0.6 - fallen)
@@ -5300,7 +5449,7 @@ func oikeat_arvot(p: int) -> Vector2:
 func vihje_teksti() -> String:
 	if _shots == 0:
 		return "VIHJE: ammu ensin, korjaa iskemästä"
-	if _shots >= MAX_SHOTS:
+	if _shots >= MAX_SHOTS and not (joukkue() and _hit):
 		return "VIHJE: kranaatit on ammuttu"
 	var p := _mittari_panos if laskija else val_p
 	var a := oikeat_arvot(p)
@@ -5482,7 +5631,7 @@ func _draw_cutscene(s: Vector2, k: float) -> void:
 	_view.draw_string(font, r.position + Vector2(0, 52 * k), "Laukaus %d / %d   ·   kaatuneita %d / %d" % [_cut_shown, _series.size(),
 		fallen_count(target_i), JOKOT.size()], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(17 * k), Color(0.95, 0.94, 0.88))
 	if joukkue():  # heitinryhmän numero iskemän kohdalla
-		for i in _cut_shown:
+		for i in (mini(_cut_shown, 3) if isku() else _cut_shown):  # iskussa 54 numeroa peittäisi kaiken
 			var at: Vector3 = _series[i][0]
 			if _cam.is_position_behind(at):
 				continue
@@ -5717,8 +5866,8 @@ func _kirja_solut(c: Dictionary, ed: Dictionary) -> Array:
 			# Pituuskorjaus samoilla sanoilla kuin tulenjohdon komento (J = jatka, L = lyhennä), ei "pid.".
 			osat.append("%s %d" % ["jatka" if matka_m > 0.0 else "lyhennä", int(roundf(absf(matka_m) / 5.0) * 5.0)])
 		korj = "\n".join(osat) if not osat.is_empty() else "–"
-	return [korj, "%d." % int(c.p), "1", suunta_text(c.s), "%d" % int(c.e), ks, ke, "%d KE AM" % int(c.n),
-		ROOMAN[clampi(int(c.n), 0, 5)]]
+	return [korj, "%d." % int(c.p), "1", suunta_text(c.s), "%d" % int(c.e), ks, ke, "ISKU" if int(c.n) == ISKU_N else "%d KE AM" % int(c.n),
+		"XVIII" if int(c.n) == ISKU_N else ROOMAN[clampi(int(c.n), 0, 5)]]
 
 
 ## Tulikomentopöytäkirja A4-lomakkeena vaakaan ruudun keskellä: otsikko ja taulukko annetuista komennoista sekä

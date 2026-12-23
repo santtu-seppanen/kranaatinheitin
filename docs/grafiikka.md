@@ -46,7 +46,7 @@ poistetaan luurangosta kokonaan sen sijaan, että ne piilotettaisiin.
 - Samankokoiset laatikot, sylinterit ja pallot ovat yksi jaettu mesh ja sama väri yksi jaettu materiaali
   (`build.gd`), joten lavastuksen tuhannet palat eivät tee tuhansia resursseja.
 
-## Maalialueiden kuusikko
+## Kuusikko maaleilla ja heitinasemalla
 
 Jokaisen maalin ympärillä on 46 m:n säteellä korpikuusikkoa (`scripts/korpi.gd`): oma tiheämpi maastoverkko
 (neulaskarike, sammalmättäät, vanhat juoksuhaudat) ja 120–150 kuusta, joilla on paljas runko, kuivat oksat ja havua
@@ -56,6 +56,11 @@ kohokuviota: poterossa ja ajoneuvon kohdalla maa on tasainen, joten hahmojen ja 
 Maalin pitää näkyä, joten puuttomia tai lähes puuttomia ovat kiikarin näkölinja edessä, maalikameran suunta
 etuoikealla ja tulenjohtajan katselinjat sivuilla (myös yleismetsästä). Mitattuna ruutuaika pysyi 120 fps:n katossa
 (M4 Pro); maalinäkymissä on noin 250 000 kolmiota enemmän.
+
+Heitinasemalla on sama maasto ja puusto (`korpi.gd maa(..., true)`). Edessä (suuntalaatan ja apukepin näkölinja),
+ruodussa, laskijan luona ja kameroiden linjoilla se on tasaista ja avointa. Maavallien väri tulee samasta
+funktiosta kuin ympäröivän maan (`Korpi.vari`). Koko näkymässä kolmioita on aseman metsän jälkeen noin 1,56
+miljoonaa (ennen 0,92), ruutuaika noin 8 ms (M4 Pro).
 
 ## Lavastuksen rakennus
 

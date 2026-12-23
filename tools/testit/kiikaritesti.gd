@@ -217,7 +217,7 @@ func _joukkue(peli: Node) -> void:
 	(peli.get("_series") as Array).clear()
 	var tp := G.ground_at(m.s, m.r)
 	for nro: int in G.MUUT_RYHMAT:
-		peli.call("_ryhma_ampuu", nro)
+		peli.call("_ryhma_ampuu", nro, peli.get("_sarja_id"))
 		var sr: Array = (peli.get("_series") as Array)[-1]
 		var ero: Vector3 = sr[0] - tp - G.MUUT_RYHMAT[nro][0]
 		_ok(Vector2(ero.x, ero.z).length() < 0.5 and sr[4] == nro, "ryhmä %d ampuu käsketyillä arvoilla (ero %.2f m)" % [nro, Vector2(ero.x, ero.z).length()])

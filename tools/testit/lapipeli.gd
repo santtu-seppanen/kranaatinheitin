@@ -84,7 +84,13 @@ func _aja() -> void:
 					return _lopeta()
 				await _komenna(peli)
 			"pystytys":
-				pass  # asemaanajo katsotaan loppuun
+				jumi = 0  # asemaanajo katsotaan loppuun (noin 30 s)
+			"ammunta":  # joukkueen isku kestää minuutin: katsotaan --katso-ajossa, muuten ohitetaan
+				if peli.call("isku"):
+					if _lippu("katso"):
+						jumi = 0
+					else:
+						peli.call("ohita_isku")
 			"cutscene":
 				if not _lippu("katso"):
 					peli.call("skip_cutscene")
@@ -208,6 +214,11 @@ func _tarkista_iskemat(peli: Node) -> void:
 	for e: Dictionary in peli.get("_series_log"):
 		iskemia += int(e.rounds)
 	var odotettu := laukauksia * (3 if _lippu("joukkue") else 1)
+	var iskuja := (peli.get("_series_log") as Array).filter(func(e: Dictionary) -> bool: return int(e.rounds) == 3 * G.ISKU_N).size()
+	if _lippu("joukkue"):
+		print("TESTI iskuja %d" % iskuja)
+		if iskuja == 0:
+			_vika("joukkue ei ampunut yhtään iskua")
 	print("TESTI iskemiä %d, omia laukauksia %d" % [iskemia, laukauksia])
 	if iskemia != odotettu:
 		_vika("iskemiä %d, piti olla %d" % [iskemia, odotettu])

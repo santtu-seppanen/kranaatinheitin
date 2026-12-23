@@ -8,11 +8,13 @@
    koordinaattimenetelmä tai koordinaattimenetelmä joukkueena ja lopuksi heittimenjohtaja, suuntaaja tai (koordinaattimenetelmässä) laskija.
    Valinta tehdään ←/→ ja vahvistetaan Enterillä, tai napautetaan (klikataan) korttia. Muut roolit hoitaa NPC-miehistö, joka toistaa komennot oikein:
    harjoituksen virheet tulevat pelaajan omista komennoista ja suuntauksesta.
-3. **Asemaanajo.** Harjoituksen johtaja käskee heitinryhmän asemaan. Tyhjään poteroon juoksee ensin apusuuntaaja
+3. **Asemaanajo.** Harjoituksen johtaja käskee heitinryhmän asemaan. Ensimmäiseksi heittimen johtaja vie
+   kiinnityspisteseipään etumaastoon lataajan kanssa, palaa heittimen paikalle ja ohjaa seipään oikeaan suuntaan
+   käsisuuntakehällä. Lataaja kiinnittää laatan seipääseen ja vie apukepin puoliväliin. Tyhjään poteroon juoksee ensin apusuuntaaja
    (panostaja) vastimen kanssa ja lyö sen paikalleen, sitten suuntaaja tuen kanssa: hän asettaa sen ja antaa
    apusuuntaajalle. Lataaja tuo putken, joka asetetaan vastimeen ja kiinnitetään tukeen, ja lopuksi suuntaaja
-   kiinnittää suuntaimen. Suuntalaatta ja apukeppi ilmestyvät, johtaja tulee poteroon ja kuplat tasataan. Kestää noin
-   15 s; Enter ohittaa (`scripts/asemaanajo.gd`).
+   kiinnittää suuntaimen. Lopuksi johtaja tulee poteroon ja kuplat tasataan. Kestää noin
+   30 s; Enter ohittaa (`scripts/asemaanajo.gd`).
 4. **Kolme tulitehtävää:** haarukointi puupinon luona, toinen suunta tynnyreillä ja kiireellinen tehtävä
    pressutaululla. Jokaisen sarjan jälkeen nähdään osumat maalissa ja kaatuneet hahmomaalit.
    Kartta-arvio maalista arvotaan joka kerta (sivu ±40 piirua, etäisyys ±110 m), joten ensimmäinen sarja osuu
@@ -45,6 +47,15 @@
    tuliasematasonsa ääressä vallin ulkopuolella huutomatkan päässä, ja harjoituksen johtaja (vääpeli,
    oranssi huomiotakki) seuraa tilannetta laskijan vieressä. Ruodussa laskijakin on rivissä.
 5. **Ruotu.** Tehtävien välissä ryhmä riviin; lopuksi mitali tai huutia arvosanan mukaan.
+
+## Joukkueen isku
+
+Joukkueena pelattaessa osuman jälkeen ei ammuta tehoammuntaa jäljellä olevilla kranaateilla vaan **isku**: 18
+kranaattia putkea kohti minuutissa, kolmelta putkelta 54. 17 ensimmäistä ammutaan pikatulena ja viimeinen
+yhteislaukauksena johtajan käskystä "TULTA". Isku ei kuulu tulitehtävän 5 kranaattiin, joten sen saa ampua,
+vaikka viimeinen haarukointikranaatti olisi ensimmäinen osuma. Tulitehtävä päättyy iskuun. Enter ohittaa ammunnan.
+Pöytäkirjassa ampumiskomennon voi johtajana vaihtaa iskuksi nostamalla lukua yli viiden. Iskun kesto ei kerrytä
+aikapisteiden vähennystä.
 
 ## Tulikomento
 
@@ -251,4 +262,9 @@ ampumataulukoita:
   [FM 23-91 Mortar Gunnery](https://www.bits.de/NRANEU/others/amd-us-archive/FM23-91(00).pdf), luku 12 (Yhdysvaltain
   menetelmä; pelin vertailukohta, koska suomalaista laskijan ohjetta ei löytynyt julkisena).
 - Sääsanoman laskenta (tuulikulma, komponenttitaulukko, yksikkökorjaukset): FM 23-91, kohta 4-6.
+- Iskun ammusmäärä, kesto ja viimeinen yhteislaukaus: virallista julkista ohjetta ei löytynyt. Luvut ovat
+  harrastajalähteistä: [LDD Kyllikki, epäsuora tuli](https://kyllikki.fi/?p=tactics_ofp_epasuoratuli) (81 krh:
+  18 kranaattia / putki / 60 s, 17 pikatulena) ja
+  [maanpuolustus.net, Kranaatinheittimistö](https://maanpuolustus.net/threads/kranaatinheittimist%C3%B6.3673/page-109)
+  (kesto minuutti, viimeinen yhteislaukauksena).
 - 81 KRH 71: kantama noin 100–5 800 m ([Wikipedia](https://en.wikipedia.org/wiki/81_KRH_71_Y)).
