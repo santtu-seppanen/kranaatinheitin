@@ -1193,7 +1193,7 @@ func _lisaa_ajoneuvo(root: Node3D, pos: Vector3, yaw: float, malli := "pakettiau
 	var pyorat_uudet: Array = []
 	match malli:
 		"kuorma_auto":
-			pyorat_uudet = Vehicles.truck(car, vari)
+			pyorat_uudet = Vehicles.truck(car, vari, rek)
 		"maastoauto":
 			pyorat_uudet = Vehicles.henkiloauto(car, "volvo_farmari", vari, rek)
 		"henkiloauto":
@@ -4688,7 +4688,8 @@ func _update_cam(delta: float) -> void:
 			var tj := taso_sivu_matka(_tj)
 			silma = ground_at(tj.x, tj.y) + Vector3(0, 2.0, 0)
 			_cam.fov = 9.0
-		_cam.look_at_from_position(silma, ground_at(TARGETS[target_i].s, TARGETS[target_i].r) + Vector3(0, 1.5, 0))
+		var m: Dictionary = TARGETS[_maali_i()]  # viimeisen tehtävän jälkeen target_i on jo listan ohi
+		_cam.look_at_from_position(silma, ground_at(m.s, m.r) + Vector3(0, 1.5, 0))
 		return
 	if _cam_mode == "lento" and not _flying.is_empty():
 		# Sivulta läheltä (kranaatti n. 150 px pitkä, savuvana takana); takaa 6 m:stä näkyi vain pieni pyrstö.
@@ -5628,7 +5629,7 @@ func _draw_drum(r: Rect2, v: float, want: float, vertical: bool, active: bool, t
 ## Kiikarinäkymä: kaksi pyöreää näkökenttää mustan maskin sisällä ja piiruasteikko (10 piirun välein, numerot 20:n välein).
 func _draw_binoculars(s: Vector2, k: float) -> void:
 	var c := s * 0.5
-	var rad := s.y * 0.47
+	var rad := minf(s.y * 0.47, s.x * 0.34)  # leveys on 2,84 × säde: mahtuu myös pystyruutuun
 	var ca := c + Vector2(-rad * 0.42, 0)
 	var cb := c + Vector2(rad * 0.42, 0)
 	# Maski: musta kaikkialla paitsi kahden ympyrän alueella (monikulmio reunasta).

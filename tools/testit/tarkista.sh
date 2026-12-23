@@ -38,3 +38,5 @@ echo "--- läpipeli (suuntaaja)"
 godot --headless ./ -- --lapipeli=suuntaaja --nopeus=3 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true
 echo "--- läpipeli (suuntaaja, vaikea, koordinaattimenetelmä)"
 godot --headless ./ -- --lapipeli=suuntaaja --koord --vaikea --nopeus=3 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR" || true
+echo "--- läpipeli (johtaja, kiikari silmillä; eri virheet ja niiden määrät)"
+godot --headless ./ -- --lapipeli=johtaja --kiikari --nopeus=3 2>&1 | grep -E "TESTI|KRH RIKE|SCRIPT ERROR|Invalid polygon" | sort | uniq -c || true

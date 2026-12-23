@@ -2531,10 +2531,10 @@ static func taxi(parent: Node3D, plate := "") -> Array[Node3D]:
 
 ## Rekka -Z-suuntaan: eurooppalainen nokaton veturi ja umpikoripuoliperävaunu (n. 2,55 × 4,0 × 16 m),
 ## kyljissä RAAHEN KULJETUS -kyltti. Palauttaa pyörät kuten car().
-static func truck(parent: Node3D, color: Color) -> Array[Node3D]:
+static func truck(parent: Node3D, color: Color, plate := "RAH-1870") -> Array[Node3D]:
 	var first := parent.get_child_count()
 	var cab := paint(color)
-	var white := paint(Color(0.93, 0.93, 0.91))
+	var kori := paint(color.darkened(0.15) if sotilasmaali else Color(0.93, 0.93, 0.91))  # perävaunu: armeijalla samaa sävyä
 	var dark := plastic()
 	# Alusta ja runko.
 	part(parent, B.boxm(Vector3(1.0, 0.3, 15.6)), Vector3(0, 0.75, 0.2), dark)
@@ -2565,19 +2565,19 @@ static func truck(parent: Node3D, color: Color) -> Array[Node3D]:
 			part(parent, B.boxm(Vector3(0.62, 0.06, 1.3)), Vector3(sx * 0.98, 1.22, wz), dark)
 		part(parent, B.boxm(Vector3(0.5, 0.55, 0.03)), Vector3(sx * 0.98, 0.65, 6.65), dark)
 	part(parent, B.boxm(Vector3(2.56, 0.4, 0.2)), Vector3(0, 0.82, -7.95), dark)  # puskuri
-	_plate(parent, Vector3(0, 0.9, -8.07), false, "RAH-1870")
+	_plate(parent, Vector3(0, 0.9, -8.07), false, plate)
 	# Pakoputki ohjaamon takana.
 	part(parent, B.cyl(0.07, 0.07, 1.4, 8), Vector3(1.05, 3.4, -5.5), chrome())
 	# Perävaunu: valkoinen kori, alareunan lista, takaovien saumat ja valot.
-	part(parent, B.boxm(Vector3(2.55, 2.9, 12.4)), Vector3(0, 2.6, 0.55), white)
+	part(parent, B.boxm(Vector3(2.55, 2.9, 12.4)), Vector3(0, 2.6, 0.55), kori)
 	part(parent, B.boxm(Vector3(2.57, 0.18, 12.42)), Vector3(0, 1.18, 0.55), cab)
 	part(parent, B.boxm(Vector3(2.57, 0.08, 12.42)), Vector3(0, 4.02, 0.55), dark)
 	part(parent, B.boxm(Vector3(0.012, 2.7, 0.02)), Vector3(0, 2.6, 6.76), dark)
 	for sx in [-1.0, 1.0]:
 		part(parent, B.boxm(Vector3(0.012, 2.7, 0.02)), Vector3(sx * 1.2, 2.6, 6.76), chrome())
 		part(parent, B.boxm(Vector3(0.3, 0.14, 0.05)), Vector3(sx * 1.05, 1.05, 6.77), lamp(Color(0.8, 0.04, 0.03)))
-	_plate(parent, Vector3(0, 1.05, 6.8), true, "RAH-1870")
-	_merge_parts(parent, first, "truck/" + color.to_html())
+	_plate(parent, Vector3(0, 1.05, 6.8), true, plate)
+	_merge_parts(parent, first, "truck/" + color.to_html() + ("/sot" if sotilasmaali else ""))
 	var wheels: Array[Node3D] = []
 	for sx in [-0.98, 0.98]:
 		for wz in [-6.55, -4.05, 4.6, 5.9]:
