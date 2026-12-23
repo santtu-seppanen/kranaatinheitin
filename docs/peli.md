@@ -4,8 +4,8 @@
 
 1. **Varustus.** Ryhmä on alusta asti M91-maastopuvussa ja kypärässä, suojaimet kaulalla. Kun ensimmäinen tulitehtävä alkaa, vääpeli
    komentaa "Kovapanosammunta alkaa, suojatkaa kuulonne!" ja suojaimet menevät päähän.
-2. **Vaikeustaso, menetelmä ja rooli.** Ensin vaikeustaso (tutustuminen tai vaikea, ks. alla), sitten suorasuuntaus
-   tai koordinaattimenetelmä ja lopuksi heittimenjohtaja, suuntaaja tai (koordinaattimenetelmässä) laskija.
+2. **Vaikeustaso, menetelmä ja rooli.** Ensin vaikeustaso (tutustuminen tai vaikea, ks. alla), sitten suorasuuntaus,
+   koordinaattimenetelmä tai koordinaattimenetelmä joukkueena ja lopuksi heittimenjohtaja, suuntaaja tai (koordinaattimenetelmässä) laskija.
    Valinta tehdään ←/→ ja vahvistetaan Enterillä, tai napautetaan (klikataan) korttia. Muut roolit hoitaa NPC-miehistö, joka toistaa komennot oikein:
    harjoituksen virheet tulevat pelaajan omista komennoista ja suuntauksesta.
 3. **Pystytys.** Vastin, putki, tuki, suuntain, suuntalaatta ja apukeppi paikoilleen ja kuplat tasataan. Pystytys
@@ -92,6 +92,16 @@ ilmoittaa paikkansa (noin 300 m maalin sivulla) ja maalin koordinaatit, ja laski
 suuntaaja ja laskija; johtaja on NPC, joka huutaa laskijan arvot miehistölle. Laskijalla on kiikarin tilalla TJ-nappi,
 josta näkee, mitä tulenjohto näkee.
 
+### Koordinaattimenetelmä joukkueena
+
+Kulku, roolit ja laskijan työ ovat samat kuin koordinaattimenetelmässä, mutta laskijan arvoilla ampuu kolme
+heitinryhmää. Pelaajan ryhmä on 2. ryhmä keskellä; 1. ja 3. ryhmä ovat tietokoneen ohjaamia, 20 m vasemmalla ja
+oikealla kuvan ulkopuolella. Ne ampuvat jokaisella komennolla yhtä monta kranaattia samalla panoksella, sivulla ja
+korolla, joten iskemät ovat maalissa 20 m:n välein rinnakkain. Pelaajan suuntausvirhe vaikuttaa vain oman ryhmän iskemään.
+Maalinäkymässä (ja TJ:n näkymässä) näkyvät kaikkien ryhmien iskemät, välinäytöksessä ryhmän numerolla merkittyinä. TJ
+korjaa iskemien keskipisteestä, ja tehoammuntaan siirrytään, kun keskipiste on alle 15 m maalista. Tilanneruutu kertoo, mitä
+ryhmät 1 ja 3 tekevät.
+
 ### Laskija
 
 Laskija merkitsee tasolle tulenjohdon paikan ja maalin koordinaatit MGRS-ruutukoordinaatteina (vyöhyke, 100 km:n
@@ -165,7 +175,7 @@ godot --headless ./ -- --tuhotesti                              # ajoneuvot räj
 godot --headless ./ -- --kiikaritesti                           # kiikarin kääntö, vaikean tason lukemat ja vihje, hajonta
 godot ./ -- --taukotesti                                        # taukovalikko
 godot ./ -- --kosketustesti                                     # puhelimen kosketusnapit
-godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta (--kirja: pöytäkirja/taso auki, --koord: koordinaattimenetelmä, --tj: TJ/kiikari)
+godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta (--kirja: pöytäkirja/taso auki, --koord: koordinaattimenetelmä, --joukkue: joukkueena, --tj: TJ/kiikari)
 godot ./ -- --shot=kuva.png --rooli=johtaja --etene --rajahdys    # kuva iskemästä (iskemän hetkeä ei voi ajoittaa --odota-sekunneilla)
 godot ./ -- --mittaa=5                                          # ruutuaika, piirtokutsut, hahmojen asennonlaskenta
 ```

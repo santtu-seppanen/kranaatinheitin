@@ -37,13 +37,14 @@ func _aja() -> void:
 	peli.set("auto", true)
 	peli.set("role", "johtaja")
 	peli.set("taso", "vaikea")
-	for menetelma: String in ["suora", "koord"]:
+	for menetelma: String in ["suora", "koord", "joukkue"]:
 		peli.set("menetelma", menetelma)
 		for ti in G.TARGETS.size():
 			peli.set("target_i", ti)
 			peli.call("_start_target")
 			_vihje_osuu(peli, ti)
 			_lukemat(peli, ti)
+	_joukkue(peli)
 	_hajonta(peli)
 	peli.set("menetelma", "suora")
 	await _kaanto(peli)
@@ -84,13 +85,62 @@ func _lukemat(peli: Node, ti: int) -> void:
 	var d := G.ground_at(m.s, m.r) - silma
 	d.y = 0.0
 	var at := silma + d.normalized().rotated(Vector3.UP, -60.0 * G.MIL) * (d.length() + 40.0)
-	peli.set("_series", [[at, at, true, true]])
+	peli.set("_series", [[at, at, true, true, G.OMA_RYHMA]])
 	peli.set("_kiikari_sivu", 0.0)
 	var l: Dictionary = peli.call("kiikari_lukemat")
 	_ok(absf(l.maali - d.length()) <= 2.5 and l.iskema < 0.0 and l.sivu == 0.0, "ristikko maalissa: %s" % l)
 	peli.set("_kiikari_sivu", 60.0)
 	l = peli.call("kiikari_lukemat")
 	_ok(l.maali < 0.0 and absf(l.iskema - d.length() - 40.0) <= 2.5 and l.sivu == -60.0, "ristikko iskemässä: %s" % l)
+
+
+## Joukkue: muut ryhmät ampuvat käsketyillä arvoilla (oman heittimen suuntausvirhe ei vaikuta niihin), iskemät ovat ryhmien
+## paikkojen verran sivussa ja TJ:n korjaus lasketaan keskipisteestä. Aseman kuvakulmissa ryhmien paikat eivät näy.
+func _joukkue(peli: Node) -> void:
+	var m: Dictionary = G.TARGETS[0]
+	peli.set("menetelma", "joukkue")
+	peli.set("target_i", 0)
+	peli.call("_start_target")
+	peli.set("_tuuli", Vector3.ZERO)
+	peli.set("_rounds", 1)
+	peli.set("_teho", false)
+	peli.set("ordered_p", int(m.p))
+	peli.set("ordered_s", float(m.s))
+	peli.set("ordered_e", G.e_for(m.r, m.p))
+	peli.set("phase", "ammunta")
+	(peli.get("_series") as Array).clear()
+	var tp := G.ground_at(m.s, m.r)
+	for nro: int in G.MUUT_RYHMAT:
+		peli.call("_ryhma_ampuu", nro)
+		var sr: Array = (peli.get("_series") as Array)[-1]
+		var ero: Vector3 = sr[0] - tp - G.MUUT_RYHMAT[nro][0]
+		_ok(Vector2(ero.x, ero.z).length() < 0.5 and sr[4] == nro, "ryhmä %d ampuu käsketyillä arvoilla (ero %.2f m)" % [nro, Vector2(ero.x, ero.z).length()])
+	var oma := _ammu(peli, Vector2(float(m.s) + 20.0, G.e_for(m.r, m.p)))
+	_ok(absf(oma.distance_to(tp) - 20.0 * G.MIL * float(m.r)) < 1.0, "oman ryhmän suuntausvirhe vain omassa iskemässä")
+	_ok((peli.call("_sarjan_keskipiste") as Vector3).distance_to(tp) < 6.0 and int(peli.call("_sarjan_iskemat")) == 3, "sarjan keskipiste maalissa")
+	# Iskemät ja kortit kuvassa, ryhmien paikat asemakuvien ulkopuolella (16:9).
+	var cam: Camera3D = peli.get("_cam")
+	for kuva: String in ["wide", "johtaja", "maali"]:
+		peli.call("_set_cam", kuva)
+		cam.fov = peli.get("_cam_fov")
+		cam.look_at_from_position(peli.get("_cam_eye"), peli.get("_cam_look"))
+		var paikat: Array = G.MUUT_RYHMAT.values().map(func(q: Array) -> Vector3: return q[0])
+		if kuva == "maali":
+			paikat = (peli.get("_series") as Array).map(func(sr: Array) -> Vector3: return sr[0])
+		for p: Vector3 in paikat:
+			_ok(_kuvassa(cam, p) == (kuva == "maali"), "%s: %s %s" % [kuva, p.snapped(Vector3.ONE), "iskemä kuvassa" if kuva == "maali" else "ryhmä ei näy"])
+	for n: int in [2, 3]:
+		var a: Rect2 = peli.call("_kortti_rect", Vector2(1280, 720), 1.0, 0, n)
+		var b: Rect2 = peli.call("_kortti_rect", Vector2(1280, 720), 1.0, n - 1, n)
+		_ok(a.position.x >= 0.0 and b.end.x <= 1280.0, "%d korttia mahtuu ruudulle" % n)
+	peli.set("_flying", [])
+	peli.set("_seq", [])
+
+
+func _kuvassa(cam: Camera3D, p: Vector3) -> bool:
+	var q := cam.global_transform.affine_inverse() * p
+	var ty := tan(deg_to_rad(cam.fov) * 0.5)
+	return q.z < 0.0 and absf(q.x / q.z) < ty * 16.0 / 9.0 and absf(q.y / q.z) < ty
 
 
 func _hajonta(peli: Node) -> void:

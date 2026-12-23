@@ -97,6 +97,8 @@ func _shot_mode() -> void:
 			game.call("advance")
 			await get_tree().process_frame
 		var m := "koord" if role == "laskija" or "--koord" in OS.get_cmdline_user_args() else "suora"
+		if "--joukkue" in OS.get_cmdline_user_args():
+			m = "joukkue"
 		game.call("valitse_menetelma", m)  # --koord: koordinaattimenetelmä (laskijana aina)
 		game.call("choose", role)
 	if etene:  # painaa toimintonäppäintä, jotta harjoitus etenee vaiheesta toiseen

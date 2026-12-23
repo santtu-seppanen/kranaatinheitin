@@ -185,7 +185,7 @@ func _piirra() -> void:
 func _nimi(a: String) -> String:
 	match a:
 		"jump":
-			return "TJ" if is_instance_valid(main.game) and main.game.menetelma == "koord" else "KIIKARI"
+			return "TJ" if is_instance_valid(main.game) and main.game.koord() else "KIIKARI"
 		"sprint":
 			return "NOPEA"
 		"hint":

@@ -38,6 +38,10 @@ xargs -P "$rinnakkain" -I{} sh -c 'godot --headless ./ -- {} > "$LOKIT/$(echo "{
 --nopeus=3 --lapipeli=laskija
 --nopeus=3 --lapipeli=laskija --korjaa
 --nopeus=3 --lapipeli=laskija --vaikea
+--nopeus=3 --lapipeli=laskija --joukkue
+--nopeus=3 --lapipeli=laskija --joukkue --korjaa --katso
+--nopeus=3 --lapipeli=laskija --joukkue --vaikea
+--nopeus=3 --lapipeli=suuntaaja --joukkue
 --nopeus=3 --lapipeli=suuntaaja
 --nopeus=3 --lapipeli=suuntaaja --koord --vaikea
 EOF

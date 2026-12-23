@@ -71,7 +71,7 @@ func _aja() -> void:
 			"taso":
 				peli.call("valitse_taso", "vaikea" if "--vaikea" in OS.get_cmdline_user_args() else "tutustuminen")
 			"menetelma":
-				peli.call("valitse_menetelma", "koord" if rooli == "laskija" or "--koord" in OS.get_cmdline_user_args() else "suora")
+				peli.call("valitse_menetelma", "joukkue" if _lippu("joukkue") else "koord" if rooli == "laskija" or "--koord" in OS.get_cmdline_user_args() else "suora")
 			"rooli":
 				peli.call("choose", rooli)
 			"kasky", "havainto":
@@ -97,6 +97,7 @@ func _aja() -> void:
 			"tulos":
 				print("TESTI tulos: arvosana %s, pisteet %.0f, mitali '%s', kaatuneita %d/18" % [peli.call("grade"),
 					peli.call("score"), peli.get("_mitali"), _kaatuneet(peli)])
+				_tarkista_iskemat(peli)
 				_pelattu += 1
 				if _lippu("uusi") and _pelattu < 2:  # tulosruudusta uuteen harjoitukseen
 					peli.call("advance")
@@ -170,6 +171,20 @@ func _kaatuneet(peli: Node) -> int:
 	for i in 3:
 		n += int(peli.call("fallen_count", i))
 	return n
+
+
+## Jokainen laukaus näkyy iskemänä maalissa: joukkueena kolmelta heitinryhmältä, muuten yhdeltä.
+func _tarkista_iskemat(peli: Node) -> void:
+	var laukauksia := 0
+	for res: Dictionary in peli.get("_results"):
+		laukauksia += int(res.shots)
+	var iskemia := 0
+	for e: Dictionary in peli.get("_series_log"):
+		iskemia += int(e.rounds)
+	var odotettu := laukauksia * (3 if _lippu("joukkue") else 1)
+	print("TESTI iskemiä %d, omia laukauksia %d" % [iskemia, laukauksia])
+	if iskemia != odotettu:
+		_vika("iskemiä %d, piti olla %d" % [iskemia, odotettu])
 
 
 ## Kuva vaiheesta (--kuvat=<kansio>).
