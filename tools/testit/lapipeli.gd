@@ -17,6 +17,7 @@ var main: Node
 var rooli := "johtaja"
 var vikoja := 0
 var kuvat := ""  # --kuvat=<kansio>: kuva jokaisesta vaiheesta ja mitalin kiinnityksestä
+var _kirja_katsottu := false
 var _pelattu := 0  # valmiiksi pelattuja harjoituksia (--uusi)
 var _nahdyt := {}  # vaiheet, joissa on käyty
 var _t0 := 0.0
@@ -82,6 +83,8 @@ func _aja() -> void:
 					_vika("kuulosuojaimet eivät menneet päähän ammunnan alkaessa")
 					return _lopeta()
 				await _komenna(peli)
+			"pystytys":
+				pass  # asemaanajo katsotaan loppuun
 			"cutscene":
 				if not _lippu("katso"):
 					peli.call("skip_cutscene")
@@ -129,7 +132,26 @@ func _komenna(peli: Node) -> void:
 		return
 	if rooli == "laskija":  # oikeilla Enter-painalluksilla kuten pelaaja: (ympyrä ->) neula -> mittari -> komento
 		if not peli.get("_annettu") and peli.call("kirja_auki"):
+			if not (peli.get("_kirja") as Array).is_empty() and not _kirja_katsottu:  # pöytäkirja auki ja kiinni
+				_kirja_katsottu = true
+				await _paina("poytakirja")
+				if not peli.get("_kirja_nakyvissa"):
+					_vika("pöytäkirja ei auennut painikkeella")
+				await _kuva("poytakirja")
+				print("TESTI pöytäkirja avattu, komentoja %d" % (peli.get("_kirja") as Array).size())
+				await _enter()
+				if peli.get("_kirja_nakyvissa") or peli.get("_annettu"):
+					_vika("Enter ei vain sulkenut pöytäkirjaa")
 			var m: Dictionary = G.TARGETS[int(peli.get("target_i"))]
+			if int(peli.get("_taso_vaihe")) == G.SAA:  # sääsanoma: lasketut arvot kenttiin ja Enter jokaisessa
+				peli.set("_saa_arvot", peli.call("saa_oikeat"))
+				await _kuva("saasanoma")
+				for i in G.SAA_KENTAT.size():
+					await _enter()
+				if int(peli.get("_taso_vaihe")) != G.NEULA:
+					_vika("sääsanoman jälkeen ei päästy neulaan")
+					return
+				print("TESTI SÄÄ maali %d: %s" % [int(peli.get("target_i")) + 1, G.saakorj_teksti(peli.get("_saakorj"))])
 			if int(peli.get("_taso_vaihe")) == G.YMPYRA:
 				await _enter()
 			var neula := G.taso_piste(float(m.s), float(m.r))
@@ -228,10 +250,14 @@ func _lopeta() -> void:
 
 ## Enter kuten pelaaja: toiminto pohjaan pariksi ruuduksi (peli lukee Input.is_action_just_pressed).
 func _enter() -> void:
+	await _paina("interact")
+
+
+func _paina(toiminto: String) -> void:
 	main.game.set("auto", false)  # näppäimet luetaan vain ilman automaattitilaa
 	for alas in [true, false]:  # tapahtumana kuten oikea näppäin: käsitellään seuraavan ruudun alussa
 		var e := InputEventAction.new()
-		e.action = "interact"
+		e.action = toiminto
 		e.pressed = alas
 		Input.parse_input_event(e)
 		await get_tree().process_frame

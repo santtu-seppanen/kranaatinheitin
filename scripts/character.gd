@@ -748,7 +748,7 @@ static func _arc(from: Vector3, to: Vector3) -> Quaternion:
 
 
 ## Pelin käyttämät UAL-animaatiot (kranaatinheitin_game.gd): muut jätetään sovittamatta.
-const KAYTOSSA := ["Idle", "Crouch_Idle", "Interact", "Idle_Talking", "Fixing_Kneeling", "Hit_Head"]
+const KAYTOSSA := ["Idle", "Crouch_Idle", "Interact", "Idle_Talking", "Fixing_Kneeling", "Hit_Head", "Jog_Fwd"]
 
 
 static func _library() -> AnimationLibrary:

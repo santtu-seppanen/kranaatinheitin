@@ -66,7 +66,7 @@ func _aja() -> void:
 		peli.set("target_i", ti)
 		var juuri: Node3D = peli.call("_maalijuuri", ti)
 		var lahella := puut.filter(func(q: Dictionary) -> bool: return (q.p as Vector3).distance_to(juuri.global_position) < 45.0)
-		_ok(lahella.size() == G.MAALIN_PUITA, "maali %d: puita %d" % [ti + 1, lahella.size()])
+		_ok(lahella.size() >= 100 and lahella.size() <= G.MAALIN_PUITA, "maali %d: puita %d" % [ti + 1, lahella.size()])
 		var hylyt: Array = []
 		for malli: String in G.AJONEUVO_MALLIT:
 			for paa in [false, true]:

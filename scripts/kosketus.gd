@@ -64,6 +64,8 @@ func _asettele() -> void:
 		var p := e + Vector2.from_angle(deg_to_rad(kulma)) * 160 * k
 		return Rect2(p - Vector2(40, 40) * k, Vector2(80, 80) * k)
 	var lomake: bool = game != null and game.call("kirja_auki")
+	if game != null and game.call("kirjanappi_kaytossa"):
+		_napit.append(["poytakirja", Rect2(96 * k, 142 * k, 64 * k, 64 * k)])  # tauon vieressä
 	if (ruuvit and phase == "suuntaus") or lomake:  # nopeutus: suuntaajan ruuvit, johtajan lomakkeen luvut
 		_napit.append(["sprint", kaari.call(240.0)])
 	if komento:
@@ -190,6 +192,8 @@ func _nimi(a: String) -> String:
 			return "TJ" if is_instance_valid(main.game) and main.game.koord() else "KIIKARI"
 		"sprint":
 			return "NOPEA"
+		"poytakirja":
+			return "KIRJA"
 		"hint":
 			return "VIHJE"
 		"fingers":

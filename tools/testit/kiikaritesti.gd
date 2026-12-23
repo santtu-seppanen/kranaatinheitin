@@ -50,6 +50,7 @@ func _aja() -> void:
 	_joukkue(peli)
 	_hajonta(peli)
 	_taulukko(peli)
+	_saa(peli)
 	peli.set("menetelma", "suora")
 	await _kaanto(peli)
 	print("TESTI %s: vikoja %d" % ["HYLÄTTY" if vikoja > 0 else "OK", vikoja])
@@ -271,11 +272,15 @@ func _hajonta(peli: Node) -> void:
 			_ok(rms < 0.5, "ilman satunnaishajontaa sarja osuu samaan kohtaan (%.1f m)" % rms)
 		else:
 			_ok(rms > 3.0 and rms < 16.0, "satunnaishajonta (rms %.1f m)" % rms)
+	peli.set("hajonta", 1.0)  # kerta-ammunnassa ei hajontaa: kranaatti putoaa arvojen osoittamaan kohtaan
+	peli.set("_rounds", 1)
+	var kerta := _ammu(peli, Vector2(m.s, G.e_for(m.r, m.p)))
+	_ok(kerta.distance_to(G.ground_at(m.s, m.r)) < 0.5, "kerta-ammunnassa ei hajontaa (%.1f m)" % kerta.distance_to(G.ground_at(m.s, m.r)))
 	peli.set("hajonta", 0.0)
 	peli.set("_teho", false)
 
 
-## Panoksella 0 koro = etäisyys; vaikea suora-ammunta alkaa peruslukemista, hajonta on jokaisessa laukauksessa ja
+## Panoksella 0 koro = etäisyys; vaikea suora-ammunta alkaa peruslukemista, kerta-ammunta on hajonnaton ja
 ## johtaja saa karkean etäisyysarvion.
 func _taulukko(peli: Node) -> void:
 	_ok(G.range_of(320.0, 0) == 320.0 and G.e_for(555.0, 0) == 555.0, "panos 0: koro = etäisyys")
@@ -299,8 +304,50 @@ func _taulukko(peli: Node) -> void:
 	var arvot := Vector2(m.s, G.e_for(m.r, 1))
 	var a := _ammu(peli, arvot)
 	var b := _ammu(peli, arvot)
-	_ok(a.distance_to(b) > 0.1 and a.distance_to(b) < 60.0, "samoilla arvoilla eri iskemä (%.1f m)" % a.distance_to(b))
+	_ok(a.distance_to(b) < 0.1, "kerta-ammunta samoilla arvoilla samaan kohtaan (%.1f m)" % a.distance_to(b))
 	peli.set("hajonta", 0.0)
+	peli.set("_flying", [])
+	peli.set("_series", [])
+
+
+## Sääsanoma: vain laskijalle toisesta tehtävästä alkaen, oikein laskettu korjaus vie ensimmäisen iskemän maalin
+## lähelle eikä korjaus tule TJ:n korjauksen jälkeen kahdesti.
+func _saa(peli: Node) -> void:
+	peli.set("menetelma", "koord")
+	peli.set("role", "johtaja")
+	peli.set("laskija", true)
+	peli.set("target_i", 0)
+	peli.call("_start_target")
+	_ok((peli.get("_saa") as Dictionary).is_empty(), "ensimmäisessä tehtävässä ei sääsanomaa")
+	var pahin := 0.0
+	var ilman := 0.0
+	for i in 20:
+		var ti := 1 + i % 2
+		var m: Dictionary = G.TARGETS[ti]
+		peli.set("target_i", ti)
+		peli.call("_start_target")
+		var tp := G.taso_piste(m.s, m.r)
+		peli.set("_tahystys", tp)
+		var arvot: Array = peli.call("saa_oikeat")
+		peli.set("ordered_p", int(m.p))
+		peli.set("_rounds", 1)
+		var taso := Vector2(m.s, G.e_for(m.r, m.p))
+		ilman += _ammu(peli, taso).distance_to(G.ground_at(m.s, m.r))
+		var korjattu := Vector2(m.s + arvot[3], G.e_for(m.r + arvot[4], m.p))
+		pahin = maxf(pahin, _ammu(peli, korjattu).distance_to(G.ground_at(m.s, m.r)))
+	_ok(int(peli.get("_taso_vaihe")) == G.SAA, "sääsanoma odottaa laskentaa")
+	_ok(pahin < 12.0 and ilman / 20.0 > 15.0, "sääkorjauksella enintään %.1f m, ilman keskimäärin %.1f m" % [pahin, ilman / 20.0])
+	peli.set("_saakorj", Vector2(12.0, 30.0))
+	peli.set("ordered_s", 3012.0)
+	peli.set("ordered_e", G.e_for(630.0, 1))
+	peli.set("ordered_p", 1)
+	peli.set("_series", [[G.ground_at(3000.0, 600.0), Vector3.ZERO, true, true, G.OMA_RYHMA]])
+	peli.call("_tj_korjaa")
+	var sm := G.taso_sivu_matka(peli.get("_neula"))
+	_ok(absf(sm.x - 3000.0) < 0.1 and absf(sm.y - 600.0) < 1.5, "tason piste ilman sääkorjausta (%.0f, %.0f m)" % [sm.x, sm.y])
+	peli.set("laskija", false)
+	peli.set("_saa", {})
+	peli.set("_saakorj", Vector2.ZERO)
 	peli.set("_flying", [])
 	peli.set("_series", [])
 

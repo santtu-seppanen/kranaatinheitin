@@ -6,7 +6,7 @@ extends SceneTree
 
 const LAHDE := "res://assets/characters/UAL1_Standard.glb"
 const KOHDE := "res://assets/characters/ual_kaytossa.scn"
-const KAYTOSSA := ["Idle", "Crouch_Idle", "Interact", "Idle_Talking", "Fixing_Kneeling", "Hit_Head"]
+const KAYTOSSA := ["Idle", "Crouch_Idle", "Interact", "Idle_Talking", "Fixing_Kneeling", "Hit_Head", "Jog_Fwd"]
 
 
 func _init() -> void:

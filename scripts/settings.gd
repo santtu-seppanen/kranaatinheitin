@@ -15,6 +15,7 @@ const KEY_ROWS := [
 	[["jump"], "Kiikari", [KEY_SPACE, 0]],
 	[["hint"], "Kiikarin vihje", [KEY_H, 0]],
 	[["fingers"], "Piirukiikari / sormet", [KEY_F, 0]],
+	[["poytakirja"], "Tulikomentopöytäkirja", [KEY_P, 0]],
 	[["interact"], "Toiminto", [KEY_ENTER, KEY_E]],  # Enter vahvistaa; E toimii yhä
 	[["punch"], "Valinta ylös", [KEY_J, 0]],
 	[["kick"], "Valinta alas", [KEY_K, 0]],

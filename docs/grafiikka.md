@@ -46,6 +46,17 @@ poistetaan luurangosta kokonaan sen sijaan, että ne piilotettaisiin.
 - Samankokoiset laatikot, sylinterit ja pallot ovat yksi jaettu mesh ja sama väri yksi jaettu materiaali
   (`build.gd`), joten lavastuksen tuhannet palat eivät tee tuhansia resursseja.
 
+## Maalialueiden kuusikko
+
+Jokaisen maalin ympärillä on 46 m:n säteellä korpikuusikkoa (`scripts/korpi.gd`): oma tiheämpi maastoverkko
+(neulaskarike, sammalmättäät, vanhat juoksuhaudat) ja 120–150 kuusta, joilla on paljas runko, kuivat oksat ja havua
+vasta ylempänä. Rungot ja oksistot ovat kolme muunnosta kumpaakin, MultiMeshinä. Mättäät ja hautavallit ovat vain
+kohokuviota: poterossa ja ajoneuvon kohdalla maa on tasainen, joten hahmojen ja iskemien korkeus ei muutu.
+
+Maalin pitää näkyä, joten puuttomia tai lähes puuttomia ovat kiikarin näkölinja edessä, maalikameran suunta
+etuoikealla ja tulenjohtajan katselinjat sivuilla (myös yleismetsästä). Mitattuna ruutuaika pysyi 120 fps:n katossa
+(M4 Pro); maalinäkymissä on noin 250 000 kolmiota enemmän.
+
 ## Lavastuksen rakennus
 
 Lavastus rakennetaan käynnistyksessä ja uuden harjoituksen alkaessa, joten sen hinta näkyy pelaajalle taukona:
