@@ -190,6 +190,11 @@ var _cam_eye := Vector3.ZERO
 var _cam_look := Vector3.ZERO
 var _cam_fov := 50.0
 var _kiikari_hold := false  # kiikari silmillä (johtaja pitää hyppynäppäintä pohjassa)
+var _kiikari_sivu := 0.0  # kiikarin kääntö maalista (piirua, + oikealle)
+var _vihje := false  # vaikean tason korjausvihje näkyvissä kiikarissa
+const KIIKARI_RAJA := 200.0  # kiikari kääntyy enintään näin paljon maalista (piirua)
+const KIIKARI_NOPEUS := 30.0  # piirua sekunnissa (Shift nelinkertaistaa)
+const MITTARI_KEILA := 10.0  # etäisyysmittari mittaa maalin ja iskemän, joka on näin lähellä ristikkoa (piirua)
 var _wear_muffs := false  # pelaajan kuulosuojaimet päässä
 var _rike := ""
 
@@ -1860,6 +1865,14 @@ func _read_input(delta: float) -> void:
 	# kranaatti lensi — vaikka ohjerivi lupasi kiikarin. Kiikarinäkymä korvaa kranaatin seurantakameran.
 	_kiikari_hold = Input.is_action_pressed("jump") and role == "johtaja" and phase in [
 		"havainto_info", "kasky", "ammunta", "cutscene", "havainto"]
+	if _kiikari_hold:
+		_kiikari_sivu = clampf(_kiikari_sivu + Input.get_axis("left", "right") * KIIKARI_NOPEUS
+			* (4.0 if Input.is_action_pressed("sprint") else 1.0) * delta, -KIIKARI_RAJA, KIIKARI_RAJA)
+		if Input.is_action_just_pressed("hint") and vaikea():
+			_vihje = not _vihje
+			Sfx.play("sot_naksu", -12.0)
+	else:
+		_vihje = false
 	match phase:
 		"varustus", "pystytys", "havainto_info", "tulos", "rike":
 			if Input.is_action_just_pressed("interact"):
@@ -2050,6 +2063,7 @@ func _start_target() -> void:
 	var t: Dictionary = TARGETS[target_i]
 	_paivita_ammuspoyta.call_deferred()
 	phase = "havainto_info"
+	_kiikari_sivu = 0.0
 	_obs_sarja = ""
 	_obs_korjaus = ""
 	_kirja.clear()
@@ -2339,9 +2353,41 @@ func _tj_korjaa() -> void:
 	_taso_vaihe = YMPYRA
 
 
+var _kortti_t := -1.0  # viimeisin kortin painallus: kaksoisnapautus ei valitse myös seuraavan ruudun korttia
+
+
+## Valintakortin napautus tai hiiren painallus valitsee ja vahvistaa sen kerralla (kosketus tuottaa hiiritapahtuman).
+func _kortin_painallus(ev: InputEvent) -> void:
+	var mb := ev as InputEventMouseButton
+	if mb == null or not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT or _t - _kortti_t < 0.4:
+		return
+	for napit in get_tree().get_nodes_in_group("kosketus"):
+		if String(napit.call("_osuma", mb.position)) != "":
+			return
+	var valinnat: Array = {"taso": TASOT, "menetelma": MENETELMAT, "rooli": _roolit()}[phase]
+	var s := _size()
+	for i in valinnat.size():
+		if not _kortti_rect(s, s.y / 720.0, i, valinnat.size()).has_point(mb.position):
+			continue
+		_kortti_t = _t
+		get_viewport().set_input_as_handled()
+		Sfx.play("sot_naksu", -8.0)
+		match phase:
+			"taso":
+				valitse_taso(valinnat[i])
+			"menetelma":
+				valitse_menetelma(valinnat[i])
+			"rooli":
+				choose(valinnat[i])
+		return
+
+
 ## Neulan asettelu hiirellä (ja puhelimella napauttamalla karttaa): painallus tai veto kartan päällä neulavaiheessa.
 ## Kosketusnappien kohdalla ei siirretä (napin painallus tuottaa myös hiiritapahtuman).
 func _input(ev: InputEvent) -> void:
+	if phase in ["taso", "menetelma", "rooli"]:
+		_kortin_painallus(ev)
+		return
 	if not (laskija and kirja_auki() and _taso_vaihe == NEULA):
 		return
 	var paikka := Vector2.ZERO
@@ -3007,7 +3053,9 @@ func _shoot() -> void:
 	var ensimmainen := _shots <= 1 and menetelma != "koord"
 	var s_eff := tube_s + tilt * 0.9 + (rng.randfn(0.0, 4.0 * _spread) if ensimmainen else 0.0)
 	var r_eff := range_of(tube_e, ordered_p) + (rng.randfn(0.0, 12.0 * _spread) if ensimmainen else 0.0)
-	if _teho:  # tehoammunnassa kranaatit hajautuvat maalialueelle (±TEHO_HAJONTA m), eivät kaikki samaan kuoppaan
+	# Tehoammunnassa ja aina usean kranaatin sarjassa (myös ennen ensimmäistä osumaa) kranaatit hajautuvat
+	# (±TEHO_HAJONTA m), eivät osu kaikki samaan kuoppaan.
+	if _teho or _rounds > 1:
 		r_eff += rng.randf_range(-TEHO_HAJONTA, TEHO_HAJONTA)
 		s_eff += (rng.randf_range(-TEHO_HAJONTA, TEHO_HAJONTA) / maxf(r_eff, 50.0)) / MIL
 	# Tuuli: ajautuma ampumasuunnassa (pidentää/lyhentää) ja sivulle (piiruiksi etäisyyden mukaan).
@@ -4783,6 +4831,58 @@ func _sight_view() -> bool:
 	return role == "suuntaaja" and phase in ["suuntaus", "kasky"] and not _done
 
 
+## Kiikarin paikka: johtajan silmät tai koordinaattimenetelmässä tulenjohdon paikka.
+func _kiikari_silma() -> Vector3:
+	if menetelma != "koord":
+		return KIIKARI_EYE
+	var tj := taso_sivu_matka(_tj)
+	return ground_at(tj.x, tj.y) + Vector3(0, 2.0, 0)
+
+
+## Vaikean tason kiikarin lukemat: etäisyys silmästä maaliin ja iskemään (m, 5 m:n tarkkuus; -1 = ei ristikon kohdalla)
+## ja sivukorjaus (piirua, + oikealle), joka siirtää ristikon kohdalla olevan iskemän maaliin.
+func kiikari_lukemat() -> Dictionary:
+	var silma := _kiikari_silma()
+	var m: Dictionary = TARGETS[_maali_i()]
+	var maaliin := ground_at(m.s, m.r) - silma
+	var iskema := -1.0
+	var lahin := MITTARI_KEILA
+	for sr: Array in _series:
+		if not sr[2]:  # vielä ilmassa
+			continue
+		var d: Vector3 = sr[0] - silma
+		var ero := absf(_lateral_mils(d, maaliin) - _kiikari_sivu)
+		if ero <= lahin:
+			lahin = ero
+			iskema = Vector2(d.x, d.z).length()
+	return {"maali": snappedf(Vector2(maaliin.x, maaliin.z).length(), 5.0) if absf(_kiikari_sivu) <= MITTARI_KEILA else -1.0,
+		"iskema": snappedf(iskema, 5.0) if iskema >= 0.0 else -1.0, "sivu": -roundf(_kiikari_sivu)}
+
+
+## Oikeat ampuma-arvot maaliin tuuli huomioiden (sivu, koro) tai Vector2.ZERO, jos panos p ei sovi etäisyydelle.
+func oikeat_arvot(p: int) -> Vector2:
+	var m: Dictionary = TARGETS[_maali_i()]
+	var eteen := _dir(m.s)
+	var oik := Vector3(-eteen.z, 0, eteen.x)
+	var r: float = m.r - _tuuli.dot(eteen) * TUULI_AJO
+	if r > range_of(E_MAX, p) or r < range_of(E_MIN, p):
+		return Vector2.ZERO
+	return Vector2(roundf(m.s - _tuuli.dot(oik) * TUULI_AJO / m.r / MIL), roundf(e_for(r, p)))
+
+
+## Vihje oikeasta korjauksesta: muutos viimeksi ammuttuihin arvoihin ja uudet arvot.
+func vihje_teksti() -> String:
+	if _shots == 0:
+		return "VIHJE: ammu ensin, korjaa iskemästä"
+	if _shots >= MAX_SHOTS:
+		return "VIHJE: kranaatit on ammuttu"
+	var p := _mittari_panos if laskija else val_p
+	var a := oikeat_arvot(p)
+	if a == Vector2.ZERO:
+		return "VIHJE: panos %d ei sovi, käytä panosta %d" % [p, int(TARGETS[_maali_i()].p)]
+	return "VIHJE: sivu %+d (%s)   koro %+d (%d)" % [int(a.x - roundf(ordered_s)), suunta_text(a.x), int(a.y - roundf(ordered_e)), int(a.y)]
+
+
 func _update_cam(delta: float) -> void:
 	# Suuntaimen kuva on peilattu: luvun ja putken kääntö liikuttavat kuvaa kuten oikeassa suuntaimessa.
 	_svc.pivot_offset = _svc.size * 0.5
@@ -4802,14 +4902,11 @@ func _update_cam(delta: float) -> void:
 		return
 	(_parts["laatta"] as Node3D).visible = not _kiikari_hold  # kiinnityspiste edessä ei peitä kiikarin kuvaa
 	if _kiikari_hold:
-		_cam.fov = 4.5
-		var silma := KIIKARI_EYE
-		if menetelma == "koord":  # tulenjohdon näkymä sen paikalta maaliin
-			var tj := taso_sivu_matka(_tj)
-			silma = ground_at(tj.x, tj.y) + Vector3(0, 2.0, 0)
-			_cam.fov = 9.0
+		_cam.fov = 9.0 if menetelma == "koord" else 4.5
+		var silma := _kiikari_silma()
 		var m: Dictionary = TARGETS[_maali_i()]  # viimeisen tehtävän jälkeen target_i on jo listan ohi
-		_cam.look_at_from_position(silma, ground_at(m.s, m.r) + Vector3(0, 1.5, 0))
+		var katse := ground_at(m.s, m.r) + Vector3(0, 1.5, 0) - silma
+		_cam.look_at_from_position(silma, silma + katse.rotated(Vector3.UP, -_kiikari_sivu * MIL))
 		return
 	if _cam_mode == "lento" and not _flying.is_empty():
 		# Sivulta läheltä (kranaatti n. 150 px pitkä, savuvana takana); takaa 6 m:stä näkyi vain pieni pyrstö.
@@ -4847,7 +4944,11 @@ func _update_hint() -> void:
 			t = "%s komentoon   %s" % [Settings.cap("interact"), quit]
 		"kasky", "havainto", "ammunta":
 			if role == "johtaja":
-				t = "" if kirja_auki() else "%s %s   %s" % [Settings.cap("jump"), "TJ" if menetelma == "koord" else "kiikari", quit]
+				if _kiikari_hold:
+					t = "%s käännä   %s nopea   %s%s" % [Settings.pair("left", "right"), Settings.cap("sprint"),
+						Settings.cap("hint") + " vihje   " if vaikea() else "", quit]
+				else:
+					t = "" if kirja_auki() else "%s %s   %s" % [Settings.cap("jump"), "TJ" if menetelma == "koord" else "kiikari", quit]
 			else:
 				t = "%s toista komento   %s" % [Settings.cap("interact"), quit]
 		"suuntaus":
@@ -4891,7 +4992,7 @@ func _draw_ui() -> void:
 	if _note_t > 0.0 and _note != "":
 		var nx := 280.0 * k
 		_draw_box(Rect2(nx, 14 * k, s.x - nx - nx, 0), _note, k)
-	if _obs_sarja != "" and phase in ["havainto", "kasky", "ammunta"] and _kiikari_hold:  # tähystys näkyy vain kiikarissa
+	if _obs_sarja != "" and phase in ["havainto", "kasky", "ammunta"] and _kiikari_hold and not vaikea():  # vaikealla mitataan itse
 		_draw_havainto(s, k)
 	_taso_leike.visible = kirja_auki() and laskija
 	if kirja_auki():
@@ -5049,7 +5150,7 @@ func _speaker(r: String) -> String:
 
 ## Valintakortit (vaikeustaso, menetelmä, rooli): kenttäkyltin tyyliset laatikot — suorat kulmat, oliivinvihreä
 ## pohja, tumma otsikkopalkki ja kulmamerkit. Valittu kortti on kirkkaasti kehystetty ja merkitty kulmahaoin;
-## numeroita ei näytetä, koska valinta tehdään ←/→ ja Enterillä.
+## numeroita ei näytetä, koska valinta tehdään ←/→ ja Enterillä tai napauttamalla korttia.
 func _kortti_rect(s: Vector2, k: float, i: int, n: int) -> Rect2:
 	return Rect2(s.x * 0.5 + (i - (n - 1) * 0.5) * 460 * k - 220 * k, s.y - 260 * k, 440 * k, 126 * k)
 
@@ -5778,9 +5879,28 @@ func _draw_binoculars(s: Vector2, k: float) -> void:
 		_view.draw_line(Vector2(c.x - 6 * k, c.y + v * pm), Vector2(c.x + 6 * k, c.y + v * pm), col, 2.0)
 	_view.draw_line(Vector2(c.x, c.y - 30 * pm), Vector2(c.x, y), col, 1.5)
 	_view.draw_string(font, Vector2(c.x - 200 * k, s.y - 70 * k), "TULENJOHTO" if menetelma == "koord" else "KIIKARI  (piiruasteikko)", HORIZONTAL_ALIGNMENT_CENTER, 400 * k, int(15 * k), Color(0.95, 0.9, 0.7))
-	if _last_obs != "" and phase in ["havainto", "kasky", "ammunta"] and not _impacts.is_empty():
+	if vaikea():
+		_draw_kiikarin_lukemat(c, rad)
+	# Vaikealla poikkeama mitataan itse, joten valmis havainto kertoo vain osuman maaliin.
+	if _last_obs != "" and phase in ["havainto", "kasky", "ammunta"] and not _impacts.is_empty() and (not vaikea() or _last_obs.begins_with("MAALISSA")):
 		_view.draw_string_outline(font, Vector2(0, s.y - 96 * k), _last_obs, HORIZONTAL_ALIGNMENT_CENTER, s.x, int(22 * k), 6, Color.BLACK)
 		_view.draw_string(font, Vector2(0, s.y - 96 * k), _last_obs, HORIZONTAL_ALIGNMENT_CENTER, s.x, int(22 * k), Color(1.0, 0.92, 0.6))
+
+
+## Etäisyysmittari, sivukorjaus ja vihje näkökentän alaosassa (vaikea). Mitat säteestä: mahtuu myös pystyruutuun.
+func _draw_kiikarin_lukemat(c: Vector2, rad: float) -> void:
+	var font := ThemeDB.fallback_font
+	var l := kiikari_lukemat()
+	var matka := func(m: float) -> String: return "%d m" % int(m) if m >= 0.0 else "---"
+	var sivu := "0" if l.sivu == 0.0 else "%s %d" % ["O" if l.sivu > 0.0 else "V", int(absf(l.sivu))]
+	var rivit := ["ETÄISYYS  maali %s   iskemä %s" % [matka.call(l.maali), matka.call(l.iskema)], "SIVUKORJAUS  %s" % sivu]
+	if _vihje:
+		rivit.append(vihje_teksti())
+	for i in rivit.size():
+		var koko := _mahtuva(rivit[i], int(rad * 0.062), rad * 2.0)
+		var p := Vector2(c.x - rad * 1.2, c.y + rad * (0.44 + i * 0.1))
+		_view.draw_string_outline(font, p, rivit[i], HORIZONTAL_ALIGNMENT_CENTER, rad * 2.4, koko, 6, Color.BLACK)
+		_view.draw_string(font, p, rivit[i], HORIZONTAL_ALIGNMENT_CENTER, rad * 2.4, koko, Color(1.0, 0.92, 0.6) if i == 2 else Color(1.0, 0.45, 0.3))
 
 
 ## Musta maski kiikarin näkökentän ympärille: reunan monikulmio (outline, myötäpäivään) yhdistetään ruudun kehykseen.

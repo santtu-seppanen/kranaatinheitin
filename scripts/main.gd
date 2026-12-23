@@ -179,6 +179,11 @@ func _test_mode() -> void:
 			kt.main = self
 			add_child(kt)
 			return
+		if a == "--kiikaritesti":
+			var bt: Node = preload("res://tools/testit/kiikaritesti.gd").new()
+			bt.main = self
+			add_child(bt)
+			return
 		if a == "--tuhotesti":
 			var ut: Node = preload("res://tools/testit/tuhotesti.gd").new()
 			ut.main = self

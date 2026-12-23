@@ -6,7 +6,7 @@
    komentaa "Kovapanosammunta alkaa, suojatkaa kuulonne!" ja suojaimet menevät päähän.
 2. **Vaikeustaso, menetelmä ja rooli.** Ensin vaikeustaso (tutustuminen tai vaikea, ks. alla), sitten suorasuuntaus
    tai koordinaattimenetelmä ja lopuksi heittimenjohtaja, suuntaaja tai (koordinaattimenetelmässä) laskija.
-   Valinta tehdään ←/→ ja vahvistetaan Enterillä. Muut roolit hoitaa NPC-miehistö, joka toistaa komennot oikein:
+   Valinta tehdään ←/→ ja vahvistetaan Enterillä, tai napautetaan (klikataan) korttia. Muut roolit hoitaa NPC-miehistö, joka toistaa komennot oikein:
    harjoituksen virheet tulevat pelaajan omista komennoista ja suuntauksesta.
 3. **Pystytys.** Vastin, putki, tuki, suuntain, suuntalaatta ja apukeppi paikoilleen ja kuplat tasataan. Pystytys
    etenee itsestään, pelaaja ei kuittaa sitä.
@@ -22,7 +22,7 @@
    Jos pelaaja kuitenkin pitää kiikaria silmillä iskemän hetkellä, hän näkee ja kuulee räjähdyksen silloin — eikä
    sitä näytetä enää uudelleen maalialueella. Kranaatti räjähtää siis vain kerran. Tähystys kertoo vain havainnon ("Osumat
    osuivat 20 m oikealle ja 30 m pitkäksi") — korjauksen laskee johtaja itse pöytäkirjaan. Tehoammunnassa kranaatit
-   hajautuvat maalialueelle (±10 m). Tulitehtävässä ammutaan aina kaikki 5 kranaattia: osuman jälkeen tehoammunta
+   hajautuvat maalialueelle (±10 m), samoin aina, kun ammutaan useampi kranaatti samalla komennolla. Tulitehtävässä ammutaan aina kaikki 5 kranaattia: osuman jälkeen tehoammunta
    jatkuu, kunnes viimeinenkin kranaatti on ammuttu, ja vasta sitten tehtävä päättyy.
    Tuuli (0–7 m/s, suunta satunnainen) arvotaan joka tulitehtävälle ja näkyy tilanneruudussa; se siirtää osumaa
    (noin 2 m tuulen m/s kohden) ja kuljettaa räjähdysten savua. Viholliset (vanhan neuvostotyylin jalkaväkeä, pelin
@@ -78,6 +78,12 @@ se on tähystettävä kiikarista (koordinaattimenetelmässä tulenjohto ilmoitta
 suunnataan joka laukaukselle. Tasausruuvi kiertää heitintä hieman myös sivussa, joten suuntaus ja tasaus
 toistetaan vuorotellen, kunnes kumpikin on kohdallaan.
 
+Vaikealla kiikari ei kerro poikkeamaa valmiina, vaan se mitataan. **Etäisyysmittari** näyttää maalin ja lähimmän iskemän
+etäisyyden, kun ne ovat enintään 10 piirun päässä ristikosta; lukemien ero on etäisyysvirhe. **Sivukorjaus** (O = oikealle,
+V = vasempaan, piirua) on se korjaus, joka siirtää ristikon kohdalla olevan iskemän maaliin: käännä ristikko
+iskemään ja lue. Koordinaattimenetelmässä lukemat ovat tulenjohdon paikalta. H (puhelimella VIHJE) näyttää kiikarissa
+oikean sivun ja koron sekä muutoksen edelliseen komentoon, tuuli mukaan laskettuna.
+
 ### Menetelmä: suorasuuntaus tai koordinaattimenetelmä
 
 Roolin valintaa ennen valitaan menetelmä. Suorasuuntauksessa johtaja tähystää itse kiikarilla (Välilyönti / KIIKARI)
@@ -131,13 +137,14 @@ Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 | ← / → (A / D) | vaikeustason, menetelmän ja roolin valinta; johtajana pöytäkirjan solu; suuntaajana suuntaruuvi |
 | J / K | suuntaajana kallistus (sivukupla; ←/→ tekee saman kuplavaiheessa) |
 | Shift | lukemat (pöytäkirja, suuntaajan rummut, laskijan mittari): 10 piirua painalluksella, korjausneliön suunnastuksessa 100, ilman 1; suuntauksessa putki rullaa nopeasti laatalle, ilman Shiftiä tähdätään tarkasti |
-| Välilyönti pohjassa | kiikari (johtaja) |
+| Välilyönti pohjassa | kiikari (johtaja, laskijalla TJ:n näkymä); ←/→ kääntää sitä enintään 200 piirua maalista, Shift nopeasti |
+| H (kiikarissa, vaikea) | vihje oikeasta korjauksesta näkyviin tai pois |
 | Esc | ohita cutscene; muulloin taukovalikko (jatka, uusi harjoitus, ääni, koko ruutu, grafiikka, lopeta peli) |
 
 ### Puhelin
 
 Kosketusnäytöllä (`scripts/kosketus.gd`) ruudun kulmissa on napit, jotka painavat samoja toimintoja kuin näppäimet:
-nuoliristi vasemmalla, iso Enter oikealla ja tauko tilanneruudun alla. Enterin vieressä on johtajalla KIIKARI ja
+nuoliristi vasemmalla, iso Enter oikealla ja tauko tilanneruudun alla. Enterin vieressä on johtajalla KIIKARI (pidettäessä nuolet kääntävät sitä, ja vaikealla viereen tulee VIHJE) ja
 NOPEA (Shift) silloin, kun pöytäkirja on auki, ja suuntaajalla NOPEA suuntauksen aikana. J/K:ta ei tarvita.
 Näppäinohjeriviä ei puhelimella näytetä, ja uusi harjoitus aloitetaan taukovalikosta. Nappien kuvat ovat Kenneyn Mobile Controls -paketista (`assets/kosketus/`). Suuntaajan kupla
 siirtyy kosketustilassa oikeaan yläkulmaan nuoliristin tieltä. Työpöydällä napit saa näkyviin: `godot ./ -- --kosketus`.
@@ -155,6 +162,7 @@ godot ./ -- --lapipeli=johtaja --kuvat=/tmp/vaiheet             # koko harjoitus
 godot ./ -- --lapipeli=johtaja --vaikea                         # läpipeli vaikealla tasolla
 godot --headless ./ -- --lapipeli=suuntaaja --nopeus=3          # suuntaajana, kolminkertaisella nopeudella; muut muunnelmat (--kiikari, --huti, --katso, --rike, --uusi) lapipeli.gd:ssä
 godot --headless ./ -- --tuhotesti                              # ajoneuvot räjähtävät ja puut katkeavat
+godot --headless ./ -- --kiikaritesti                           # kiikarin kääntö, vaikean tason lukemat ja vihje, hajonta
 godot ./ -- --taukotesti                                        # taukovalikko
 godot ./ -- --kosketustesti                                     # puhelimen kosketusnapit
 godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta (--kirja: pöytäkirja/taso auki, --koord: koordinaattimenetelmä, --tj: TJ/kiikari)

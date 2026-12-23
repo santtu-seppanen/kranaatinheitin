@@ -53,7 +53,7 @@ func _asettele() -> void:
 	_napit.append(["esc", Rect2(18 * k, 142 * k, 64 * k, 64 * k)])  # tilanneruudun alla
 	var e := Vector2(s.x - 100 * k, s.y - 100 * k)
 	_napit.append(["interact", Rect2(e - Vector2(75, 75) * k, Vector2(150, 150) * k)])
-	if tauko or phase in ["menetelma", "rooli"] or komento or ruuvit:
+	if tauko or phase in ["taso", "menetelma", "rooli"] or komento or ruuvit:
 		var c := Vector2(150 * k, s.y - 150 * k)  # nuoliristi: palojen kärjet kohti keskustaa
 		var n := 92 * k
 		for p: Array in [["forward", Vector2(0, -1)], ["back", Vector2(0, 1)], ["left", Vector2(-1, 0)], ["right", Vector2(1, 0)]]:
@@ -66,8 +66,10 @@ func _asettele() -> void:
 	var lomake: bool = game != null and game.call("kirja_auki")
 	if (ruuvit and phase == "suuntaus") or lomake:  # nopeutus: suuntaajan ruuvit, johtajan lomakkeen luvut
 		_napit.append(["sprint", kaari.call(240.0)])
-	if johtaja and phase in ["kasky", "havainto"]:
+	if komento:
 		_napit.append(["jump", kaari.call(200.0)])
+		if game.get("_kiikari_hold") and game.call("vaikea"):  # lomake on kiinni, joten NOPEA ei ole tässä
+			_napit.append(["hint", kaari.call(240.0)])
 
 
 func _input(ev: InputEvent) -> void:
@@ -186,4 +188,6 @@ func _nimi(a: String) -> String:
 			return "TJ" if is_instance_valid(main.game) and main.game.menetelma == "koord" else "KIIKARI"
 		"sprint":
 			return "NOPEA"
+		"hint":
+			return "VIHJE"
 	return Settings.action_key(a)
