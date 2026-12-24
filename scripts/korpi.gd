@@ -8,7 +8,7 @@ extends RefCounted
 const B := preload("res://scripts/build.gd")
 
 const SADE := 46.0  # maalialueen maastoverkon säde (m)
-const RUUTU := 0.7  # verkon ruutu (m)
+const RUUTU := 0.5  # verkon ruutu (m): juoksuhaudan pohja ja vallit erottuvat
 const NOSTO := 0.08  # verkko näin paljon karkean maaston yläpuolella (m)
 ## Juoksuhaudat: murtoviivat (x, z).
 const HAUDAT := [
@@ -29,6 +29,7 @@ const SAMMAL_VAALEA := Color(0.34, 0.38, 0.23)
 const KARIKE := Color(0.20, 0.13, 0.09)
 const KARIKE_VAALEA := Color(0.31, 0.22, 0.15)
 const REUNA := Color(0.27, 0.27, 0.16)  # metsänpohjan häivytys ympäröivään maastoon
+const MAAVALLI := Color(0.46, 0.36, 0.22)
 const MULTA := Color(0.14, 0.09, 0.06)
 
 
@@ -109,11 +110,9 @@ static func _paino(p: Vector2) -> float:
 
 ## Mättäiden ja hautavallien korkeus maaston päällä (m). Etupuolella matalampi, ettei maali jää piiloon.
 static func kohouma(p: Vector2) -> float:
-	# Vihollisen haudat vallineen, ja niiden välissä matalia mättäitä (ettei maalialueen keskusta ole tasaista kenttää).
+	# Vihollisen haudat: tasaharjaiset vallit haudan kummallakin puolella, välissä tasainen maa, jotta haudat erottuvat.
 	var m := maalin_etaisyys(p)
-	var haudat := smoothstep(0.45, 0.9, m) * (1.0 - smoothstep(1.1, 2.0, m)) * 0.6
-	haudat = maxf(haudat, maxf(0.0, _mattaat.get_noise_2d(p.x * 1.7, p.y * 1.7) + 0.1) * 0.6 * smoothstep(1.2, 2.4, m)
-		* (1.0 - smoothstep(12.0, 15.0, p.length())))
+	var haudat := smoothstep(0.5, 0.85, m) * (1.0 - smoothstep(1.25, 1.7, m)) * 0.9
 	var paino := _paino(p)
 	if paino <= 0.0:
 		return haudat
@@ -151,7 +150,9 @@ static func _vari(p: Vector2, nousu: float, paino: float, asema: bool) -> Color:
 	if asema:  # poterossa tallattu karike
 		col = col.lerp(KARIKE_VAALEA.darkened(0.08), (1.0 - smoothstep(5.0, 9.0, p.length() + laikku * 4.0)) * 0.7)
 	else:  # juoksuhaudan pohja ja vallit ovat paljasta multaa
-		col = col.lerp(MULTA, (1.0 - smoothstep(0.7, 1.7, maalin_etaisyys(p) + rae * 0.3)) * 0.9)
+		var m := maalin_etaisyys(p)
+		col = col.lerp(MAAVALLI.lightened(rae * 0.12), 1.0 - smoothstep(1.4, 2.0, m + rae * 0.2))  # kaivettu maa valleilla
+		col = col.lerp(MULTA.darkened(0.35), 1.0 - smoothstep(0.5, 0.75, m))  # haudan varjoisa pohja
 	col = col.darkened(clampf(-rae * 0.35, 0.0, 0.22))
 	return col.lerp(REUNA, smoothstep(SADE - 12.0, SADE - 1.0, p.length()))
 

@@ -624,6 +624,9 @@ func _build_ground() -> void:
 			col = col.lerp(Color(0.58, 0.5, 0.36), clampf((6.0 - p.length()) / 3.0, 0.0, 1.0))  # tallattu hiekka kuopassa
 			for c: Vector2 in _korpien_keskukset():
 				col = col.lerp(Korpi.REUNA, 1.0 - smoothstep(METSA_R - 30.0, METSA_R + 40.0, p.distance_to(c)))
+			# Ampumasektorissa sama metsänpohja kuin maalialueilla, laikkuina.
+			var sektori := smoothstep(35.0, 90.0, -p.y) * (1.0 - smoothstep(0.45, 0.6, absf(atan2(p.x, -p.y))))
+			col = col.lerp(Korpi.REUNA.lerp(Korpi.KARIKE, smoothstep(0.35, 0.75, g)), sektori * 0.85)
 			var k := zi * w + xi
 			verts[k] = Vector3(p.x, hs[k], p.y)
 			norms[k] = Vector3(-nx, 2.0, -nz).normalized()
@@ -1016,6 +1019,7 @@ func _maalien_puut(osat: Dictionary) -> void:
 const METSA_R := 170.0  # maalien ympärille kuusikko tälle säteelle (korven ulkopuolella kevyitä kuusia)
 const METSA_PUITA := 1100  # maalia kohden
 const TAUSTA_PUITA := 900  # maalien takana sektorin pohjalla
+const TAIMIA := 2600  # ampumasektorin taimikko
 
 
 ## Kuusikko korven takana ja sivuilla, ettei maalialueen ympärillä näy paljasta kenttää. Minkään maalin edusta (näkölinja
@@ -1029,7 +1033,12 @@ func _maalien_metsa(osat: Dictionary) -> void:
 		for juuri: Node3D in juuret:
 			var l := juuri.to_local(p)
 			var d := Vector2(l.x, l.z).length()
-			if d < Korpi.SADE or (d < 260.0 and l.z > 0.0 and absf(atan2(l.x, l.z)) < 0.6):
+			if d < Korpi.SADE or (d < 170.0 and l.z > 0.0 and absf(atan2(l.x, l.z)) < 0.6):
+				return
+			# Näkölinja heittimeltä maaliin: iso puu ei saa osua kiikarin kuvan keskelle.
+			var maali := Vector2(juuri.global_position.x, juuri.global_position.z)
+			var q := Vector2(p.x, p.z)
+			if Geometry2D.get_closest_point_to_segment(q, Vector2.ZERO, maali).distance_to(q) < 25.0 + q.length() * 0.08:
 				return
 			if absf(l.x) < 370.0 and l.z > -30.0 and l.z < 100.0 and absf(l.x) > 20.0:
 				koko = r.randf_range(0.07, 0.11)
@@ -1044,6 +1053,17 @@ func _maalien_metsa(osat: Dictionary) -> void:
 			var a := r.randf() * TAU
 			var d := sqrt(r.randf_range(Korpi.SADE * Korpi.SADE, METSA_R * METSA_R))
 			istuta.call(juuri.global_position + Vector3(cos(a) * d, 0, sin(a) * d))
+	# Sektori heittimen ja maalien välillä: metrin taimikkoa, ettei siihen jää tasaista kenttää.
+	for i in TAIMIA:
+		var a := r.randf_range(-0.45, 0.45)
+		var d := sqrt(r.randf_range(50.0 * 50.0, 800.0 * 800.0))
+		var p := Vector3(sin(a) * d, 0, -cos(a) * d)
+		if _tien_etaisyys(Vector2(p.x, p.z)) < 5.0 or jarvessa(p.x, p.z) \
+				or juuret.any(func(juuri: Node3D) -> bool: return juuri.global_position.distance_to(p) < Korpi.SADE):
+			continue
+		p.y = _h(p.x, p.z)
+		_lisaa_puu(osat, r, 0.6, p, r.randf_range(0.05, 0.1))
+		_puut.pop_back()
 	for i in TAUSTA_PUITA:
 		var a := r.randf_range(-0.5, 0.5)
 		var d := r.randf_range(840.0, 1150.0)
@@ -3065,6 +3085,7 @@ func _draw_saa(alue: Rect2, k: float) -> void:
 	var opetus := not vaikea()
 	var koko_y := 610.0 if opetus else 520.0
 	var r := Rect2(alue.get_center() - Vector2(450, koko_y * 0.5) * k, Vector2(900, koko_y) * k)
+	_view.draw_rect(r, Color(0.09, 0.11, 0.08))  # peittävä pohja: tason tietolaatikko ei kuulla tekstien läpi
 	MG.kentta(_view, r, k)
 	var am := saa_ampuma()
 	var y := saa_yksikot(am.y)
@@ -5870,6 +5891,8 @@ func _draw_ui() -> void:
 	if kirja_auki():
 		if laskija:
 			_draw_taso(s, k)
+			if _taso_vaihe == SAA and not _kirja_nakyvissa:
+				_draw_saa(Rect2(Vector2.ZERO, s), k)
 		else:
 			_draw_kirja(s, k)
 	if kirjanappi_kaytossa():
@@ -6450,7 +6473,7 @@ func _draw_taso(s: Vector2, k: float, sisalto := false) -> void:
 			_mahtuva(otsikko, int(18 * k), paperi.size.x - 40 * k), musta)
 		_taso_leike.position = o
 		_taso_leike.size = alue.size * ppm
-		_taso_leike.visible = true
+		_taso_leike.visible = _taso_vaihe != SAA  # sääsanoma on ruudun kokoinen: leikattu kartta peittäisi sen
 		_taso_leike.queue_redraw()
 		_draw_tietolaatikko(paperi, k)
 		return
@@ -6627,8 +6650,6 @@ func _draw_taso(s: Vector2, k: float, sisalto := false) -> void:
 		_view.draw_line(n, sp, sininen, 1.5)
 		_view.draw_arc(sp, 5.0 * k, 0, TAU, 16, sininen, 1.5)
 		_view.draw_string(font, sp + Vector2(7, -4) * k, "sää", HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * k), sininen)
-	if _taso_vaihe == SAA:
-		_draw_saa(Rect2(o, alue.size * ppm), k)
 
 
 ## Suuntaajan mittarit: käsky sanoina ja numeroina, kollimaattorinäkymä (suuntalaatta palloineen, apukeppi ja hiusristikko;
