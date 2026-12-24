@@ -91,7 +91,12 @@ piilotetaan latauksessa. Puulista katkaisua varten puretaan vasta ensimmäisell�
 512 px. Mitattuna (kahden ytimen kone ilman näytönohjainta) rakennusvaiheet 2,1–2,6 s → 0,4–0,65 s.
 
 **Maailman koko.** Tulitehtävät ammutaan panoksilla 0 ja 1 (enintään 840 m), joten maasto ulottuu noin 1,1 km:iin ja
-metsä 950 m:iin (`MAAILMAN_REUNA`, `METSAN_REUNA`). Sivuilla ja takana metsää on vain 180 m, koska kamera ei näe kauemmas.
+metsä 950 m:iin (`MAAILMAN_REUNA`, `METSAN_REUNA`). Aseman takana metsää on vain 180 m, koska kamera ei näe kauemmas.
+
+**Kranaatin lento.** Rata on paraabeli, joka lähtee putken kulmassa: lakikorkeus on matka × tan(kulma) / 4
+(`lakikorkeus`), joten pieni koro lentää korkealta ja putoaa jyrkästi. Lentoaika on pelin lyhennetty vakio. Kamera seuraa
+takaviistosta yläpuolelta, ja lennon ajaksi sumu ohenee. Ilmasta näkyvää varten sektorin sivuilla on metsää
+(`SIVUMETSAN_PUITA`) ja maailman reunalta jatkuu harva helma utuun asti (`_maan_helma`).
 
 **Kaukomaa.** Väärällä panoksella kranaatti lentää jopa 5,8 km. Sitä varten ei ladata mitään etukäteen: maa
 (`_kaukomaan_verkko`) ja noin 1 600 puuta (`_siirra_kaukometsa`) tehdään iskemän ympärille lennon alussa. Jos koko sarja

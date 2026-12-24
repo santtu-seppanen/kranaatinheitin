@@ -33,7 +33,10 @@ void fragment() {
 	// Tekstuurit jaetaan keskiarvollaan: verteksivärin sävy säilyy, tekstuuri tuo rakenteen.
 	vec3 ka = mix(lin(c), vec3(0.062, 0.047, 0.031), 0.7) * k.rgb / vec3(0.056, 0.033, 0.018);
 	vec3 sa = mix(lin(c), vec3(0.052, 0.066, 0.026), 0.55) * s.rgb / vec3(0.046, 0.066, 0.014);
-	ALBEDO = clamp(mix(min(ka, vec3(0.5)), min(sa, vec3(0.45)), m), 0.0, 1.0);
+	// Suuret laikut (40–150 m): ilmasta maa ei näytä toistuvalta kuviolta.
+	float suuri = texture(sammal, wpos.xz * 0.0065).a * 0.6 + texture(karike, wpos.zx * 0.021).a * 0.4;
+	float kirkkaus = mix(1.0, 0.62 + 0.80 * suuri, kauko);
+	ALBEDO = kirkkaus * clamp(mix(min(ka, vec3(0.5)), min(sa, vec3(0.45)), m), 0.0, 1.0);
 	vec4 n = texture(normaalit, uv);
 	vec2 nn = (mix(n.rg, n.ba, m) * 2.0 - 1.0) * 0.85 * (1.0 - smoothstep(12.0, 60.0, d));
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(nn.x, 0.0, -nn.y, 0.0)).xyz);

@@ -167,7 +167,7 @@ var _tube: Node3D
 var _people := {}  # rooli -> hahmo
 var _earmuffs := {}  # rooli -> kuulosuojaimet
 var _held: Node3D  # kranaatti lataajan käsissä
-var _flying: Array = []  # [solmu, alku, loppu, t, kesto, s, r]
+var _flying: Array = []  # [solmu, alku, loppu, t, kesto, s, r, koro]
 var _props: Array = []  # per maali: {"barrels": [...], "sheet": [...]}
 var _debris: Array = []  # [solmu, nopeus, pyöriminen, ikä, kesto, maassa]
 ## Tuuli (m/s, vaakatasossa): _tuuli siirtää osumaa ja on voimassa vain sääsanoman kanssa, jolloin sen voi laskea
@@ -412,7 +412,8 @@ func _build_world() -> void:
 	env.tonemap_exposure = 1.45
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.62, 0.69, 0.76)
-	env.fog_density = 0.00045
+	env.fog_density = SUMU
+	_ymparisto = env
 	env.fog_aerial_perspective = 0.4
 	env.fog_sky_affect = 0.0
 	env.fog_sun_scatter = 0.12
@@ -443,6 +444,7 @@ func _build_world() -> void:
 	sun.directional_shadow_split_1 = 0.16
 	_stage.add_child(sun)
 	_maapala(_haettu("maa", _maan_verkko))
+	_maapala(_maan_helma())
 	Korpi.maa(_stage, _haettu("korpi_0", Korpi.maan_verkko.bind(_stage, _h, true, KUMPAREET)))
 	_aika("  maasto")
 	var floor_body := StaticBody3D.new()  # heitinaseman maa (läpimenotarkistus: jalat ja polvet)
@@ -507,6 +509,12 @@ static func range_of(e: float, p := 1) -> float:
 		return clampf(e, 0.0, E_MAX)
 	var kulma := (1500.0 - clampf(e, 0.0, 750.0)) * MIL
 	return PANOS_K[clampi(p, 0, PANOS_MAX)] * sin(2.0 * kulma)
+
+
+## Lentoradan lakikorkeus (m): paraabeli, joka lähtee putken kulmassa, on matkalla r korkeimmillaan r × tan(kulma) / 4.
+## Pieni koro (putki pystyssä) lentää korkealta ja putoaa jyrkästi, suuri matalammalta.
+static func lakikorkeus(r: float, koro: float) -> float:
+	return r * tan((1500.0 - clampf(koro, E_MIN, E_MAX)) * MIL) / 4.0
 
 
 ## Koro kantamalle (yläkulma): kulma = 90° - asin(r / suurin) / 2.
@@ -658,6 +666,10 @@ func _maan_verkko() -> Mesh:
 			# Ampumasektorissa sama metsänpohja kuin maalialueilla, laikkuina.
 			var sektori := smoothstep(35.0, 90.0, -p.y) * (1.0 - smoothstep(0.45, 0.6, absf(atan2(p.x, -p.y))))
 			col = col.lerp(Korpi.REUNA.lerp(Korpi.KARIKE, smoothstep(0.35, 0.75, g)), sektori * 0.85)
+			# Sektorin sivuilla metsän alla tumma varvikko ja sammal, ei vaaleaa nurmea.
+			var metsaa := smoothstep(0.30, 0.42, absf(atan2(p.x, -p.y))) * smoothstep(45.0, 110.0, p.length())
+			metsaa = maxf(metsaa, smoothstep(METSAN_REUNA - 130.0, METSAN_REUNA - 40.0, p.length()))  # maalien takainen metsä
+			col = col.lerp(METSANPOHJA.lerp(Korpi.KARIKE, smoothstep(0.5, 0.9, g)), metsaa * 0.9)
 			var k := zi * w + xi
 			verts[k] = Vector3(p.x, hs[k], p.y)
 			norms[k] = Vector3(-nx, 2.0, -nz).normalized()
@@ -682,6 +694,41 @@ func _maan_verkko() -> Mesh:
 	return mesh
 
 
+## Maailman reunalta ulospäin jatkuva harva helma (metsän väriä utuun asti): ilmasta reunaa ei näe.
+func _maan_helma() -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var reuna := Rect2(-980, -1080, 1960, 1540)  # hieman maaston alla
+	var keski := reuna.get_center()
+	var pisteet: Array[Vector2] = []
+	for i in 16:
+		var f := i / 16.0
+		pisteet.append(Vector2(lerpf(reuna.position.x, reuna.end.x, f), reuna.position.y))
+	for i in 16:
+		pisteet.append(Vector2(reuna.end.x, lerpf(reuna.position.y, reuna.end.y, i / 16.0)))
+	for i in 16:
+		pisteet.append(Vector2(lerpf(reuna.end.x, reuna.position.x, i / 16.0), reuna.end.y))
+	for i in 16:
+		pisteet.append(Vector2(reuna.position.x, lerpf(reuna.end.y, reuna.position.y, i / 16.0)))
+	for p in pisteet:
+		for kerroin: float in [1.0, 1.35, 4.0]:
+			var q := keski + (p - keski) * kerroin
+			st.set_color(METSANPOHJA.darkened(0.25 if kerroin > 1.0 else 0.0))
+			st.add_vertex(Vector3(q.x, _h(q.x, q.y) - (0.6 if kerroin == 1.0 else 0.0), q.y))
+	var n := pisteet.size()
+	for i in n:
+		for j in 2:
+			var a := i * 3 + j
+			var b := ((i + 1) % n) * 3 + j
+			for q in [a, a + 1, b, b, a + 1, b + 1]:
+				st.add_index(q)
+	st.generate_normals()
+	return st.commit()
+
+
+const METSANPOHJA := Color(0.17, 0.185, 0.095)
+
+
 func _maapala(verkko: Mesh) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = verkko
@@ -694,6 +741,8 @@ func _maapala(verkko: Mesh) -> MeshInstance3D:
 
 ## Maailma ulottuu näin kauas (m): tulitehtävät ammutaan panoksilla 0 ja 1 (enintään 840 m), ja takana on metsänreuna.
 const MAAILMAN_REUNA := 1000.0
+const SUMU := 0.00045
+var _ymparisto: Environment
 const METSAN_REUNA := 950.0
 const SIVUMETSA := 0.85  # suunta edestä (rad): tätä sivummalla ja takana on metsää vain SIVUMETSA_R:iin, kamera ei näe kauemmas
 const SIVUMETSA_R := 180.0
@@ -1269,8 +1318,9 @@ func _maalien_puut(osat: Dictionary) -> void:
 
 const METSA_R := 170.0  # maalien ympärille kuusikko tälle säteelle (korven ulkopuolella kevyitä kuusia)
 const METSA_PUITA := 1100  # maalia kohden
-const TAUSTA_PUITA := 650  # maalien takana sektorin pohjalla
-const TAIMIA := 2600  # ampumasektorin taimikko
+const TAUSTA_PUITA := 1300  # maalien takana sektorin pohjalla
+const SIVUMETSAN_PUITA := 7800  # sektorin molemmin puolin: kranaatin lento näkyy ilmasta
+const TAIMIA := 3400  # ampumasektorin taimikko
 
 
 ## Kuusikko korven takana ja sivuilla, ettei maalialueen ympärillä näy paljasta kenttää. Minkään maalin edusta (näkölinja
@@ -1315,6 +1365,13 @@ func _maalien_metsa(osat: Dictionary) -> void:
 		p.y = _h(p.x, p.z)
 		_lisaa_puu(osat, r, 0.6, p, r.randf_range(0.05, 0.1))
 		_lasketut_puut.pop_back()
+	for i in SIVUMETSAN_PUITA:
+		var a := r.randf_range(0.30, 1.45) * (1.0 if r.randf() < 0.5 else -1.0)
+		var d := sqrt(r.randf_range(70.0 * 70.0, METSAN_REUNA * METSAN_REUNA))
+		var ennen := _lasketut_puut.size()
+		istuta.call(Vector3(sin(a) * d, 0, -cos(a) * d))
+		if _lasketut_puut.size() > ennen:  # taustaa: kranaatti ei osu sektorin ulkopuolelle, joten näitä ei katkota
+			_lasketut_puut.pop_back()
 	for i in TAUSTA_PUITA:
 		var a := r.randf_range(-0.5, 0.5)
 		var d := r.randf_range(800.0, METSAN_REUNA)
@@ -3613,7 +3670,7 @@ func _step_world(delta: float) -> void:
 		var k := clampf(fl[3] / fl[4], 0.0, 1.0)
 		var a: Vector3 = fl[1]
 		var b: Vector3 = fl[2]
-		var apex := a.distance_to(b) * 0.32
+		var apex := lakikorkeus(a.distance_to(b), fl[7])
 		var p := a.lerp(b, k) + Vector3.UP * apex * 4.0 * k * (1.0 - k)
 		var n: Node3D = fl[0]
 		var nxt := a.lerp(b, minf(1.0, k + 0.01)) + Vector3.UP * apex * 4.0 * minf(1.0, k + 0.01) * (1.0 - minf(1.0, k + 0.01))
@@ -4187,7 +4244,7 @@ func _shoot(viimeinen := true) -> void:
 	_siirra_kaukometsa(to)
 	var rnd := _round()
 	_stage.add_child(rnd)
-	_flying.append([rnd, m, to, 0.0, FLIGHT, s_eff, r_eff])
+	_flying.append([rnd, m, to, 0.0, FLIGHT, s_eff, r_eff, tube_e])
 	_diag("KRH laukaus %d maali %d: suunta %.1f korotus %.1f panos %d kallistus %.1f -> osuma suunta %.1f, kantama %.1f m, paikka %s" % [
 		_shots, target_i + 1, tube_s, tube_e, ordered_p, tilt, s_eff, r_eff, to.snapped(Vector3.ONE * 0.1)])  # suunta ja kantama ennen hajontaa ja tuulta
 	if isku():  # ensimmäinen laukaus näytetään heittimellä, sitten kamera siirtyy maalialueelle
@@ -6113,16 +6170,19 @@ func _update_cam(delta: float) -> void:
 		_cam.look_at_from_position(silma, silma + katse.rotated(Vector3.UP, -_kiikari_sivu * MIL))
 		return
 	if _cam_mode == "lento" and not _flying.is_empty():
-		# Sivulta läheltä (kranaatti n. 150 px pitkä, savuvana takana); takaa 6 m:stä näkyi vain pieni pyrstö.
+		# Takaviistosta yläpuolelta: kranaatti lähellä ja alla maasto, jonka yli se lentää kohti maalia.
 		var n: Node3D = _flying[-1][0]
 		var p := n.global_position + n.global_basis.y * 0.2
 		var fd := n.global_basis.y
 		var hz := Vector3(fd.x, 0, fd.z)
 		hz = hz.normalized() if hz.length() > 0.01 else Vector3.FORWARD
-		var eye := p + hz.cross(Vector3.UP) * 2.4 - hz * 1.3 + Vector3(0, 0.45, 0)
-		_cam.fov = 40.0
-		_cam.look_at_from_position(eye, p + hz * 0.3)
+		var eye := p + hz.cross(Vector3.UP) * 1.7 - hz * 2.2 + Vector3(0, 1.35, 0)
+		eye.y = maxf(eye.y, _h(eye.x, eye.z) + 1.5)
+		_cam.fov = 48.0
+		_cam.look_at_from_position(eye, p + hz * 0.9 + Vector3(0, -0.35, 0))
+		_ymparisto.fog_density = SUMU * 0.3  # korkealta näkyy kauemmas
 		return
+	_ymparisto.fog_density = SUMU
 	var jolt := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * _shake * 0.03
 	_cam.fov = _cam_fov
 	_cam.look_at_from_position(_cam_eye + jolt, _cam_look)
