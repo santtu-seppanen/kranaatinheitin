@@ -2775,6 +2775,13 @@ func _kirjanappi_rect(k: float) -> Rect2:
 	return Rect2(14 * k, 150 * k, 190 * k, 34 * k)
 
 
+func _draw_kirjanappi(k: float) -> void:
+	var nr := _kirjanappi_rect(k)
+	MG.kentta(_view, nr, k)
+	_view.draw_string(ThemeDB.fallback_font, nr.position + Vector2(0, 22) * k, "%s %s" % [Settings.cap("poytakirja"),
+		"Sulje" if _kirja_nakyvissa else "Pöytäkirja"], HORIZONTAL_ALIGNMENT_CENTER, nr.size.x, int(15 * k), Color(0.95, 0.93, 0.85))
+
+
 func vaihda_kirja() -> void:
 	_kirja_nakyvissa = not _kirja_nakyvissa
 	Sfx.play("sot_naksu", -8.0)
@@ -3098,7 +3105,8 @@ func _input(ev: InputEvent) -> void:
 		return
 	var nappi := ev as InputEventMouseButton
 	if nappi != null and nappi.pressed and nappi.button_index == MOUSE_BUTTON_LEFT and not kosketus and kirjanappi_kaytossa() \
-			and _kirjanappi_rect(_size().y / 720.0).has_point(nappi.position):
+			and _kirjanappi_rect(_size().y / 720.0).has_point(nappi.position) \
+			and not (_saa_nakyvissa() and _saa_rect(_size(), _size().y / 720.0).has_point(nappi.position)):
 		vaihda_kirja()
 		get_viewport().set_input_as_handled()
 		return
@@ -3416,12 +3424,20 @@ func saa_opastus(i: int) -> Array:
 	return ["Vaihe %d/%d: %s" % [i + 1, SAA_KENTAT.size(), String(SAA_KENTAT[i]).get_slice(" (", 0)]] + rivit
 
 
+func _saa_nakyvissa() -> bool:
+	return laskija and kirja_auki() and _taso_vaihe == SAA and not _kirja_nakyvissa
+
+
+func _saa_rect(s: Vector2, k: float) -> Rect2:
+	var koko := Vector2(900, 520 if vaikea() else 610) * k
+	return Rect2((s - koko) * 0.5, koko)
+
+
 ## METB3-sanoma ja taulukot vasemmalle, laskentalomake oikealle, tason päälle.
-func _draw_saa(alue: Rect2, k: float) -> void:
+func _draw_saa(s: Vector2, k: float) -> void:
 	var font := ThemeDB.fallback_font
 	var opetus := not vaikea()
-	var koko_y := 610.0 if opetus else 520.0
-	var r := Rect2(alue.get_center() - Vector2(450, koko_y * 0.5) * k, Vector2(900, koko_y) * k)
+	var r := _saa_rect(s, k)
 	_view.draw_rect(r, Color(0.09, 0.11, 0.08))  # peittävä pohja: tason tietolaatikko ei kuulla tekstien läpi
 	MG.kentta(_view, r, k)
 	var am := saa_ampuma()
@@ -6271,19 +6287,18 @@ func _draw_ui() -> void:
 	if kirja_auki():
 		if laskija:
 			_draw_taso(s, k)
-			if _taso_vaihe == SAA and not _kirja_nakyvissa:
-				_draw_saa(Rect2(Vector2.ZERO, s), k)
+			if _saa_nakyvissa():
+				if not kosketus:
+					_draw_kirjanappi(k)  # kapealla ruudulla sääsanoman taakse
+				_draw_saa(s, k)
 		else:
 			_draw_kirja(s, k)
 	if kirjanappi_kaytossa():
 		if _kirja_nakyvissa:
 			_taso_leike.visible = false  # tason sisältö on oma pintansa ja peittäisi pöytäkirjan
 			_draw_kirja(s, k, true)
-		if not kosketus:  # puhelimella KIRJA-nappi (kosketus.gd)
-			var nr := _kirjanappi_rect(k)
-			MG.kentta(_view, nr, k)
-			_view.draw_string(ThemeDB.fallback_font, nr.position + Vector2(0, 22) * k, "%s %s" % [Settings.cap("poytakirja"),
-				"Sulje" if _kirja_nakyvissa else "Pöytäkirja"], HORIZONTAL_ALIGNMENT_CENTER, nr.size.x, int(15 * k), Color(0.95, 0.93, 0.85))
+		if not kosketus and not _saa_nakyvissa():  # puhelimella KIRJA-nappi (kosketus.gd)
+			_draw_kirjanappi(k)
 	if phase == "cutscene":
 		_draw_cutscene(s, k)
 	if phase == "rike":
