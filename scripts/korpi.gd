@@ -243,14 +243,29 @@ static func maan_verkko(juuri: Node3D, korkeus: Callable, asema := false, kumpar
 			if Vector2(verts[k].x + RUUTU * 0.5, verts[k].z + RUUTU * 0.5).length() > SADE:
 				continue
 			idx.append_array([k, k + 1, k + n + 1, k, k + n + 1, k + n])
+	# Neliön kulmat jäävät ympyrän ulkopuolelle: vain käytetyt kärjet talteen, ja paikat 16 bitissä (alle 2 mm:n tarkkuus).
+	var uusi := PackedInt32Array()
+	uusi.resize(n * n)
+	uusi.fill(-1)
+	var v2 := PackedVector3Array()
+	var n2 := PackedVector3Array()
+	var c2 := PackedColorArray()
+	for q in idx.size():
+		var k := idx[q]
+		if uusi[k] < 0:
+			uusi[k] = v2.size()
+			v2.append(verts[k])
+			n2.append(norms[k])
+			c2.append(cols[k])
+		idx[q] = uusi[k]
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = verts
-	arr[Mesh.ARRAY_NORMAL] = norms
-	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_VERTEX] = v2
+	arr[Mesh.ARRAY_NORMAL] = n2
+	arr[Mesh.ARRAY_COLOR] = c2
 	arr[Mesh.ARRAY_INDEX] = idx
 	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 	return am
 
 

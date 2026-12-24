@@ -442,13 +442,7 @@ func _build_world() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_split_1 = 0.16
 	_stage.add_child(sun)
-	for nimi: String in ["maa", "kaukomaa"]:
-		var mi := MeshInstance3D.new()
-		mi.mesh = _haettu(nimi, _maan_verkko if nimi == "maa" else _kaukomaan_verkko)
-		mi.material_override = Korpi.materiaali("maasto")
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.set_meta("draped", true)  # maasto: läpimenotarkistus tunnistaa maan
-		_stage.add_child(mi)
+	_maapala(_haettu("maa", _maan_verkko))
 	Korpi.maa(_stage, _haettu("korpi_0", Korpi.maan_verkko.bind(_stage, _h, true, KUMPAREET)))
 	_aika("  maasto")
 	var floor_body := StaticBody3D.new()  # heitinaseman maa (läpimenotarkistus: jalat ja polvet)
@@ -620,12 +614,12 @@ static func _korpien_keskukset() -> Array:
 ## Maasto yhtenä indeksoituna verkkona: ruudukon kärjet lasketaan kerran (129 x 129) ja kolmiot viittaavat niihin.
 ## Ennen jokainen ruutu lisäsi kuusi omaa kärkeä SurfaceToolilla (98 000 kärkeä, 135 ms); nyt 16 600 kärkeä ja 40 ms.
 func _maan_verkko() -> Mesh:
-	var n := 64
+	var n := 52
 	var xs: Array[float] = []
 	var zs: Array[float] = []
 	for i in range(-n, n + 1):
-		xs.append(_axis(i, n, 130.0, 1300.0))
-		zs.append(_axis(i, n, 130.0, 1500.0) if i < 0 else _axis(i, n, 120.0, 400.0))
+		xs.append(_axis(i, n, 130.0, MAAILMAN_REUNA - 100.0))
+		zs.append(_axis(i, n, 130.0, MAAILMAN_REUNA) if i < 0 else _axis(i, n, 120.0, 400.0))
 	# Maalialueilla rivit tiheämmässä (muuten ~36 m välein): verkko seuraa korkeutta _h, jolloin kuopat, kivet ja heinät
 	# istuvat pintaan eivätkä uppoa tai leiju.
 	for i in 34:
@@ -688,32 +682,53 @@ func _maan_verkko() -> Mesh:
 	return mesh
 
 
-## Kaukomaa: karkea verkko maaston reunan (noin 1,5 km) ulkopuolelle niin kauas kuin suurimmalla panoksella voi ampua
-## (5,8 km). Varsinaisen maaston alla se on painettuna alas. Värit: metsää, aukkoja ja suota.
-const KAUKO := Rect2(-3750, -7000, 7500, 9500)  # x, z
-const KAUKO_RUUTU := 125.0
+func _maapala(verkko: Mesh) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = verkko
+	mi.material_override = Korpi.materiaali("maasto")
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("draped", true)  # maasto: läpimenotarkistus tunnistaa maan
+	_stage.add_child(mi)
+	return mi
 
 
-func _kaukomaan_verkko() -> Mesh:
+## Maailma ulottuu näin kauas (m): tulitehtävät ammutaan panoksilla 0 ja 1 (enintään 840 m), ja takana on metsänreuna.
+const MAAILMAN_REUNA := 1000.0
+const METSAN_REUNA := 950.0
+const SIVUMETSA := 0.85  # suunta edestä (rad): tätä sivummalla ja takana on metsää vain SIVUMETSA_R:iin, kamera ei näe kauemmas
+const SIVUMETSA_R := 180.0
+
+
+## Kaukomaa: väärällä panoksella (2–5) kranaatti lentää jopa 5,8 km. Maa lasketaan silloin lennon aikana maailman reunalta
+## iskemän taakse: harva verkko, joka tihenee iskemän kohdalla, jotta puut ja iskemä istuvat maahan.
+func _kaukomaan_verkko(at: Vector3) -> Mesh:
 	var noise := FastNoiseLite.new()
 	noise.frequency = 0.0021
-	var w := int(KAUKO.size.x / KAUKO_RUUTU) + 1
-	var h := int(KAUKO.size.y / KAUKO_RUUTU) + 1
+	var xs: Array[float] = []
+	var zs: Array[float] = []
+	for i in 23:
+		xs.append(at.x + (i - 11) * 180.0)
+	for i in 32:
+		zs.append(lerpf(-MAAILMAN_REUNA + 60.0, at.z - 1800.0, i / 31.0))
+	for i in range(-4, 5):
+		xs.append(at.x + i * 22.0 + 7.0)
+		zs.append(at.z + i * 22.0 + 7.0)
+	xs.sort()
+	zs.sort()
+	zs.reverse()
+	var w := xs.size()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for j in h:
-		for i in w:
-			var p := KAUKO.position + Vector2(i, j) * KAUKO_RUUTU
-			var g := noise.get_noise_2dv(p) + 0.5 * noise.get_noise_2dv(p * 3.7)
+	for z in zs:
+		for x in xs:
+			var g := noise.get_noise_2d(x, z) + 0.5 * noise.get_noise_2d(x * 3.7, z * 3.7)
 			var col := Color(0.17, 0.165, 0.10).lerp(Color(0.18, 0.205, 0.11), clampf(0.5 + g, 0.0, 1.0))
-			col = col.lerp(Color(0.34, 0.31, 0.19), smoothstep(0.32, 0.45, g))  # hakkuuaukot ja suo
-			var sisalla := absf(p.x) < 1200.0 and p.y > -1400.0 and p.y < 300.0
-			st.set_color(col)
-			st.add_vertex(Vector3(p.x, _h(p.x, p.y) - (6.0 if sisalla else 0.25), p.y))
-	for j in h - 1:
+			st.set_color(col.lerp(Color(0.34, 0.31, 0.19), smoothstep(0.32, 0.45, g)))  # hakkuuaukot ja suo
+			st.add_vertex(Vector3(x, _h(x, z) - 0.25, z))
+	for j in zs.size() - 1:
 		for i in w - 1:
 			var k := j * w + i
-			for q in [k, k + 1, k + w + 1, k, k + w + 1, k + w]:
+			for q in [k, k + w, k + w + 1, k, k + w + 1, k + 1]:
 				st.add_index(q)
 	st.generate_normals()
 	return st.commit()
@@ -863,8 +878,8 @@ func _rakenna_valli(juuri: Node3D = null, sade := VALLI_R) -> void:
 ## Tiet: soratie heitinasemalta taaksepäin, metsätie ampuma-alueen poikki ja tie vasemmalla rinteeseen (pisteet x, z).
 const TIET := [
 	[Vector2(-9, 9), Vector2(-11, 30), Vector2(-24, 90), Vector2(-60, 200), Vector2(-120, 330)],
-	[Vector2(-1250, -170), Vector2(-700, -230), Vector2(-300, -190), Vector2(0, -210), Vector2(350, -260), Vector2(800, -220), Vector2(1250, -280)],
-	[Vector2(-700, -225), Vector2(-640, -420), Vector2(-560, -640), Vector2(-520, -900), Vector2(-560, -1200)],
+	[Vector2(-1000, -200), Vector2(-700, -230), Vector2(-300, -190), Vector2(0, -210), Vector2(350, -260), Vector2(800, -220), Vector2(1000, -240)],
+	[Vector2(-700, -225), Vector2(-640, -420), Vector2(-560, -640), Vector2(-520, -900), Vector2(-530, -980)],
 ]
 
 
@@ -1008,13 +1023,13 @@ func _laske_metsa() -> Dictionary:
 	r.seed = 9171
 	var tries := 0
 	var puita := 0
-	while puita < 1900 and tries < 16000:
+	while puita < 900 and tries < 16000:
 		tries += 1
 		var lahi := tries % 5 == 0  # osa puista heitinaseman lähelle
 		var a := r.randf() * TAU
-		var d := r.randf_range(9.0, 32.0) if lahi else lerpf(14.0, 1150.0, pow(r.randf(), 1.5))
+		var d := r.randf_range(9.0, 32.0) if lahi else lerpf(14.0, METSAN_REUNA, pow(r.randf(), 1.5))
 		var p := Vector3(sin(a) * d, 0, -cos(a) * d)
-		if not _puulle_tilaa(a, p):
+		if not _puulle_tilaa(a, p) or (d > SIVUMETSA_R and absf(wrapf(a, -PI, PI)) > SIVUMETSA):
 			continue
 		if _tien_etaisyys(Vector2(p.x, p.z)) < 5.0 or jarvessa(p.x, p.z):
 			continue
@@ -1059,12 +1074,13 @@ func _laske_metsa() -> Dictionary:
 # --- Kaukometsä: iskemän ympäristö sektorin takana ---------------------------------------------------------------
 # Metsää ei rakenneta kilometrien päähän valmiiksi. Kun kranaatti lähtee yli KAUKOMETSA_ALKU:n päähän, iskemän ympärille
 # siirretään lentoajan aikana samat puut ja kasvit. Paikka arpoo aina saman metsikön.
-const KAUKOMETSA_ALKU := 1080.0
+const KAUKOMETSA_ALKU := METSAN_REUNA - 30.0
 const KAUKO_LAHI := 130  # tarkkoja kuusia
 const KAUKO_LEVY := 1500  # levypuita
 const KAUKO_KASVI := 420
 var _kauko: Array = []  # MultiMeshit: rungot, oksat, levykuuset, kasvit
 var _kauko_paikka := Vector3.INF
+var _kaukomaa: MeshInstance3D
 
 
 func _rakenna_kaukometsa() -> void:
@@ -1076,6 +1092,10 @@ func _rakenna_kaukometsa() -> void:
 func _siirra_kaukometsa(at: Vector3) -> void:
 	if Vector2(at.x, at.z).length() < KAUKOMETSA_ALKU or at.distance_to(_kauko_paikka) < 45.0:
 		return
+	if _kaukomaa == null:
+		_kaukomaa = _maapala(null)
+	if _kauko_paikka == Vector3.INF or at.distance_to(_kauko_paikka) > 300.0 or _kaukomaa.mesh == null:
+		_kaukomaa.mesh = _kaukomaan_verkko(at)
 	_kauko_paikka = at
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(Vector2i(roundi(at.x / 50.0), roundi(at.z / 50.0)))
@@ -1249,7 +1269,7 @@ func _maalien_puut(osat: Dictionary) -> void:
 
 const METSA_R := 170.0  # maalien ympärille kuusikko tälle säteelle (korven ulkopuolella kevyitä kuusia)
 const METSA_PUITA := 1100  # maalia kohden
-const TAUSTA_PUITA := 900  # maalien takana sektorin pohjalla
+const TAUSTA_PUITA := 650  # maalien takana sektorin pohjalla
 const TAIMIA := 2600  # ampumasektorin taimikko
 
 
@@ -1297,7 +1317,7 @@ func _maalien_metsa(osat: Dictionary) -> void:
 		_lasketut_puut.pop_back()
 	for i in TAUSTA_PUITA:
 		var a := r.randf_range(-0.5, 0.5)
-		var d := r.randf_range(840.0, 1150.0)
+		var d := r.randf_range(800.0, METSAN_REUNA)
 		istuta.call(Vector3(sin(a) * d, 0, -cos(a) * d))
 
 

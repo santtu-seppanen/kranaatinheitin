@@ -82,6 +82,8 @@ func _aja() -> void:
 				peli.call("valitse_menetelma", "sulku" if _lippu("sulku") else "joukkue" if _lippu("joukkue") else "koord" if rooli == "laskija" or "--koord" in OS.get_cmdline_user_args() else "suora")
 			"rooli":
 				peli.set("isku_pakotus", [true, false, true])  # molemmat: iskutehtävä ja tavallinen tehoammunta
+				if _lippu("myohassa"):
+					peli.set("hajonta", 0.0)  # mitataan myöhästymistä, ei satunnaishajontaa
 				peli.call("choose", rooli)
 			"kasky", "havainto":
 				if not peli.get("_wear_muffs"):

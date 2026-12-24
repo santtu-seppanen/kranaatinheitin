@@ -90,10 +90,12 @@ verkoiksi ja MultiMesh-puskureiksi (`_haettu`). Ajoneuvot arvotaan, joten niiden
 piilotetaan latauksessa. Puulista katkaisua varten puretaan vasta ensimmäisellä käyttökerralla. Maan tekstuurit ovat
 512 px. Mitattuna (kahden ytimen kone ilman näytönohjainta) rakennusvaiheet 2,1–2,6 s → 0,4–0,65 s.
 
-**Kaukomaa.** Suurimmalla panoksella kranaatti lentää 5,8 km. Maaston ulkopuolella on karkea verkko (`_kaukomaan_verkko`,
-125 m:n ruutu) 7 km:iin. Metsää ei rakenneta sinne: kun kranaatti lähtee yli 1 080 m:n päähän, samat noin 1 600 puuta ja
-kasvit siirretään iskemän ympärille lennon aikana (`_siirra_kaukometsa`, noin 7 ms). Jos koko sarja menee yli 150 m ohi
-maalista, välinäytös näyttää paikan, johon se putosi.
+**Maailman koko.** Tulitehtävät ammutaan panoksilla 0 ja 1 (enintään 840 m), joten maasto ulottuu noin 1,1 km:iin ja
+metsä 950 m:iin (`MAAILMAN_REUNA`, `METSAN_REUNA`). Sivuilla ja takana metsää on vain 180 m, koska kamera ei näe kauemmas.
+
+**Kaukomaa.** Väärällä panoksella kranaatti lentää jopa 5,8 km. Sitä varten ei ladata mitään etukäteen: maa
+(`_kaukomaan_verkko`) ja noin 1 600 puuta (`_siirra_kaukometsa`) tehdään iskemän ympärille lennon alussa. Jos koko sarja
+menee yli 150 m ohi maalista, välinäytös näyttää paikan, johon se putosi.
 
 ## Lavastuksen rakennus
 
