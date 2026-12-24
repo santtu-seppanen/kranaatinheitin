@@ -86,7 +86,8 @@ const PANOS_ORD := ["nollannella", "ensimmäisellä", "toisella", "kolmannella",
 # Lähtöpaikat juoksuhaudoissa (korpi.gd MAALIN_HAUDAT).
 const JOKOT := [Vector3(-7.0, 0, 2.9), Vector3(-2.0, 0, 2.0), Vector3(2.0, 0, 1.75), Vector3(7.0, 0, 2.4), Vector3(-2.0, 0, -5.25), Vector3(4.0, 0, -4.5)]
 const JOKKO_R := 8.0
-const ISKU_TN := 0.5  # joukkueen tulitehtävä on iskutehtävä tällä todennäköisyydellä
+## Koordinaattimenetelmässä jokaisen tulitehtävän tulimuoto arvotaan näistä tasan.
+const TULIMUODOT := ["normaali", "isku", "sulku"]
 const ISKU_LISAMAALIT := 18  # iskutehtävässä maalialueelle arvotaan näin monta hahmomaalia lisää
 ## Johtajan komento-osat: id, teksti, luokka. Järjestys alkukomennossa: ORDER. Lataus = sarjan koko (1–3 kranaattia).
 const PARTS := [
@@ -257,8 +258,9 @@ var _teho := false
 var _haarukka := 0  # laukauksia ennen ensimmäistä osumaa (pisteytys: tehoammunnan kranaatit eivät ole virhe)
 var _hit := false  # maali haarukassa
 var _shots := 0
-var _isku_tehtava := false  # arvotaan tulitehtävän alussa (joukkue): osuman jälkeen isku eikä tehoammunta
-var isku_pakotus: Array = []  # testit: per tulitehtävä true/false arvonnan sijaan
+var _isku_tehtava := false  # tulimuoto isku: osuman jälkeen isku eikä tehoammunta
+var _sulku_tehtava := false  # tulimuoto sulku: maali juoksee (sulku.gd)
+var tulimuoto_pakotus: Array = []  # testit: per tulitehtävä TULIMUODOT-arvo arvonnan sijaan
 var _isku_alku := -1  # laukaukset ennen iskua (-1 = tässä tehtävässä ei ole ammuttu iskua)
 var _sarja_id := 0  # ohitettu sarja: sen ajastetut laukaukset eivät enää tapahdu
 var _tt := 0.0  # aika maalilla
@@ -2538,15 +2540,15 @@ var _asema: Node  # asemaanajo pystytysvaiheessa (asemaanajo.gd)
 ## Menetelmä valitaan ennen roolia: suorasuuntaus (johtaja tähystää kiikarilla) tai koordinaattimenetelmä (tulenjohto
 ## ilmoittaa paikkansa ja maalin koordinaatit, laskija laskee ampuma-arvot tasolla; laskija on silloin valittavissa).
 ## Joukkueena ("joukkue") on sama koordinaattimenetelmä, mutta laskijan arvoilla ampuu kolme heitinryhmää.
-## Sulku ("sulku") on koordinaattimenetelmä juoksevaan maaliin (sulku.gd).
-var menetelma := "suora"  # "suora", "koord", "joukkue" tai "sulku"
-const MENETELMAT := ["suora", "koord", "joukkue", "sulku"]
+## Koordinaattimenetelmässä tulimuoto (TULIMUODOT) arvotaan tulitehtävän alussa.
+var menetelma := "suora"  # "suora", "koord" tai "joukkue"
+const MENETELMAT := ["suora", "koord", "joukkue"]
 var _sulku := Sulku.new(self)
 
 
 ## Tulenjohto ja laskija käytössä (yhdellä heittimellä tai joukkueena).
 func koord() -> bool:
-	return menetelma in ["koord", "joukkue", "sulku"]
+	return menetelma in ["koord", "joukkue"]
 
 
 func joukkue() -> bool:
@@ -2555,7 +2557,7 @@ func joukkue() -> bool:
 
 ## Sulkuammunta: maali juoksee kohti heitintä ja TJ korjaa tulta ennakolla (sulku.gd).
 func sulku() -> bool:
-	return menetelma == "sulku"
+	return _sulku_tehtava
 
 
 ## Maalin paikka nyt (x = sivu, y = etäisyys): sulussa juoksevan ryhmän keskikohta.
@@ -2679,7 +2681,11 @@ func _start_target() -> void:
 	_impacts.clear()
 	_shots = 0
 	_isku_alku = -1
-	_isku_tehtava = joukkue() and (bool(isku_pakotus[target_i]) if target_i < isku_pakotus.size() else rng.randf() < ISKU_TN)
+	var muoto := "normaali"
+	if koord():
+		muoto = String(tulimuoto_pakotus[target_i]) if target_i < tulimuoto_pakotus.size() else TULIMUODOT[rng.randi() % TULIMUODOT.size()]
+	_isku_tehtava = muoto == "isku"
+	_sulku_tehtava = muoto == "sulku"
 	if _isku_tehtava:
 		_lisaa_maalit(target_i)
 	_rounds = 1
@@ -2712,7 +2718,7 @@ func _start_target() -> void:
 	_narrate("Maali %d/3: %s. Kartalta suunta n. %s, etäisyys n. %d m (panos %d riittää)." % [target_i + 1, t.desc, suunta_text(_est_s), int(_est_r), int(t.p)]
 		+ (" ISKUTEHTÄVÄ: vihollista on paljon." if _isku_tehtava else ""), 99.0)
 	if sulku():
-		_narrate("Sulku %d/3: vihollinen lähtee %d m:n päästä juoksemaan kohti heitintä. TJ johtaa tulen sen eteen. Pysäytä hyökkäys ennen %d metriä, kranaatteja on %d." % [
+		_narrate("Maali %d/3, SULKU: vihollinen lähtee %d m:n päästä juoksemaan kohti heitintä. TJ johtaa tulen sen eteen. Pysäytä hyökkäys ennen %d metriä, kranaatteja on %d." % [
 			target_i + 1, int(t.r), int(Sulku.RAJA), Sulku.KRANAATTEJA], 99.0)
 	_set_cam("wide")
 	if role == "suuntaaja":
@@ -2782,9 +2788,9 @@ func kranaatteja_jaljella() -> int:
 	return maxi(0, (Sulku.KRANAATTEJA if sulku() else MAX_SHOTS) - _shots)
 
 
-## Ammutaanko (tai ammuttiinko viimeksi) joukkueen iskua.
+## Ammutaanko (tai ammuttiinko viimeksi) iskua.
 func isku() -> bool:
-	return joukkue() and _rounds == ISKU_N
+	return _isku_tehtava and _rounds == ISKU_N
 
 
 ## Valmis ampumiskomento: haarukointi kerran, maalissa tehoammunta (joukkueella isku).
@@ -4044,8 +4050,8 @@ func _try_fire() -> void:
 	if isku():
 		_isku_alku = _shots
 		_set_cam("wide")
-		_narrate("ISKU: %d kranaattia putkea kohti niin nopeasti kuin pystytään, joukkueelta %d. %s ohittaa." % [ISKU_N, _sarjan_iskemat(),
-			Settings.cap("interact")], 8.0)
+		_narrate("ISKU: %d kranaattia%s niin nopeasti kuin pystytään. %s ohittaa." % [ISKU_N,
+			" putkea kohti, joukkueelta %d," % _sarjan_iskemat() if joukkue() else "", Settings.cap("interact")], 8.0)
 		_say("johtaja", "ISKU, AM!", 3.0)
 		var ajat := _latausajat(ISKU_N)
 		for n in ISKU_N - 1:
@@ -4089,7 +4095,7 @@ func ohita_isku() -> void:
 		_held.queue_free()
 		_held = null
 	(_people.lataaja as Node3D).clear_ik()
-	for nro: int in [1, OMA_RYHMA, 3]:
+	for nro: int in ([1, OMA_RYHMA, 3] if joukkue() else [OMA_RYHMA]):
 		var paikka: Vector3 = MUUT_RYHMAT[nro] if MUUT_RYHMAT.has(nro) else Vector3.ZERO
 		var ammuttu := _series.filter(func(sr: Array) -> bool: return sr[4] == nro).size()
 		for i in ISKU_N - ammuttu:
@@ -5363,7 +5369,7 @@ func _after_impacts() -> void:
 	if maalissa and not _hit:
 		_hit = true
 		_haarukka = _isku_alku + 1 if isku() else _shots  # haarukointiin menneet laukaukset (pisteytys)
-	# Tehtävä päättyy iskuun tai kun 5 kranaattia on ammuttu; joukkue, joka on maalissa, saa silti ampua iskun.
+	# Tehtävä päättyy iskuun tai kun 5 kranaattia on ammuttu; maalissa oleva iskutehtävä saa silti ampua iskun.
 	if isku() or (_shots >= MAX_SHOTS and not (_isku_tehtava and _hit)):
 		_after(1.5, func() -> void:
 			_say("johtaja" if role == "suuntaaja" else "valvoja", "TULI SEIS, TEHTÄVÄ PÄÄTTYI." + (
@@ -6477,11 +6483,10 @@ func _draw_tasot(s: Vector2, k: float) -> void:
 
 
 func _draw_menetelmat(s: Vector2, k: float) -> void:
-	_draw_kortit(s, k, ["Suorasuuntaus", "Koordinaattimenetelmä", "Koordinaattimenetelmä joukkueena", "Sulku"],
+	_draw_kortit(s, k, ["Suorasuuntaus", "Koordinaattimenetelmä", "Koordinaattimenetelmä joukkueena"],
 		["Johtaja tähystää itse kiikarilla ja korjaa tulta. Roolit: johtaja ja suuntaaja.",
-		"Tulenjohto ilmoittaa paikkansa ja maalin koordinaatit, laskija laskee arvot tasolla. Mukana laskija.",
-		"Kolme heitinryhmää ampuu laskijan arvoilla: oma ryhmä ja sivuilla kaksi tietokoneen ohjaamaa.",
-		"Vihollinen juoksee kohti heitintä. Tulenjohto korjaa tulta sen eteen, ja sulku on ammuttava ajoissa."])
+		"Tulenjohto ilmoittaa maalin, laskija laskee arvot tasolla. Tulimuoto arvotaan: normaali, isku tai sulku.",
+		"Sama, mutta laskijan arvoilla ampuu kolme heitinryhmää: oma ryhmä ja kaksi tietokoneen ohjaamaa."])
 
 
 func _draw_roles(s: Vector2, k: float) -> void:

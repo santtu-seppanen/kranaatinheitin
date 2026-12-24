@@ -4,8 +4,8 @@ extends Node
 ## `--lapipeli=laskija --korjaa`: laskija aloittaa TJ:n ilmoituksesta ja korjaa TJ:n käskyjen mukaan.
 ##
 ## Muunnelmat: `--kiikari` pitää kiikaria silmillä koko ajan, `--huti` ampuu aina ohi, `--katso` katsoo välinäytökset loppuun,
-## `--sulku` pelaa sulkuammunnan (`--huti`: kukaan ei ammu ja vihollinen pääsee läpi,
-## `--myohassa`: ensimmäinen sulku 20 s myöhässä),
+## `--sulku` pakottaa kaikki tulitehtävät suluiksi (`--huti`: kukaan ei ammu ja vihollinen pääsee läpi,
+## `--myohassa`: ensimmäinen sulku 20 s myöhässä), `--sekoitus` pelaa sulun, iskun ja normaalin peräkkäin,
 ## `--kauas` ampuu suurimmalla panoksella kilometrien päähän,
 ## `--nopeus=3` nopeuttaa peliaikaa, `--rike` komentaa turvakulman ulkopuolelle (odotettu lopputulos on rike) ja `--uusi` pelaa heti perään toisen harjoituksen.
 ##
@@ -79,9 +79,9 @@ func _aja() -> void:
 			"taso":
 				peli.call("valitse_taso", "vaikea" if "--vaikea" in OS.get_cmdline_user_args() else "tutustuminen")
 			"menetelma":
-				peli.call("valitse_menetelma", "sulku" if _lippu("sulku") else "joukkue" if _lippu("joukkue") else "koord" if rooli == "laskija" or "--koord" in OS.get_cmdline_user_args() else "suora")
+				peli.call("valitse_menetelma", "joukkue" if _lippu("joukkue") else "koord" if rooli == "laskija" or _lippu("sulku") or _lippu("sekoitus") or _lippu("koord") else "suora")
 			"rooli":
-				peli.set("isku_pakotus", [true, false, true])  # molemmat: iskutehtävä ja tavallinen tehoammunta
+				peli.set("tulimuoto_pakotus", _muodot())
 				if _lippu("myohassa"):
 					peli.set("hajonta", 0.0)  # mitataan myöhästymistä, ei satunnaishajontaa
 				peli.call("choose", rooli)
@@ -89,7 +89,7 @@ func _aja() -> void:
 				if not peli.get("_wear_muffs"):
 					_vika("kuulosuojaimet eivät menneet päähän ammunnan alkaessa")
 					return _lopeta()
-				if _lippu("sulku"):  # sulun lähtöä odotetaan pidempään kuin muita vaiheita
+				if peli.call("sulku"):  # sulun lähtöä odotetaan pidempään kuin muita vaiheita
 					jumi = 0
 					if _lippu("huti"):  # kukaan ei ammu: vihollisen on päästävä läpi
 						continue
@@ -178,7 +178,7 @@ func _komenna(peli: Node) -> void:
 			if int(peli.get("_taso_vaihe")) == G.YMPYRA:
 				await _enter()
 			var neula := G.taso_piste(float(m.s), float(m.r))
-			if _lippu("sulku"):
+			if peli.call("sulku"):
 				var sr: Vector2 = peli.get("_sulku").sulku_sr()
 				neula = G.taso_piste(sr.x, sr.y)
 			if "--korjaa" in OS.get_cmdline_user_args():  # TJ:n ilmoituksesta ja korjauksista kuten pelaaja
@@ -215,6 +215,17 @@ func _komenna(peli: Node) -> void:
 		peli.call("johtaja_enter")
 
 
+## Kolmen tulitehtävän tulimuodot: testi ei riipu arvonnasta.
+func _muodot() -> Array:
+	if _lippu("sulku"):
+		return ["sulku", "sulku", "sulku"]
+	if _lippu("sekoitus"):
+		return ["sulku", "isku", "normaali"]
+	if _lippu("joukkue"):  # molemmat: iskutehtävä ja tavallinen tehoammunta
+		return ["isku", "normaali", "isku"]
+	return ["normaali", "normaali", "normaali"]
+
+
 func _lippu(nimi: String) -> bool:
 	return "--" + nimi in OS.get_cmdline_user_args()
 
@@ -249,11 +260,13 @@ func _tarkista_iskemat(peli: Node) -> void:
 	for e: Dictionary in peli.get("_series_log"):
 		iskemia += int(e.rounds)
 	var odotettu := laukauksia * (3 if _lippu("joukkue") else 1)
-	var iskuja := (peli.get("_series_log") as Array).filter(func(e: Dictionary) -> bool: return int(e.rounds) == 3 * G.ISKU_N).size()
-	if _lippu("joukkue"):
+	var putkia := 3 if _lippu("joukkue") else 1
+	var iskuja := (peli.get("_series_log") as Array).filter(func(e: Dictionary) -> bool: return int(e.rounds) == putkia * G.ISKU_N).size()
+	var iskuja_pitaa := _muodot().count("isku")
+	if iskuja_pitaa > 0:
 		print("TESTI iskuja %d" % iskuja)
-		if iskuja != 2:
-			_vika("iskuja %d, piti olla 2" % iskuja)
+		if iskuja != iskuja_pitaa:
+			_vika("iskuja %d, piti olla %d" % [iskuja, iskuja_pitaa])
 		elif _lippu("katso") and not _isku_maalissa:
 			_vika("kamera ei siirtynyt iskun aikana maalialueelle")
 	print("TESTI iskemiä %d, omia laukauksia %d" % [iskemia, laukauksia])

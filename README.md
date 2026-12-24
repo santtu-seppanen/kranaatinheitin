@@ -17,7 +17,7 @@ godot ./
 - Turvallisuusrikkeet (lataus ennen suuntausta, suunta turvakulman ulkopuolelle)
   keskeyttävät harjoituksen.
 - **Joukkueena**: koordinaattimenetelmässä laskijan arvoilla voi ampua kolme heitinryhmää, joista kaksi on tietokoneen ohjaamia.
-- **Sulku**: vihollinen juoksee kohti heitintä, tulenjohto korjaa tulta sen eteen ja sulku on ammuttava ajoissa.
+- **Tulimuodot**: koordinaattimenetelmässä arvotaan joka tehtävään normaali, isku tai sulku (juoksevaan viholliseen).
 - Vaikeustaso valitaan alussa: **tutustuminen** (opastettu) tai **vaikea** (helpotukset pois).
 
 Pelin kulku, komentosanat ja ohjaus: `docs/peli.md`. Grafiikan ja hahmojen ratkaisut: `docs/grafiikka.md`.

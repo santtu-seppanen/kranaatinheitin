@@ -38,6 +38,7 @@ func _aja() -> void:
 	peli.set("hajonta", 0.0)  # tarkat vertailut ilman satunnaishajontaa (hajonta testataan erikseen)
 	peli.set("role", "johtaja")
 	peli.set("taso", "vaikea")
+	peli.set("tulimuoto_pakotus", ["normaali", "normaali", "normaali"])  # testi ei riipu arvonnasta
 	for menetelma: String in ["suora", "koord", "joukkue"]:
 		peli.set("menetelma", menetelma)
 		for ti in G.TARGETS.size():

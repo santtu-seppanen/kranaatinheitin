@@ -99,8 +99,10 @@ func _shot_mode() -> void:
 		var m := "koord" if role == "laskija" or "--koord" in OS.get_cmdline_user_args() else "suora"
 		if "--joukkue" in OS.get_cmdline_user_args():
 			m = "joukkue"
-		if "--sulku" in OS.get_cmdline_user_args():
-			m = "sulku"
+		for muoto: String in ["normaali", "isku", "sulku"]:  # --sulku, --isku, --normaali: tulimuoto arvonnan sijaan
+			if "--" + muoto in OS.get_cmdline_user_args():
+				m = "joukkue" if m == "joukkue" else "koord"
+				game.set("tulimuoto_pakotus", [muoto, muoto, muoto])
 		if "--vaikea" in OS.get_cmdline_user_args():
 			game.set("taso", "vaikea")
 		game.call("valitse_menetelma", m)  # --koord: koordinaattimenetelmä (laskijana aina)

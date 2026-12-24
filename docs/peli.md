@@ -5,7 +5,7 @@
 1. **Varustus.** Ryhmä on alusta asti M91-maastopuvussa ja kypärässä, suojaimet kaulalla. Kun ensimmäinen tulitehtävä alkaa, vääpeli
    komentaa "Kovapanosammunta alkaa, suojatkaa kuulonne!" ja suojaimet menevät päähän.
 2. **Vaikeustaso, menetelmä ja rooli.** Ensin vaikeustaso (tutustuminen tai vaikea, ks. alla), sitten suorasuuntaus,
-   koordinaattimenetelmä, koordinaattimenetelmä joukkueena tai sulku ja lopuksi heittimenjohtaja, suuntaaja tai (koordinaattimenetelmässä) laskija.
+   koordinaattimenetelmä tai koordinaattimenetelmä joukkueena ja lopuksi heittimenjohtaja, suuntaaja tai (koordinaattimenetelmässä) laskija.
    Valinta tehdään ←/→ ja vahvistetaan Enterillä, tai napautetaan (klikataan) korttia. Muut roolit hoitaa NPC-miehistö, joka toistaa komennot oikein:
    harjoituksen virheet tulevat pelaajan omista komennoista ja suuntauksesta.
 3. **Asemaanajo.** Alkuvalikossa tuliasema on tyhjä, ja ryhmä juoksee sinne vasta, kun harjoituksen johtaja käskee
@@ -50,12 +50,18 @@
    oranssi huomiotakki) seuraa tilannetta laskijan vieressä. Ruodussa laskijakin on rivissä.
 5. **Ruotu.** Tehtävien välissä ryhmä riviin; lopuksi mitali tai huutia arvosanan mukaan.
 
-## Joukkueen isku
+## Tulimuodot
 
-Joukkueena pelattaessa jokaisen tulitehtävän alussa arvotaan (puoliksi), onko se iskutehtävä. Iskutehtävässä
+Koordinaattimenetelmässä (yhdellä heittimellä ja joukkueena) jokaisen tulitehtävän alussa arvotaan tasan tulimuoto:
+**normaali** (haarukointi ja tehoammunta), **isku** tai **sulku**. Vääpeli ilmoittaa iskun ja sulun tehtävän alussa.
+Suorasuuntauksessa on vain normaali.
+
+## Isku
+
+Iskutehtävässä
 maalialueelle tulee 18 hahmomaalia lisää (yhteensä 24), ja osuman jälkeen ei ammuta tehoammuntaa jäljellä olevilla
 kranaateilla vaan **isku**. Muuten ammutaan tavallinen tehoammunta. Rauhan
-aikana se on puolet oikeasta: 9 kranaattia putkea kohti, kolmelta putkelta 27 (oikeasti 18 putkea kohti).
+aikana se on puolet oikeasta: 9 kranaattia putkea kohti (oikeasti 18), joukkueena kolmelta putkelta 27.
 Aikarajaa ei ole: 8 ensimmäistä ammutaan niin nopeasti kuin pystytään ja viimeinen yhteislaukauksena johtajan
 käskystä "TULTA".
 Ensimmäinen laukaus näytetään heitinasemalla, sitten kamera siirtyy maalialueelle, jossa loput iskemät näkyvät
@@ -142,8 +148,8 @@ ryhmät 1 ja 3 tekevät. Kunkin ryhmän laukaus lähtee satunnaisella viiveellä
 
 ### Sulku
 
-Vihollisryhmä (12 hahmoa) nousee juoksuhaudoista ja juoksee syöksyin kohti heitintä (`scripts/sulku.gd`). Roolit ovat
-suuntaaja ja laskija, ja komennot kulkevat kuten koordinaattimenetelmässä. Ero on ajassa:
+Sulku on koordinaattimenetelmän tulimuoto (ks. Tulimuodot). Vihollisryhmä (12 hahmoa) nousee juoksuhaudoista ja juoksee syöksyin kohti heitintä (`scripts/sulku.gd`). Komennot kulkevat
+kuten muissakin koordinaattimenetelmän tehtävissä, ja joukkueena kaikki kolme ryhmää ampuvat sulun. Ero on ajassa:
 
 - **Ennakko.** TJ johtaa tulen reitin pisteeseen, johon ryhmä ehtii ennakkoajan kuluttua (laskijalla 45 s, vaikealla 38 s;
   suuntaajalla 60 ja 52 s). Ensin tulevat sulun koordinaatit, sitten korjaukset (TUKOM) edellisen sulun iskemistä
