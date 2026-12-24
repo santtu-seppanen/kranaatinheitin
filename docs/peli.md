@@ -32,12 +32,14 @@
    Tuuli (0–7 m/s, suunta satunnainen) kuljettaa räjähdysten savua. Iskemiin tuuli ja lämpötila vaikuttavat vain
    sääsanoman tehtävissä (ks. Sääsanoma), joissa ne voi laskea ampuma-arvoihin. Maalialueet ovat korpikuusikkoa: sammalmättäitä, vanhoja juoksuhautoja ja paljaita
    runkoja. Viholliset (vanhan neuvostotyylin jalkaväkeä, pelin
-   omia tyyliteltyjä hahmoja) liikkuvat poteronsa sisällä (maavalli ja ammuslaatikot kuten heitinasemalla, maamerkki kulkuaukon takana, ajoneuvo vieressä) ja kaatuvat osumasta; lähelle osunut
-   räjähdys saa eloonjääneet juoksemaan poteron toiselle laidalle, joten tehoammunnan on tultava nopeasti. Jokaisella maalialueella
+   omia tyyliteltyjä hahmoja) ovat hajallaan juoksuhaudoissa (siksak-etuhauta, takahauta ja yhdyshaudat; ammuslaatikot hautojen päissä, maamerkki
+   takana, ajoneuvo vieressä), liikkuvat hautaa pitkin ja kaatuvat osumasta; lähelle osunut räjähdys saa eloonjääneet
+   juoksemaan hautaa pitkin poispäin, joten tehoammunnan on tultava nopeasti. Maalialueiden ympärillä kasvaa kuusikko
+   noin 170 m:n säteellä; näkölinja heittimelle on auki, ja tulenjohtajan sivulinjoilla on vain taimikkoa. Jokaisella maalialueella
    on sotilasajoneuvo (paketti-, maasto-, henkilö- tai kuorma-auto). Kaikki ne räjähtävät lähelle osuneesta
    kranaatista, sirpaleesta tai viereisestä bensapalosta: pellit ja pyörät lentävät ja kori jää palavaksi hylyksi.
    Puut katkeavat keskeltä, kun kranaatti tai bensaräjähdys osuu lähelle: latva kaatuu iskemästä poispäin ja tynkä jää.
-   Kaatuva puu kaataa alle jäävät viholliset ja sytyttää bensatynnyrit. Viholliset kiertävät puut, kivet ja ajoneuvot.
+   Kaatuva puu kaataa alle jäävät viholliset ja sytyttää bensatynnyrit.
    Kranaatti valuu putkeen ("suuih") ja lähtee ("pum"); räjähdys kuuluu läheltä, kun kamera seuraa kranaattia, ja
    heittimelle viiveellä (ääni kulkee noin 340 m/s); kuulosuojaimet vaimentavat. Puhesynteesi käyttää suomenkielistä
    miesääntä, jos järjestelmässä on sellainen. Suuntaajan näkymä suuntaimen läpi on peilattu kuten oikeassa
@@ -136,7 +138,7 @@ oikealla kuvan ulkopuolella. Ne ampuvat jokaisella komennolla yhtä monta kranaa
 korolla, joten iskemät ovat maalissa 20 m:n välein rinnakkain. Pelaajan suuntausvirhe vaikuttaa vain oman ryhmän iskemään.
 Maalinäkymässä (ja TJ:n näkymässä) näkyvät kaikkien ryhmien iskemät, välinäytöksessä ryhmän numerolla merkittyinä. TJ
 korjaa iskemien keskipisteestä, ja tehoammuntaan siirrytään, kun keskipiste on alle 15 m maalista. Tilanneruutu kertoo, mitä
-ryhmät 1 ja 3 tekevät.
+ryhmät 1 ja 3 tekevät. Kunkin ryhmän laukaus lähtee satunnaisella viiveellä, joten iskemien järjestys ja välit vaihtelevat.
 
 ### Laskija
 
@@ -192,7 +194,9 @@ Sää muuttuu hitaasti, joten korjaus on valmis korjausvektori koko alueelle: se
 toisteta. Tasolla sininen rengas näyttää neulan pisteen siirrettynä korjauksen verran.
 
 Korjaus kirjataan tason tietolaatikkoon ja lisätään automaattisesti tasolta luettuihin arvoihin, kun komento annetaan.
-Tutustumistasolla väärin lasketut kentät kerrotaan. Sanoman muoto ja laskennan vaiheet ovat standardin mukaiset;
+Tutustumistasolla laskenta opetetaan vaihe kerrallaan: lomakkeen alla on kohdan ohje sanoman omilla luvuilla,
+kohtaan liittyvä sanoman tai taulukon rivi on korostettu, ja väärällä arvolla ei pääse eteenpäin (oikea arvo kerrotaan).
+Vaikealla opastusta ei ole. Sanoman muoto ja laskennan vaiheet ovat standardin mukaiset;
 taulukoiden luvut ovat pelin omia. Sivukorjaus saadaan suoraan pelin piiruina (6000), ja karttapohjoisen ja
 tosipohjoisen eroa ei huomioida.
 

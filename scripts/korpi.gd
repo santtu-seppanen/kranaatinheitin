@@ -16,6 +16,14 @@ const HAUDAT := [
 	[Vector2(-38, 9), Vector2(-29, 15), Vector2(-22, 13), Vector2(-15, 20), Vector2(-17, 31)],
 	[Vector2(30, 4), Vector2(26, 13), Vector2(31, 21), Vector2(27, 33)],
 ]
+## Vihollisen juoksuhaudat maalialueella (maalin koordinaatit): siksak-etuhauta, takahauta ja niitä yhdistävät haudat.
+## Haudan pohja on maan tasossa ja vallit sen kummallakin puolella; hahmot liikkuvat vain näitä viivoja pitkin.
+const MAALIN_HAUDAT := [
+	[Vector2(-12, 1), Vector2(-7, 2.9), Vector2(-4, 1), Vector2(-2, 2), Vector2(0, 3), Vector2(2, 1.75), Vector2(4, 0.5), Vector2(7, 2.4), Vector2(12, 1)],
+	[Vector2(-9, -5), Vector2(-4, -4), Vector2(-2, -5.25), Vector2(0, -6.5), Vector2(4, -4.5), Vector2(9, -6)],
+	[Vector2(-4, 1), Vector2(-2.5, -1.5), Vector2(-4, -4)],
+	[Vector2(4, 0.5), Vector2(5.5, -2), Vector2(4, -4.5)],
+]
 const SAMMAL := Color(0.21, 0.25, 0.11)
 const SAMMAL_VAALEA := Color(0.34, 0.38, 0.23)
 const KARIKE := Color(0.20, 0.13, 0.09)
@@ -44,6 +52,48 @@ static func _haudan_etaisyys(p: Vector2) -> float:
 	return d
 
 
+## Etäisyys vihollisen lähimpään juoksuhautaan (maalin koordinaatit).
+static func maalin_etaisyys(p: Vector2) -> float:
+	var d := INF
+	for hauta: Array in MAALIN_HAUDAT:
+		for i in hauta.size() - 1:
+			d = minf(d, Geometry2D.get_closest_point_to_segment(p, hauta[i], hauta[i + 1]).distance_to(p))
+	return d
+
+
+## Haudan pätkät [alku, loppu], joilla piste p on: risteyksessä useita.
+static func haudan_patkat(p: Vector2) -> Array:
+	var out: Array = []
+	var lahin: Array = []
+	var paras := INF
+	for hauta: Array in MAALIN_HAUDAT:
+		for i in hauta.size() - 1:
+			var d := Geometry2D.get_closest_point_to_segment(p, hauta[i], hauta[i + 1]).distance_to(p)
+			if d < 0.25:
+				out.append([hauta[i], hauta[i + 1]])
+			if d < paras:
+				paras = d
+				lahin = [hauta[i], hauta[i + 1]]
+	return out if not out.is_empty() else [lahin]
+
+
+## Satunnainen kohta haudoista: jokainen metri yhtä todennäköinen.
+static func haudan_kohta(r: RandomNumberGenerator) -> Vector2:
+	var patkat: Array = []
+	var pituus := 0.0
+	for hauta: Array in MAALIN_HAUDAT:
+		for i in hauta.size() - 1:
+			patkat.append([hauta[i], hauta[i + 1]])
+			pituus += (hauta[i] as Vector2).distance_to(hauta[i + 1])
+	var matka := r.randf() * pituus
+	for pk: Array in patkat:
+		var l := (pk[0] as Vector2).distance_to(pk[1])
+		if matka <= l:
+			return (pk[0] as Vector2).lerp(pk[1], matka / l)
+		matka -= l
+	return patkat[0][0]
+
+
 ## Tulenjohtajan katselinja: TJ on noin 300 m ryhmän sivulla (kummalla vain), korkeintaan 80 m heittimen puolella.
 static func tj_linjalla(p: Vector2) -> bool:
 	var kulma := absf(atan2(p.x, p.y))  # 0 = heittimen suunta
@@ -59,14 +109,19 @@ static func _paino(p: Vector2) -> float:
 
 ## Mättäiden ja hautavallien korkeus maaston päällä (m). Etupuolella matalampi, ettei maali jää piiloon.
 static func kohouma(p: Vector2) -> float:
+	# Vihollisen haudat vallineen, ja niiden välissä matalia mättäitä (ettei maalialueen keskusta ole tasaista kenttää).
+	var m := maalin_etaisyys(p)
+	var haudat := smoothstep(0.45, 0.9, m) * (1.0 - smoothstep(1.1, 2.0, m)) * 0.6
+	haudat = maxf(haudat, maxf(0.0, _mattaat.get_noise_2d(p.x * 1.7, p.y * 1.7) + 0.1) * 0.6 * smoothstep(1.2, 2.4, m)
+		* (1.0 - smoothstep(12.0, 15.0, p.length())))
 	var paino := _paino(p)
 	if paino <= 0.0:
-		return 0.0
+		return haudat
 	var h := maxf(0.0, _mattaat.get_noise_2d(p.x, p.y) + 0.05) * 1.5
 	var d := _haudan_etaisyys(p)
 	var valli := smoothstep(0.5, 1.2, d) * (1.0 - smoothstep(1.4, 3.0, d))
 	h = h * smoothstep(0.6, 2.2, d) + valli * 0.75
-	return h * paino * (0.45 if p.y > 10.0 else 1.0) * (0.3 if tj_linjalla(p) else 1.0)
+	return maxf(haudat, h * paino * (0.45 if p.y > 10.0 else 1.0) * (0.3 if tj_linjalla(p) else 1.0))
 
 
 ## Heitinaseman kohokuvio (p maailmassa, -Z = maali): tasaista aseman ympärillä, ruodussa ja laskijan luona sekä
@@ -85,7 +140,7 @@ static func kohouma_asema(p: Vector2) -> float:
 	return (maxf(0.0, _mattaat.get_noise_2d(p.x, p.y) + 0.05) * 1.5 * smoothstep(0.6, 2.2, d) + valli * 0.75) * paino
 
 
-static func _vari(p: Vector2, nousu: float, paino: float) -> Color:
+static func _vari(p: Vector2, nousu: float, paino: float, asema: bool) -> Color:
 	var laikku := _laikut.get_noise_2d(p.x, p.y)
 	var rae := _rae.get_noise_2d(p.x, p.y)
 	var col := KARIKE.lerp(KARIKE_VAALEA, clampf(0.5 + rae * 1.2, 0.0, 1.0))
@@ -93,15 +148,17 @@ static func _vari(p: Vector2, nousu: float, paino: float) -> Color:
 	col = col.lerp(sammal, clampf(smoothstep(-0.05, 0.25, laikku + rae * 0.18) + smoothstep(0.15, 0.6, nousu), 0.0, 1.0))
 	var d := _haudan_etaisyys(p)
 	col = col.lerp(MULTA, (1.0 - smoothstep(0.5, 1.3, d)) * paino)
-	# Poterossa tallattu karike.
-	col = col.lerp(KARIKE_VAALEA.darkened(0.08), (1.0 - smoothstep(5.0, 9.0, p.length() + laikku * 4.0)) * 0.7)
+	if asema:  # poterossa tallattu karike
+		col = col.lerp(KARIKE_VAALEA.darkened(0.08), (1.0 - smoothstep(5.0, 9.0, p.length() + laikku * 4.0)) * 0.7)
+	else:  # juoksuhaudan pohja ja vallit ovat paljasta multaa
+		col = col.lerp(MULTA, (1.0 - smoothstep(0.7, 1.7, maalin_etaisyys(p) + rae * 0.3)) * 0.9)
 	col = col.darkened(clampf(-rae * 0.35, 0.0, 0.22))
 	return col.lerp(REUNA, smoothstep(SADE - 12.0, SADE - 1.0, p.length()))
 
 
 ## Maaston väri pisteessä p (maalin tai aseman koordinaatit); nousu nostaa sammaleen osuutta kuten mättäillä.
 static func vari(p: Vector2, nousu: float, asema: bool) -> Color:
-	return _vari(p, nousu, _paino_asema(p) if asema else _paino(p))
+	return _vari(p, nousu, _paino_asema(p) if asema else _paino(p), asema)
 
 
 ## Maalialueen maa yhtenä verkkona juuren koordinaateissa. korkeus: maaston korkeus maailman pisteessä (x, z).
@@ -127,7 +184,7 @@ static func maa(juuri: Node3D, korkeus: Callable, asema := false, kumpareet: Arr
 			var k := j * n + i
 			ys[k] = float(korkeus.call(w.x, w.z)) + nousu + nosto - juuri.global_position.y
 			verts[k] = Vector3(p.x, ys[k], p.y)
-			cols[k] = _vari(p, nousu, _paino_asema(p) if asema else _paino(p))
+			cols[k] = _vari(p, nousu, _paino_asema(p) if asema else _paino(p), asema)
 	for j in n:
 		for i in n:
 			var dx := (ys[j * n + mini(i + 1, n - 1)] - ys[j * n + maxi(i - 1, 0)]) / (2.0 * RUUTU)

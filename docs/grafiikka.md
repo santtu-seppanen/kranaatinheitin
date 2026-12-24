@@ -106,8 +106,8 @@ Käynnistyksen rakennusvaiheet saa näkyviin diagnostiikka-ajossa (`LATAUS`-rivi
 - Räjähdys (`_explosion`): välähdys, nouseva oranssi tulipallo ja tulipatsas tummine ytimineen, multapatsas,
   pölyrengas, kipinät, sirpaleet ja paksut tummanharmaat savupilvet, jotka ajautuvat tuulen (`_tuuli`) mukana.
 - Vihollishahmo (`_build_jokko`, ulkoasu ks. Maalialue): yhdistetty yhdeksi verkoksi (kolme versiota). Liike
-  `_step_viholliset`: kävely ryhmän alueella, vain ammuttavan ja seuraavan maalin hahmot. Puut, isot kivet, kannot,
-  poterot, maamerkki ja ajoneuvo kierretään (`_kokoa_esteet`, `_kierra_esteet`).
+  `_step_viholliset`: kävely juoksuhaudan pätkää pitkin (`korpi.gd MAALIN_HAUDAT`), vain ammuttavan ja seuraavan maalin
+  hahmot. Puut, pensaat ja kivet pidetään poissa haudoista.
 
 ## Maasto ja kartta
 

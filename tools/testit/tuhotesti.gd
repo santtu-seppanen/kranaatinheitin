@@ -3,6 +3,7 @@ extends Node
 ## kaukaisesta, ja maalialueen puut katkeavat: latva kaatuu maahan ja tynkä jää.
 
 const G := preload("res://scripts/kranaatinheitin_game.gd")
+const Korpi := preload("res://scripts/korpi.gd")
 
 var main: Node
 var vikoja := 0
@@ -37,10 +38,10 @@ func _liike_ja_puut(peli: Node) -> void:
 			matka += p.distance_to(ennen[k])
 			if i > 100 and peli.call("_este_kohdalla", 0, p, 0.0):
 				sisalla += 1
-			if Vector2(p.x, p.z).length() > G.POTERO_SISA + 0.5:
+			if Korpi.maalin_etaisyys(Vector2(p.x, p.z)) > 0.4:
 				ulkona += 1
 	_ok(sisalla == 0, "viholliset eivät kulje esteiden läpi (%d)" % sisalla)
-	_ok(ulkona == 0, "viholliset pysyvät poterossa (%d)" % ulkona)
+	_ok(ulkona == 0, "viholliset pysyvät juoksuhaudoissa (%d)" % ulkona)
 	_ok(matka > 200.0, "viholliset liikkuvat (%.0f m)" % matka)
 	var uhri: Node3D = ryhma[0][0]
 	var kaato := {"tyvi": uhri.global_position + Vector3(-3, 0, 0), "karki": uhri.global_position + Vector3(3, 0, 0),

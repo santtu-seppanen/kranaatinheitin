@@ -219,7 +219,7 @@ func _joukkue(peli: Node) -> void:
 	for nro: int in G.MUUT_RYHMAT:
 		peli.call("_ryhma_ampuu", nro, peli.get("_sarja_id"))
 		var sr: Array = (peli.get("_series") as Array)[-1]
-		var ero: Vector3 = sr[0] - tp - G.MUUT_RYHMAT[nro][0]
+		var ero: Vector3 = sr[0] - tp - G.MUUT_RYHMAT[nro]
 		_ok(Vector2(ero.x, ero.z).length() < 0.5 and sr[4] == nro, "ryhmä %d ampuu käsketyillä arvoilla (ero %.2f m)" % [nro, Vector2(ero.x, ero.z).length()])
 	var oma := _ammu(peli, Vector2(float(m.s) + 20.0, G.e_for(m.r, m.p)))
 	_ok(absf(oma.distance_to(tp) - 20.0 * G.MIL * float(m.r)) < 1.0, "oman ryhmän suuntausvirhe vain omassa iskemässä")
@@ -230,7 +230,7 @@ func _joukkue(peli: Node) -> void:
 		peli.call("_set_cam", kuva)
 		cam.fov = peli.get("_cam_fov")
 		cam.look_at_from_position(peli.get("_cam_eye"), peli.get("_cam_look"))
-		var paikat: Array = G.MUUT_RYHMAT.values().map(func(q: Array) -> Vector3: return q[0])
+		var paikat: Array = G.MUUT_RYHMAT.values()
 		if kuva == "maali":
 			paikat = (peli.get("_series") as Array).map(func(sr: Array) -> Vector3: return sr[0])
 		for p: Vector3 in paikat:
@@ -338,6 +338,20 @@ func _saa(peli: Node) -> void:
 		ilman += _ammu(peli, taso).distance_to(G.ground_at(m.s, m.r))
 		var korjattu := Vector2(m.s + arvot[7], G.e_for(m.r + arvot[8], m.p))
 		pahin = maxf(pahin, _ammu(peli, korjattu).distance_to(G.ground_at(m.s, m.r)))
+	# Tutustumistason opastus: väärällä arvolla ei edetä, oikealla edetään; jokaisella kohdalla on ohje.
+	var ennen: String = peli.get("taso")
+	peli.set("taso", "tutustuminen")
+	peli.set("_saa_kentta", 0)
+	var oikeat: Array = peli.call("saa_oikeat")
+	(peli.get("_saa_arvot") as Array)[0] = (int(oikeat[0]) + 1) % 7
+	peli.call("_saa_enter")
+	_ok(int(peli.get("_saa_kentta")) == 0, "väärällä arvolla vaihe ei vaihdu")
+	(peli.get("_saa_arvot") as Array)[0] = oikeat[0]
+	peli.call("_saa_enter")
+	_ok(int(peli.get("_saa_kentta")) == 1, "oikealla arvolla seuraava vaihe")
+	for i in G.SAA_KENTAT.size():
+		_ok((peli.call("saa_opastus", i) as Array).size() == 3, "ohje vaiheelle %d" % (i + 1))
+	peli.set("taso", ennen)
 	# Valmis korjaus: seuraavassa tehtävässä ei lasketa uudestaan.
 	peli.set("_saakorj", Vector2(5.0, 20.0))
 	peli.set("_taso_vaihe", G.NEULA)
