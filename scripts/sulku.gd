@@ -1,0 +1,382 @@
+extends RefCounted
+## Sulkuammunta (pelimuoto "sulku"): vihollisryhmä nousee juoksuhaudoista ja juoksee syöksyin kohti heitintä.
+## Tulenjohto laskee ryhmälle ennakon: se valitsee juoksureitiltä pisteen (sulun), johon ryhmä ehtii ennakkoajan
+## kuluttua, ja korjaa tulen viime iskemistä siihen. Heitin ampuu sulun, kun kranaatit putoavat yhtä aikaa ryhmän
+## saapumisen kanssa. Myöhästynyt komento ei lähde, vaan TJ antaa uuden sulun lähempää. Tehtävä päättyy, kun riittävän
+## moni on kaatunut (torjuttu), ryhmä pääsee RAJA-etäisyydelle (läpimurto) tai kranaatit loppuvat.
+## Ryhmän paikka on kellon (kello) funktio, joten TJ:n ennakko ja iskemän hetki lasketaan samasta reitistä. Kello käy
+## vain komennon, suuntauksen ja ammunnan aikana: iskemien jälkeen ryhmä makaa suojassa seuraavaan komentoon asti.
+
+const Korpi := preload("res://scripts/korpi.gd")
+
+const N := 3  # kranaattia sulussa
+const KRANAATTEJA := 15  # tulitehtävää kohden
+const RAJA := 200.0  # läpimurto: ryhmä on näin lähellä heitintä (m)
+const TORJUTTU := 0.75  # hyökkäys tyrehtyy, kun tämä osuus on kaatunut
+const LISAMIEHET := 6  # maalin kuuden vakiohahmon lisäksi
+const JUOKSU := 3.3  # m/s
+const JAKSO := 7.0  # syöksy ja suojautuminen yhteensä (s)
+const SYOKSY := {"tutustuminen": 3.0, "vaikea": 4.5}  # juoksun osuus jaksosta (s)
+const ENNAKKO := {"laskija": {"tutustuminen": 45.0, "vaikea": 38.0}, "suuntaaja": {"tutustuminen": 60.0, "vaikea": 52.0}}
+const KOMENTOAIKA := 9.0  # laskijan komennosta VALMIIseen (s)
+const LOPPUKOMENTO := 6.0  # suuntaajan VALMIISTA laukaisuun (s)
+const MYOHASSA := 4.0  # näin paljon myöhässä sulku vielä ammutaan (s)
+const LISAAIKA := 10.0  # myöhästymisen jälkeen TJ antaa pidemmän ennakon
+const ARVIO_SIVU := 20.0  # ensimmäisen ilmoituksen suurin virhe: sivu (piirua) ja etäisyys (m)
+const ARVIO_MATKA := 40.0
+
+var peli  # kranaatinheitin_game.gd
+var kello := 0.0
+var sulku_t := 0.0  # kellonaika, jolloin iskemien keskikohta osuu ryhmään
+var loppu := ""  # "torjuttu", "läpimurto" tai "ammukset loppu"
+var osumat: Array = []  # tämän sarjan iskemien etäisyydet ryhmän keskeltä iskemähetkellä (m)
+var kasketty := false  # tässä tehtävässä on annettu komento: seuraava on korjaus
+var ammuttu := false  # viimeisin komento ehdittiin ampua: korjataan iskemistä, muuten käsketystä pisteestä
+var _ajo := 0.0  # reitin sivusiirtymä (piirua) koko matkalla
+var _lisa := 0.0
+var _arvio := Vector2.ZERO
+var _perusta := Vector2.ZERO  # tason piste, josta TJ korjaa
+var _lahto: Array = []  # lähtöpaikat haudoissa (maalin koordinaatit)
+var _paikat: Array = []  # hahmojen paikat ryhmässä: x sivulle, y kohti heitintä (m)
+var _odotus_sanottu := false
+
+
+func _init(p) -> void:
+	peli = p
+
+
+func _maali() -> Dictionary:
+	return peli.TARGETS[peli._maali_i()]
+
+
+func matka(t: float) -> float:
+	var s: float = SYOKSY[peli.taso]
+	return JUOKSU * (floorf(t / JAKSO) * s + minf(fmod(t, JAKSO), s))
+
+
+## Ryhmän keskikohta ajanhetkellä t: x = sivu (piirua), y = etäisyys heittimestä (m).
+func paikka(t: float) -> Vector2:
+	var m := _maali()
+	var d := maxf(0.0, matka(t))
+	return Vector2(float(m.s) + _ajo * d / (float(m.r) - RAJA), float(m.r) - d)
+
+
+## Sulun piste, johon TJ johtaa tulen.
+func sulku_sr() -> Vector2:
+	return paikka(sulku_t)
+
+
+func etaisyys() -> float:
+	return paikka(kello).y
+
+
+## Sarjan ensimmäinen lataus alkaa tästä, jotta keskimmäinen kranaatti putoaa hetkellä sulku_t.
+func lahtoaika() -> float:
+	var n: int = maxi(1, mini(N, peli.kranaatteja_jaljella()))
+	return sulku_t - (1.8 + peli.VALUU + peli.FLIGHT + (n - 1) * peli.LATAUS_VALI * 0.5)
+
+
+## Sekunteja jäljellä: laskijalla komennon antamiseen, suuntaajalla VALMIIseen, komennon jälkeen laukaukseen.
+func aikaa() -> int:
+	var t := lahtoaika() - kello
+	if peli.laskija and not peli._annettu:
+		t -= KOMENTOAIKA
+	elif not peli.laskija and not peli._valmis:
+		t -= LOPPUKOMENTO
+	return maxi(0, ceili(t))
+
+
+func tilanne() -> String:
+	if peli.phase == "ammunta":
+		return "Sulku ammutaan"
+	var mihin := "Laukaukseen" if peli._valmis else ("Komentoon aikaa" if peli.laskija and not peli._annettu else "Aikaa")
+	return "%s: %d s" % [mihin, aikaa()]
+
+
+func kaatuneita() -> int:
+	return peli.fallen_count(peli._maali_i())
+
+
+func _tarvitaan() -> int:
+	return ceili((peli._jokot[peli._maali_i()] as Array).size() * TORJUTTU - 0.001)
+
+
+## Uusi tulitehtävä: ryhmä haudoissa, TJ sivulla ja ensimmäisen sulun koordinaatit. Kello lähtee ensimmäisestä komennosta.
+func aloita() -> void:
+	var rng: RandomNumberGenerator = peli.rng
+	kello = 0.0
+	loppu = ""
+	kasketty = false
+	ammuttu = false
+	_lisa = 0.0
+	_ajo = rng.randf_range(20.0, 50.0) * (1.0 if rng.randf() < 0.5 else -1.0)
+	_arvio = Vector2(rng.randf_range(-ARVIO_SIVU, ARVIO_SIVU), rng.randf_range(-ARVIO_MATKA, ARVIO_MATKA))
+	peli._lisaa_maalit(peli.target_i, LISAMIEHET)
+	_lahto.clear()
+	_paikat.clear()
+	jarjesta()
+	_sijoita_tj()
+	ilmoita()
+
+
+## TJ on reitin sivulla hieman heittimen puolella, jolloin se näkee sekä lähdön että lähestymisen. Arvotuista paikoista
+## valitaan se, josta puut peittävät reittiä vähiten.
+func _sijoita_tj() -> void:
+	var rng: RandomNumberGenerator = peli.rng
+	var m := _maali()
+	var oikea: Vector2 = peli.taso_piste(m.s, m.r)
+	var reitti: Array[Vector2] = []
+	for i in 5:
+		var d: Vector3 = peli.ground_at(float(m.s) + _ajo * i / 4.0, lerpf(m.r, RAJA + 20.0, i / 4.0))
+		reitti.append(Vector2(d.x, d.z))
+	var puut: Array[Vector2] = []
+	for puu: Dictionary in peli._puut:
+		var p := Vector2(puu.p.x, puu.p.z)
+		if not puu.poikki and p.distance_to(reitti[2]) < 520.0:
+			puut.append(p)
+	var paras := INF
+	for yritys in 10:
+		var sivulle := Vector2(oikea.y, -oikea.x).normalized() * (1.0 if rng.randf() < 0.5 else -1.0)
+		var tj: Vector2 = peli.koord_ruutuun(oikea + sivulle * rng.randf_range(250.0, 330.0) - oikea.normalized() * rng.randf_range(90.0, 220.0))
+		var sm: Vector2 = peli.taso_sivu_matka(tj)
+		var w: Vector3 = peli.ground_at(sm.x, sm.y)
+		var silma := Vector2(w.x, w.z)
+		if peli.jarvessa(w.x, w.z):
+			continue
+		var peitto := 0.0
+		for p in puut:
+			for r in reitti:
+				if Geometry2D.get_closest_point_to_segment(p, silma, r).distance_to(p) < 3.0:
+					peitto += 1.0 + 30.0 / maxf(3.0, p.distance_to(silma))  # lähellä silmää oleva puu peittää eniten
+		if peitto < paras:
+			paras = peitto
+			peli._tj = tj
+		if paras == 0.0:
+			break
+
+
+## Valitsee seuraavan sulun ennakkoajan päästä, kuitenkin ennen läpimurtorajaa.
+func _valitse() -> void:
+	var t: float = kello + ENNAKKO["laskija" if peli.laskija else "suuntaaja"][peli.taso] + _lisa
+	while t > kello and paikka(t).y < RAJA + 12.0:
+		t -= 0.5
+	sulku_t = t
+
+
+## TJ:n ilmoitus: tehtävän alussa sulun koordinaatit, komennon jälkeen korjaus (TUKOM) viime iskemistä uuteen sulkuun.
+## paivitys: laskija on kesken tasotyön, joten korjausneliön suunnastus ja neula säilyvät.
+func ilmoita(paivitys := false) -> void:
+	_valitse()
+	_odotus_sanottu = false
+	var sr := sulku_sr()
+	var sulku: Vector2 = peli.taso_piste(sr.x, sr.y)
+	Sfx.play("sot_radio", -8.0)
+	if not kasketty:
+		peli._est_s = sr.x + _arvio.x
+		peli._est_r = sr.y + _arvio.y
+		peli._tahystys = peli.koord_ruutuun(peli.taso_piste(peli._est_s, peli._est_r))
+		peli._kohde = peli._tahystys
+		_suuntaa(peli._tahystys)
+		peli._korjaus = Vector2.ZERO
+		peli._on_korjaus = false
+		peli._taso_vaihe = peli.NEULA
+		return
+	if not paivitys:
+		peli._neula = peli.taso_piste(peli.ordered_s, peli.range_of(peli.ordered_e, peli.ordered_p))
+		peli._vanha_neula = peli._neula
+		_perusta = _iskemien_keskus() if ammuttu else peli._neula
+	_suuntaa(sulku)
+	peli._tahystys = peli.koord_ruutuun(sulku)
+	var u: Vector2 = (sulku - peli._tj).normalized()
+	var ero := sulku - _perusta
+	peli._korjaus = Vector2(snappedf(ero.dot(Vector2(u.y, -u.x)) / (peli._ot_matka * peli.MIL), 10.0), snappedf(ero.dot(u), 10.0))
+	peli._kohde = peli._tj_siirto(peli._vanha_neula, peli._korjaus.x, peli._korjaus.y)
+	peli._on_korjaus = true
+	if not paivitys:
+		peli._ympyra = snappedf(peli.taso_sivu_matka(peli._vanha_neula - peli._tj).x, 100.0)
+		peli._taso_vaihe = peli.YMPYRA
+	elif peli._taso_vaihe == peli.MITTARI:
+		peli._taso_vaihe = peli.NEULA
+
+
+func _suuntaa(kohde: Vector2) -> void:
+	var v: Vector2 = kohde - peli._tj
+	peli._tahystyssuunta = fposmod(snappedf(peli.kartta_suunta(v), 10.0), 6000.0)
+	peli._ot_matka = snappedf(v.length(), 10.0)
+
+
+func _iskemien_keskus() -> Vector2:
+	var keski := Vector2.ZERO
+	for sr: Array in peli._series:
+		var at: Vector3 = sr[0]
+		keski += peli.taso_piste(peli.BASE_S + atan2(at.x, -at.z) / peli.MIL, Vector2(at.x, at.z).length())
+	return keski / maxf(1.0, peli._series.size())
+
+
+## Komento alkaa: ryhmä järjestyy uudelleen ja TJ korjaa, jos tehtävässä on jo käsketty.
+func komento_alkaa() -> void:
+	jarjesta()
+	if kasketty:
+		ilmoita()
+
+
+## Komento annettu. Ampumatta jääneestä sulusta korjataan käskettyyn pisteeseen nähden.
+func komento_annettu() -> void:
+	kasketty = true
+	ammuttu = false
+
+
+## Saako sulun ampua nyt. Etuajassa odotetaan (askel kutsuu uudestaan), liian myöhässä TJ antaa uuden sulun.
+func saa_ampua() -> bool:
+	var ero := kello - lahtoaika()
+	if ero > MYOHASSA:
+		myohassa()
+		return false
+	if ero < 0.0:
+		if not _odotus_sanottu:
+			_odotus_sanottu = true
+			peli._say("johtaja", "Valmiina! Odotetaan, että juoksevat sulkuun.", 3.0)
+		return false
+	ammuttu = true
+	osumat.clear()
+	peli._say("johtaja", "TULTA!", 2.0)
+	return true
+
+
+func myohassa() -> void:
+	_lisa = minf(30.0, _lisa + LISAAIKA)
+	peli._valmis = false
+	peli._fire_wanted = false
+	peli._laying = false
+	peli._queue.clear()
+	peli._queue_tail.clear()
+	peli._pending = []
+	peli._cmd_new = false
+	peli._begin_command()
+	peli._narrate("TJ: Vihollinen ohitti sulun, ei ammuta! Uusi sulku lähempää.", 5.0)
+
+
+func askel(delta: float) -> void:
+	if not peli.phase in ["havainto_info", "kasky", "suuntaus", "ammunta", "cutscene", "havainto"] or peli.target_i >= peli.TARGETS.size():
+		return
+	var kay: bool = peli.phase in ["kasky", "suuntaus", "ammunta"]
+	if kay:
+		kello += delta
+	if kello > 0.0:
+		_liikuta(delta, kay and fmod(kello, JAKSO) < float(SYOKSY[peli.taso]))
+	if not peli.phase in ["kasky", "suuntaus"]:
+		return
+	if etaisyys() <= RAJA:
+		paata("läpimurto")
+	elif peli.phase == "kasky" and peli._valmis and peli._fire_wanted:
+		if kello >= lahtoaika():
+			peli._try_fire()
+	elif peli.laskija and not peli._annettu:
+		if kello > lahtoaika() - KOMENTOAIKA:  # komento ei enää ehdi: uusi sulku, jos reitillä on vielä tilaa
+			var vanha := sulku_t
+			_valitse()
+			if sulku_t > vanha + 5.0:
+				_lisa = minf(30.0, _lisa + LISAAIKA)
+				ilmoita(true)
+			else:
+				sulku_t = vanha
+	elif peli.phase == "suuntaus" and kello > lahtoaika() - LOPPUKOMENTO + MYOHASSA:
+		myohassa()
+
+
+## Elossa olevat kahteen harvaan riviin; harvennut ryhmä tiivistyy keskelle.
+func jarjesta() -> void:
+	var elossa: Array = []
+	var ryhma: Array = peli._jokot[peli.target_i]
+	for i in ryhma.size():
+		if not ryhma[i][1]:
+			elossa.append(i)
+	_paikat.resize(ryhma.size())
+	var riviin := ceili(elossa.size() / 2.0)
+	for j in elossa.size():
+		_paikat[elossa[j]] = Vector2((j % riviin - (riviin - 1) * 0.5) * 5.5 + (j / riviin) * 2.5, 5.0 - (j / riviin) * 10.0 + sin(j * 2.4) * 1.2)
+
+
+func _liikuta(delta: float, juoksee: bool) -> void:
+	var ryhma: Array = peli._jokot[peli.target_i]
+	var juuri: Node3D = peli._maalijuuri(peli.target_i)
+	if _lahto.is_empty():
+		for jk: Array in ryhma:
+			_lahto.append((jk[0] as Node3D).position)
+	var sr := paikka(kello)
+	var eteen: Vector3 = -peli._dir(sr.x)  # kohti heitintä
+	var oikea := eteen.cross(Vector3.UP)
+	var irti := smoothstep(0.0, 6.0, kello)  # haudasta ryhmän muotoon
+	for i in ryhma.size():
+		var n: Node3D = ryhma[i][0]
+		var keho := n.get_child(0) as Node3D
+		if ryhma[i][1]:  # kaatunut: kehon oma kallistus pois, kaatuminen on solmun kierrossa (_topple)
+			keho.rotation.x = move_toward(keho.rotation.x, 0.0, delta * 4.0)
+			keho.position.y = 0.0
+			continue
+		var p: Vector2 = _paikat[i]
+		var w: Vector3 = peli._dir(sr.x) * sr.y + oikea * p.x + eteen * p.y
+		var l := juuri.to_local(w)
+		var kohde := (_lahto[i] as Vector3).lerp(l, irti)
+		var nyt := n.position.move_toward(Vector3(kohde.x, n.position.y, kohde.z), delta * JUOKSU * 1.6)
+		w = juuri.to_global(nyt)
+		var kohouma := 0.0
+		if irti >= 1.0 and Vector2(nyt.x, nyt.z).length() < Korpi.SADE:
+			kohouma = maxf(0.0, Korpi.kohouma(Vector2(nyt.x, nyt.z)))
+		nyt.y = move_toward(n.position.y, float(peli._h(w.x, w.z)) - juuri.position.y + kohouma, delta * 6.0)
+		n.position = nyt
+		n.rotation.y = lerp_angle(n.rotation.y, atan2((juuri.global_basis.inverse() * eteen).x,
+			(juuri.global_basis.inverse() * eteen).z), minf(1.0, delta * 6.0))
+		keho.rotation.x = move_toward(keho.rotation.x, 0.22 if juoksee else 1.4, delta * 5.0)  # etukeno tai maihin
+		keho.position.y = absf(sin(kello * 10.0 + i * 1.7)) * 0.12 if juoksee else move_toward(keho.position.y, 0.15, delta)
+
+
+func iskema(at: Vector3) -> void:
+	var sr := paikka(kello)
+	var c: Vector3 = peli._dir(sr.x) * sr.y
+	osumat.append(Vector2(at.x - c.x, at.z - c.z).length())
+
+
+## Iskemien jälkeen: torjuttu, läpimurto, ammukset loppu tai seuraava korjaus.
+func iskemien_jalkeen() -> void:
+	if not osumat.is_empty() and float(osumat.min()) <= peli.HIT_R:
+		peli._hit = true
+	if kaatuneita() >= _tarvitaan():
+		paata("torjuttu")
+	elif etaisyys() <= RAJA:
+		paata("läpimurto")
+	elif peli.kranaatteja_jaljella() == 0:
+		paata("ammukset loppu")
+	else:
+		peli._after(1.0, func() -> void:
+			if peli.phase == "havainto" and not peli._done:
+				peli._cmd_new = false
+				peli._begin_command())
+
+
+func paata(miten: String) -> void:
+	loppu = miten
+	peli.phase = "havainto"
+	peli._valmis = false
+	peli._fire_wanted = false
+	peli._laying = false
+	peli._queue.clear()
+	peli._queue_tail.clear()
+	peli._pending = []
+	peli._note_t = 0.0
+	peli._set_cam("wide")
+	peli._say("valvoja" if peli.role == "johtaja" else "johtaja", {"torjuttu": "TULI SEIS! Hyökkäys torjuttu, loput perääntyvät.",
+		"läpimurto": "TULI SEIS! Vihollinen pääsi läpi sulusta.",
+		"ammukset loppu": "TULI SEIS! Kranaatit loppuivat, sulku ei pitänyt."}[miten], 3.5)
+	peli._after(3.0, func() -> void:
+		for jk: Array in peli._jokot[peli.target_i]:
+			if not jk[1]:
+				(jk[0] as Node3D).visible = false
+		peli._end_target(miten != "torjuttu"))
+
+
+## Laskijan pisteet: torjuttu 70–100 sen mukaan, kuinka kaukana hyökkäys pysähtyi, muuten kaatuneiden osuus.
+func pisteet() -> float:
+	if loppu == "torjuttu":
+		return 70.0 + 30.0 * clampf((etaisyys() - RAJA) / 150.0, 0.0, 1.0)
+	return 60.0 * clampf(float(kaatuneita()) / _tarvitaan(), 0.0, 1.0)

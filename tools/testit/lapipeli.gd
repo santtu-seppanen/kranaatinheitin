@@ -4,6 +4,7 @@ extends Node
 ## `--lapipeli=laskija --korjaa`: laskija aloittaa TJ:n ilmoituksesta ja korjaa TJ:n käskyjen mukaan.
 ##
 ## Muunnelmat: `--kiikari` pitää kiikaria silmillä koko ajan, `--huti` ampuu aina ohi, `--katso` katsoo välinäytökset loppuun,
+## `--sulku` pelaa sulkuammunnan (`--huti`: kukaan ei ammu ja vihollinen pääsee läpi),
 ## `--nopeus=3` nopeuttaa peliaikaa, `--rike` komentaa turvakulman ulkopuolelle (odotettu lopputulos on rike) ja `--uusi` pelaa heti perään toisen harjoituksen.
 ##
 ## Testi ei pelaa hyvin: johtaja antaa komennot oikeassa järjestyksessä mutta ei korjaa tulta, joten maali
@@ -76,7 +77,7 @@ func _aja() -> void:
 			"taso":
 				peli.call("valitse_taso", "vaikea" if "--vaikea" in OS.get_cmdline_user_args() else "tutustuminen")
 			"menetelma":
-				peli.call("valitse_menetelma", "joukkue" if _lippu("joukkue") else "koord" if rooli == "laskija" or "--koord" in OS.get_cmdline_user_args() else "suora")
+				peli.call("valitse_menetelma", "sulku" if _lippu("sulku") else "joukkue" if _lippu("joukkue") else "koord" if rooli == "laskija" or "--koord" in OS.get_cmdline_user_args() else "suora")
 			"rooli":
 				peli.set("isku_pakotus", [true, false, true])  # molemmat: iskutehtävä ja tavallinen tehoammunta
 				peli.call("choose", rooli)
@@ -84,6 +85,10 @@ func _aja() -> void:
 				if not peli.get("_wear_muffs"):
 					_vika("kuulosuojaimet eivät menneet päähän ammunnan alkaessa")
 					return _lopeta()
+				if _lippu("sulku"):  # sulun lähtöä odotetaan pidempään kuin muita vaiheita
+					jumi = 0
+					if _lippu("huti"):  # kukaan ei ammu: vihollisen on päästävä läpi
+						continue
 				await _komenna(peli)
 			"pystytys":
 				jumi = 0  # asemaanajo katsotaan loppuun (noin 30 s)
@@ -165,12 +170,15 @@ func _komenna(peli: Node) -> void:
 			if int(peli.get("_taso_vaihe")) == G.YMPYRA:
 				await _enter()
 			var neula := G.taso_piste(float(m.s), float(m.r))
+			if _lippu("sulku"):
+				var sr: Vector2 = peli.get("_sulku").sulku_sr()
+				neula = G.taso_piste(sr.x, sr.y)
 			if "--korjaa" in OS.get_cmdline_user_args():  # TJ:n ilmoituksesta ja korjauksista kuten pelaaja
 				neula = peli.get("_tahystys")
 				if peli.get("_on_korjaus"):
 					var k: Vector2 = peli.get("_korjaus")
 					neula = peli.call("_tj_siirto", peli.get("_vanha_neula"), k.x, k.y)
-				var oikea := G.taso_piste(float(m.s), float(m.r))
+				var oikea := G.taso_piste(peli.call("_tahtays_sr").x, peli.call("_tahtays_sr").y)
 				var tj: Vector2 = peli.get("_tj")
 				print("TESTI KORJAUS maali %d: %s, neula TJ:stä %.0f m, maali TJ:stä %.0f m, neula maalista %.0f m" % [
 					int(peli.get("target_i")) + 1, peli.call("korjaus_teksti") if peli.get("_on_korjaus") else "ilmoitus",
@@ -182,7 +190,7 @@ func _komenna(peli: Node) -> void:
 				return
 			if absf(float(peli.get("_varsi")) - roundf(G.taso_sivu_matka(neula).x)) > 0.5:
 				_vika("mittarin varsi ei käänny neulan kautta")
-			peli.set("_mittari_panos", int(m.p))
+			peli.set("_mittari_panos", peli.call("_panos_matkalle", neula.length()))
 			await _enter()
 		return
 	# Tähdätään oikein (maalin todelliset luvut), jotta osumat, kaatuvat hahmomaalit ja palkinto tulevat ajetuiksi.
@@ -211,6 +219,11 @@ func _kaatuneet(peli: Node) -> int:
 
 ## Jokainen laukaus näkyy iskemänä maalissa: joukkueena kolmelta heitinryhmältä, muuten yhdeltä.
 func _tarkista_iskemat(peli: Node) -> void:
+	if _lippu("sulku"):
+		var loput: Array = (peli.get("_results") as Array).map(func(r: Dictionary) -> String: return r.loppu)
+		print("TESTI sulut: %s" % ", ".join(loput))
+		if _lippu("huti") != ("läpimurto" in loput) or (not _lippu("huti") and not "torjuttu" in loput):
+			_vika("sulkujen lopputulos väärä: " + ", ".join(loput))
 	var laukauksia := 0
 	for res: Dictionary in peli.get("_results"):
 		laukauksia += int(res.shots)
@@ -256,6 +269,8 @@ func _lopeta() -> void:
 	var pakolliset := ["varustus", "taso", "rooli", "pystytys", "kasky", "ammunta", "cutscene", "ruotu", "loppuruotu", "tulos"]
 	if Settings.get_v("ei_maalialuetta"):
 		pakolliset.erase("cutscene")
+	if _lippu("sulku") and _lippu("huti"):
+		pakolliset = ["kasky", "ruotu", "loppuruotu", "tulos"]
 	if _lippu("rike"):
 		pakolliset = ["varustus", "taso", "rooli", "pystytys", "kasky", "rike"]
 	for pakollinen in pakolliset:

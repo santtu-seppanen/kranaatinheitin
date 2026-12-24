@@ -5,7 +5,7 @@
 1. **Varustus.** Ryhmä on alusta asti M91-maastopuvussa ja kypärässä, suojaimet kaulalla. Kun ensimmäinen tulitehtävä alkaa, vääpeli
    komentaa "Kovapanosammunta alkaa, suojatkaa kuulonne!" ja suojaimet menevät päähän.
 2. **Vaikeustaso, menetelmä ja rooli.** Ensin vaikeustaso (tutustuminen tai vaikea, ks. alla), sitten suorasuuntaus,
-   koordinaattimenetelmä tai koordinaattimenetelmä joukkueena ja lopuksi heittimenjohtaja, suuntaaja tai (koordinaattimenetelmässä) laskija.
+   koordinaattimenetelmä, koordinaattimenetelmä joukkueena tai sulku ja lopuksi heittimenjohtaja, suuntaaja tai (koordinaattimenetelmässä) laskija.
    Valinta tehdään ←/→ ja vahvistetaan Enterillä, tai napautetaan (klikataan) korttia. Muut roolit hoitaa NPC-miehistö, joka toistaa komennot oikein:
    harjoituksen virheet tulevat pelaajan omista komennoista ja suuntauksesta.
 3. **Asemaanajo.** Alkuvalikossa tuliasema on tyhjä, ja ryhmä juoksee sinne vasta, kun harjoituksen johtaja käskee
@@ -140,6 +140,26 @@ Maalinäkymässä (ja TJ:n näkymässä) näkyvät kaikkien ryhmien iskemät, v�
 korjaa iskemien keskipisteestä, ja tehoammuntaan siirrytään, kun keskipiste on alle 15 m maalista. Tilanneruutu kertoo, mitä
 ryhmät 1 ja 3 tekevät. Kunkin ryhmän laukaus lähtee satunnaisella viiveellä, joten iskemien järjestys ja välit vaihtelevat.
 
+### Sulku
+
+Vihollisryhmä (12 hahmoa) nousee juoksuhaudoista ja juoksee syöksyin kohti heitintä (`scripts/sulku.gd`). Roolit ovat
+suuntaaja ja laskija, ja komennot kulkevat kuten koordinaattimenetelmässä. Ero on ajassa:
+
+- **Ennakko.** TJ johtaa tulen reitin pisteeseen, johon ryhmä ehtii ennakkoajan kuluttua (laskijalla 45 s, vaikealla 38 s;
+  suuntaajalla 60 ja 52 s). Ensin tulevat sulun koordinaatit, sitten korjaukset (TUKOM) edellisen sulun iskemistä
+  seuraavaan ennakkopisteeseen. Tilanneruutu ja tason tietolaatikko näyttävät ryhmän etäisyyden ja jäljellä olevan ajan.
+- **Laukaus.** Sulku on 3 kranaattia. Heitin odottaa valmiina ja ampuu niin, että keskimmäinen kranaatti putoaa ryhmän
+  saapuessa pisteeseen. Kamera siirtyy ensimmäisen laukauksen jälkeen maalialueelle, ja iskemät nähdään niiden tapahtuessa.
+- **Myöhästyminen.** Jos komento tai VALMIS ei ehdi, ei ammuta: TJ antaa uuden sulun lähempää ja 10 s pidemmän ennakon
+  (enintään +30 s). Laskijan neula ja korjausneliö säilyvät, kun TJ päivittää korjausta kesken työn.
+- **Panos.** Alle noin 350 m:n panos 1 ei enää sovi, vaan on vaihdettava panokseen 0.
+- **Loppu.** Hyökkäys on torjuttu, kun 75 % ryhmästä on kaatunut. Tehtävä epäonnistuu, jos ryhmä pääsee 200 m:n päähän
+  (läpimurto) tai 15 kranaattia loppuu. Laskija saa torjutusta 70–100 pistettä sen mukaan, kuinka kauas hyökkäys pysähtyi,
+  ja muuten enintään 60.
+
+Ryhmä makaa suojassa iskemien jälkeen seuraavaan komentoon asti, joten kello käy vain komennon, suuntauksen ja ammunnan
+aikana. Vaikealla syöksyt ovat pidempiä. Sääsanomaa ei ole. Luvut ovat pelin omia.
+
 ### Laskija
 
 Laskija merkitsee tasolle tulenjohdon paikan ja maalin koordinaatit MGRS-ruutukoordinaatteina (vyöhyke, 100 km:n
@@ -255,7 +275,7 @@ godot --headless ./ -- --tuhotesti                              # ajoneuvot räj
 godot --headless ./ -- --kiikaritesti                           # kiikarin kääntö, vaikean tason lukemat ja vihje, hajonta
 godot ./ -- --taukotesti                                        # taukovalikko
 godot ./ -- --kosketustesti                                     # puhelimen kosketusnapit
-godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta (--vaikea: vaikea taso, --sormet: sormisääntö, --kirja: pöytäkirja/taso auki, --koord: koordinaattimenetelmä, --joukkue: joukkueena, --tj: TJ/kiikari)
+godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta (--vaikea: vaikea taso, --sormet: sormisääntö, --kirja: pöytäkirja/taso auki, --koord: koordinaattimenetelmä, --joukkue: joukkueena, --sulku: sulku, --tj: TJ/kiikari)
 godot ./ -- --shot=kuva.png --rooli=johtaja --etene --rajahdys    # kuva iskemästä (iskemän hetkeä ei voi ajoittaa --odota-sekunneilla)
 godot ./ -- --mittaa=5                                          # ruutuaika, piirtokutsut, hahmojen asennonlaskenta
 ```

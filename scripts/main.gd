@@ -99,6 +99,8 @@ func _shot_mode() -> void:
 		var m := "koord" if role == "laskija" or "--koord" in OS.get_cmdline_user_args() else "suora"
 		if "--joukkue" in OS.get_cmdline_user_args():
 			m = "joukkue"
+		if "--sulku" in OS.get_cmdline_user_args():
+			m = "sulku"
 		if "--vaikea" in OS.get_cmdline_user_args():
 			game.set("taso", "vaikea")
 		game.call("valitse_menetelma", m)  # --koord: koordinaattimenetelmä (laskijana aina)
