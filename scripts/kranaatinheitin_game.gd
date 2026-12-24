@@ -27,6 +27,7 @@ const B := preload("res://scripts/build.gd")
 const Korpi := preload("res://scripts/korpi.gd")
 const Asemaanajo := preload("res://scripts/asemaanajo.gd")
 const Vihollinen := preload("res://scripts/vihollinen.gd")
+const Vaunut := preload("res://scripts/vaunut.gd")
 const Sulku := preload("res://scripts/sulku.gd")
 const Pose := preload("res://scripts/pose.gd")
 const Looks := preload("res://scripts/looks.gd")
@@ -264,6 +265,9 @@ var tulimuoto_pakotus: Array = []  # testit: per tulitehtävä TULIMUODOT-arvo a
 var _isku_alku := -1  # laukaukset ennen iskua (-1 = tässä tehtävässä ei ole ammuttu iskua)
 var _sarja_id := 0  # ohitettu sarja: sen ajastetut laukaukset eivät enää tapahdu
 var _tt := 0.0  # aika maalilla
+const SAA_AIKA := 240.0  # sääsanoman laskemiseen varattu lisäaika (s), jota ei lasketa yliajaksi
+const LASKIJAN_AIKASAKKO := 20.0  # laskijan suurin pistevähennys yliajasta: hidas mutta tarkka on silti hyvä
+var _saa_aika := 0.0  # tässä tehtävässä sääsanomaan käytetty aika
 var _order_err := 0
 var _impacts: Array = []  # tämän maalin osumat (paikka)
 var _last_obs := ""
@@ -634,6 +638,10 @@ func _maan_verkko() -> Mesh:
 	# istuvat pintaan eivätkä uppoa tai leiju.
 	for i in 34:
 		zs.append(-430.0 - i * 11.0)
+	for i in 28:  # hyökkäysreitit (heittimen ja maalien välissä): metsätie, ajoneuvot ja jalkaväki istuvat pintaan
+		zs.append(-420.0 + i * 10.0)
+		xs.append(-128.0 + i * 9.5)
+	xs.sort()
 	zs.sort()
 	var noise := FastNoiseLite.new()
 	noise.frequency = 0.02
@@ -934,12 +942,57 @@ const TIET := [
 ]
 
 
-static func _tien_etaisyys(p: Vector2) -> float:
+## Vihollisen hyökkäystiet: maalialueen takaa sen ohi (Korpi.TIE) ja ryhmän reittiä (sulku.gd paikka) pitkin poikittaiselle
+## metsätielle asti. Ajoneuvot kulkevat tietä, jalkaväki sen kummallakin puolella metsässä.
+const TIE_AJO := [-30.0, -36.0, 32.0]  # reitin sivusiirtymä (piirua) koko matkalla maaleittain
+const TIE_LOPPU := 200.0  # tie päättyy tälle etäisyydelle heittimestä (m), sulun läpimurtorajalle
+static var _hyokkaystiet: Array = []
+
+
+static func hyokkaystie(ti: int) -> Array:
+	if _hyokkaystiet.is_empty():
+		for k in TARGETS.size():
+			var m: Dictionary = TARGETS[k]
+			var keski := _dir(m.s) * float(m.r)
+			var eteen := -keski.normalized()  # maalin +Z
+			var sivu := Vector3.UP.cross(eteen)  # maalin +X
+			var tie: Array = []
+			for q: Vector2 in Korpi.TIE:
+				var p := keski + sivu * q.x + eteen * q.y
+				tie.append(Vector2(p.x, p.z))
+			var matka: float = float(m.r) - TIE_LOPPU
+			var n := ceili((matka - 80.0) / 24.0)
+			for i in n + 1:
+				var d := lerpf(80.0, matka, float(i) / n)
+				var c := _dir(float(m.s) + float(TIE_AJO[k]) * d / matka)
+				var p := c * (float(m.r) - d) + c.cross(Vector3.UP) * sin(d * 0.04) * 3.0
+				tie.append(Vector2(p.x, p.z))
+			_hyokkaystiet.append(tie)
+	return _hyokkaystiet[ti]
+
+
+static func _tiet() -> Array:
+	return TIET + range(TARGETS.size()).map(func(ti: int) -> Array: return hyokkaystie(ti))
+
+
+static func _hyokkaystien_etaisyys(p: Vector2) -> float:
 	var d := INF
+	for ti in TARGETS.size():
+		var tie := hyokkaystie(ti)
+		for i in tie.size() - 1:
+			d = minf(d, Geometry2D.get_closest_point_to_segment(p, tie[i], tie[i + 1]).distance_to(p))
+	return d
+
+
+static func _tien_etaisyys(p: Vector2) -> float:
+	var d := _hyokkaystien_etaisyys(p)
 	for tie: Array in TIET:
 		for i in tie.size() - 1:
 			d = minf(d, Geometry2D.get_closest_point_to_segment(p, tie[i], tie[i + 1]).distance_to(p))
 	return d
+
+
+const TIE_NOSTO := 0.16  # hyökkäystien pinta maaston yläpuolella (m)
 
 
 ## Järvien vesi: tasainen tummansininen pinta (yksi verkko kaikille).
@@ -973,42 +1026,53 @@ static func jarvessa(x: float, z: float, vara := 6.0) -> bool:
 	return false
 
 
-## Sorateiden nauhat maaston pinnassa, kaikki yhtenä verkkona (verteksivärit: sora, reunoilla tummempi pientare).
+## Kapeat metsätiet maaston pinnassa, kaikki yhtenä verkkona. Pinnan (ajourat, heinä, sulautuva reuna) piirtää
+## shaders/tie.gdshader: UV.x = etäisyys tien keskeltä (m), UV.y = matka tietä pitkin (m).
+const TIEN_PUOLIKAS := 2.25  # verkon puolikas leveys (m); ajourat ovat noin 2,4 m leveät
+
+
 func _build_roads() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var r := RandomNumberGenerator.new()
-	r.seed = 4417
-	for tie: Array in TIET:
+	for tie: Array in _tiet():
+		var metsatie := not tie in TIET  # hyökkäystie: maasto on sen kohdalla tiheä, joten pinta on lähellä maata
 		var pisteet: Array[Vector2] = []
 		for i in tie.size() - 1:
 			var a: Vector2 = tie[i]
 			var b: Vector2 = tie[i + 1]
+			# Mutkat pyöristyvät: Catmull-Rom naapuripisteiden kautta.
+			var ennen: Vector2 = tie[maxi(i - 1, 0)]
+			var jalkeen: Vector2 = tie[mini(i + 2, tie.size() - 1)]
 			var n := maxi(1, int(a.distance_to(b) / 4.0))
 			for j in n:
-				pisteet.append(a.lerp(b, float(j) / n))
+				pisteet.append(a.cubic_interpolate(b, ennen, jalkeen, float(j) / n) if metsatie else a.lerp(b, float(j) / n))
 		pisteet.append(tie[-1])
+		var matka := 0.0
+		for i in pisteet.size():
+			var su := (pisteet[mini(i + 1, pisteet.size() - 1)] - pisteet[maxi(i - 1, 0)]).normalized()
+			if i > 0:
+				matka += pisteet[i].distance_to(pisteet[i - 1])
+			for x: float in [-TIEN_PUOLIKAS, 0.0, TIEN_PUOLIKAS]:
+				var c := pisteet[i] + Vector2(-su.y, su.x) * x
+				st.set_uv(Vector2(x, matka))
+				st.set_normal(Vector3.UP)
+				st.add_vertex(Vector3(c.x, _h(c.x, c.y) + (TIE_NOSTO if metsatie else 0.06 + c.length() * 0.0012), c.y))  # karkea kaukomaasto ei peitä
+		var alku := _tien_karkia
+		_tien_karkia += pisteet.size() * 3
 		for i in pisteet.size() - 1:
-			var a := pisteet[i]
-			var b := pisteet[i + 1]
-			var su := (b - a).normalized()
-			var po := Vector2(-su.y, su.x)
-			var vari := Color(0.56, 0.5, 0.4).lerp(Color(0.48, 0.43, 0.34), r.randf())
-			var pientare := Color(0.4, 0.38, 0.26)
-			for kaista in [[-3.2, -2.2, pientare], [-2.2, 2.2, vari], [2.2, 3.2, pientare]]:
-				var q := [a + po * kaista[0], a + po * kaista[1], b + po * kaista[1], b + po * kaista[0]]
-				var v: Array[Vector3] = []
-				for c: Vector2 in q:
-					v.append(Vector3(c.x, _h(c.x, c.y) + 0.06 + c.length() * 0.0012, c.y))  # karkea kaukomaasto ei peitä
-				for t in [0, 1, 2, 0, 2, 3]:
-					st.set_color(kaista[2])
-					st.set_normal(Vector3.UP)
-					st.add_vertex(v[t])
+			for x in 2:
+				var k := alku + i * 3 + x
+				for q in [k, k + 4, k + 1, k, k + 3, k + 4]:  # etupuoli ylöspäin
+					st.add_index(q)
+	_tien_karkia = 0
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
-	mi.material_override = B.vcol_mat()
+	mi.material_override = Korpi.materiaali("tie")
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_stage.add_child(mi)
+
+
+var _tien_karkia := 0
 
 
 ## Suomalainen sekametsä: mänty (pitkä runko, latvus ylhäällä), kuusi (tumma kartio maasta asti) ja koivu (valkoinen
@@ -1099,6 +1163,7 @@ func _laske_metsa() -> Dictionary:
 	_aseman_puut(osat)
 	_maalien_puut(osat)
 	_maalien_metsa(osat)
+	_sektorin_metsa(osat)
 	var runko := ArrayMesh.new()
 	runko.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, B.cyl(0.11, 0.17, 1.0, 7).get_mesh_arrays())
 	var rungot: Array = range(3).map(func(i: int) -> Mesh: return Korpi.runko(100 + i))
@@ -1380,6 +1445,133 @@ func _maalien_metsa(osat: Dictionary) -> void:
 		istuta.call(Vector3(sin(a) * d, 0, -cos(a) * d))
 
 
+const SEKTORIN_PUITA := 5200  # yrityksiä
+const TIEN_PUITA := 1500  # yrityksiä hyökkäystietä kohden
+
+
+## Suurin puun korkeus (m) ampumasektorin kohdassa p, jotta maalit näkyvät: heittimeltä maaliin vievän näkölinjan alla,
+## (runko = true: korkea mänty saa olla lähempänä linjaa) ja hyökkäystien maalikameran puolella (tien +X-puoli) puu saa olla enintään puolet etäisyydestään tiehen.
+func _puun_katto(p: Vector2, runko := false) -> float:
+	var katto := 20.0
+	var maa := _h(p.x, p.y)
+	for t: Dictionary in TARGETS:
+		var maali := _dir(t.s) * float(t.r)
+		var m := Vector2(maali.x, maali.z)
+		var u := clampf(p.dot(m) / m.length_squared(), 0.0, 1.0)
+		if p.distance_to(m * u) < (4.0 + 11.0 * u if runko else 7.0 + 16.0 * u):
+			katto = minf(katto, lerpf(1.6, _h(m.x, m.y) + 0.3, u) - maa)
+	for ti in TARGETS.size():
+		var tie := hyokkaystie(ti)
+		for i in tie.size() - 1:
+			var q := Geometry2D.get_closest_point_to_segment(p, tie[i], tie[i + 1])
+			var d := q.distance_to(p)
+			if d < 3.9:
+				return 0.0
+			var kulku: Vector2 = tie[i + 1] - tie[i]
+			if d < 60.0 and Vector2(kulku.y, -kulku.x).dot(p - q) > 0.0:
+				katto = minf(katto, 1.0 + 0.5 * d)
+	return katto
+
+
+## Hyökkäysmaasto heittimen ja maalien välissä: metsää, tiheikköjä ja aukkoja. Vihollinen etenee puiden suojassa, mutta
+## maalit näkyvät yhä kiikarilla (_puun_katto).
+func _sektorin_metsa(osat: Dictionary) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 5521
+	var tiheys := Korpi._kohina(0.012, 8)
+	for i in SEKTORIN_PUITA + TIEN_PUITA * TARGETS.size():
+		var a := r.randf_range(-0.42, 0.42)
+		var d := sqrt(r.randf_range(75.0 * 75.0, 820.0 * 820.0))
+		var p := Vector3(sin(a) * d, 0, -cos(a) * d)
+		if i >= SEKTORIN_PUITA:  # tiheämpää hyökkäysteiden varsilla
+			var tie := hyokkaystie(i % TARGETS.size())
+			var j := r.randi_range(Korpi.TIE.size() - 1, tie.size() - 2)
+			var kohta: Vector2 = (tie[j] as Vector2).lerp(tie[j + 1], r.randf()) + Vector2.from_angle(r.randf() * TAU) * r.randf_range(3.9, 34.0)
+			p = Vector3(kohta.x, 0, kohta.y)
+		var q := Vector2(p.x, p.z)
+		if tiheys.get_noise_2d(p.x, p.z) < r.randf_range(-0.5, -0.1) or _tien_etaisyys(q) < 3.9:
+			continue
+		var laji := 0.6 if r.randf() < 0.55 else r.randf()
+		var korkeus := minf(_puun_katto(q) * r.randf_range(0.6, 1.0), r.randf_range(7.0, 17.0))
+		var sivulla := false
+		for ti in TARGETS.size():
+			var l := _maalijuuri(ti).to_local(p)
+			if Vector2(l.x, l.z).length() < Korpi.SADE:
+				korkeus = 0.0  # korpi.gd:n metsä
+			elif absf(l.x) < 370.0 and l.z > -30.0 and l.z < 100.0 and absf(l.x) > 20.0:
+				sivulla = true  # tulenjohtajan katselinja
+		if sivulla:
+			korkeus = minf(korkeus, 1.4)
+		if korkeus < 0.7:
+			continue
+		p.y = _h(p.x, p.z)
+		# Näkölinjalle sopii harvakseen täysikasvuinen mänty: latvus on linjan yläpuolella ja runko kapea.
+		if korkeus < 8.0 and not sivulla and d > 200.0 and r.randf() < 0.09 and _puun_katto(q, true) > 15.0:
+			korkeus = r.randf_range(14.0, 18.0)
+			laji = 0.1
+		_lisaa_puu(osat, r, 0.6 if korkeus < 5.0 else laji, p, korkeus / 17.0)
+		if korkeus < 3.0:
+			_lasketut_puut.pop_back()
+
+
+## Tulenjohdon näkösektori sulussa: puut TJ:n ja hyökkäysreitin välistä piiloon, muuten lähin kuusi peittää kiikarin kuvan.
+## Tien takana (heittimen toisella puolella) metsä jää paikalleen.
+func _raivaa_nako(silma: Vector2, reitti: Array) -> void:
+	var alue := PackedVector2Array([silma])
+	for q: Vector2 in reitti:
+		alue.append(q + (silma - q).normalized() * 4.0)
+	var raja := Rect2(silma, Vector2.ZERO)
+	for q in alue:
+		raja = raja.expand(q)
+	for avain: String in _metsa.puskurit:
+		var b: PackedFloat32Array = _metsa.puskurit[avain]
+		for k in range(0, b.size(), 12):
+			var p := Vector2(b[k + 3], b[k + 11])
+			if absf(b[k + 5]) > 1.8 and raja.grow(22.0).has_point(p) and _peittaa(p, silma, alue, avain.substr(0, 5) in ["manty", "koivu"]):
+				(_puu_mm[avain] as MultiMesh).set_instance_transform(k / 12, Transform3D(Basis().scaled(Vector3.ONE * 0.001), Vector3(p.x, -50.0, p.y)))
+	for puu: Dictionary in _puut:
+		var p := Vector2(puu.p.x, puu.p.z)
+		if float(puu.h) > 1.8 and _peittaa(p, silma, alue, puu.laji in ["manty", "koivu"]):
+			puu.poikki = true
+
+
+## Sulun hyökkäysreitille täysikasvuista metsää: sulussa ei tähystetä heittimeltä, joten puut saavat olla näkölinjalla.
+## Tiheämpää TJ:hin nähden tien takana; TJ:n ja maalikameran puolella vain harvassa mäntyjä ja koivuja.
+const SULUN_PUITA := 240
+
+
+func _sulun_metsa(ti: int) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 300 + ti
+	var osat := {"manty_runko": [], "manty_oksat": [], "kuusi_oksat": [], "koivu_runko": [], "koivu_oksat": []}
+	var tie := hyokkaystie(ti)
+	_lasketut_puut.clear()
+	for i in SULUN_PUITA:
+		var j := r.randi_range(Korpi.TIE.size() - 1, tie.size() - 2)
+		var kulku := ((tie[j + 1] as Vector2) - (tie[j] as Vector2)).normalized()
+		var edessa := i % 6 == 0
+		var d := r.randf_range(15.0, 30.0) if edessa else r.randf_range(4.0, 32.0)
+		var q := (tie[j] as Vector2).lerp(tie[j + 1], r.randf()) + Vector2(kulku.y, -kulku.x) * (d if edessa else -d)
+		if _tien_etaisyys(q) < 3.9 or _lasketut_puut.any(func(p: Dictionary) -> bool: return Vector2(p.p.x, p.p.z).distance_to(q) < 2.6):
+			continue
+		var laji: float = [0.2, 0.9][r.randi() % 2] if edessa else [0.2, 0.6, 0.6, 0.9][r.randi() % 4]
+		_lisaa_puu(osat, r, laji, Vector3(q.x, _h(q.x, q.y), q.y), minf(1.0, (0.5 * d + 1.0) / 14.0) if edessa else r.randf_range(0.6, 1.0))
+	for avain: String in osat:
+		_puu_mm["sulku%d_%s" % [ti, avain]] = _monista(_metsa.verkot[avain], _puskuri(osat[avain]),
+			Korpi.materiaali("puu_" + avain.trim_suffix("_oksat")) if avain.ends_with("oksat") else _runkomat(PUU_VARIT[avain]))
+	for puu: Dictionary in _lasketut_puut:
+		for o: Array in puu.osat:
+			o[0] = "sulku%d_%s" % [ti, o[0]]
+		_puut.append(puu)
+	_lasketut_puut.clear()
+
+
+## Osa kauempana olevista männyistä ja koivuista jätetään (paikan mukaan aina samat): niiden runko ei peitä kuvaa.
+static func _peittaa(p: Vector2, silma: Vector2, alue: PackedVector2Array, runkopuu: bool) -> bool:
+	var d := p.distance_to(silma)
+	return d < 22.0 or (Geometry2D.is_point_in_polygon(p, alue) and (not runkopuu or d < 110.0 or posmod(int(p.x * 7.3) + int(p.y * 5.1), 3) != 0))
+
+
 ## Korpikuusi: runko ja oksisto samassa asennossa. riuku = ohut nuori puu ilman havua näkyvissä korkeuksissa.
 func _lisaa_honka(osat: Dictionary, r: RandomNumberGenerator, p: Vector3, riuku: bool) -> void:
 	var h := r.randf_range(11.0, 17.0)
@@ -1416,12 +1608,42 @@ func _maalissa_vapaa(ti: int, l: Vector3, vara: float) -> bool:
 	for j: Vector3 in JOKOT:
 		if j.distance_to(l) < 0.8 + vara:
 			return false
-	return true
+	for v: Array in VAUNUPAIKAT:
+		if (v[1] as Vector3).distance_to(l) < 2.6 + vara:
+			return false
+	return Korpi.tien_etaisyys(Vector2(l.x, l.z)) > 1.9 + vara
+
+
+## Iskutehtävän ajoneuvot valmiina hyökkäykseen: malli, paikka maalin koordinaateissa ja suunta (0 = kohti heitintä).
+const VAUNUPAIKAT := [["panssari", Vector3(15.5, 0, 9.0), 0.25], ["panssari", Vector3(-16.0, 0, 7.5), -0.15], ["kuormuri", Vector3(25.2, 0, 7.0), 0.1]]
+
+
+func _lisaa_vaunu(ti: int, malli: String, l: Vector3, suunta: float) -> Dictionary:
+	var n := Node3D.new()
+	_maalijuuri(ti).add_child(n)
+	var keho := Vaunut.tee(n, malli)
+	var aj := {"n": n, "pyorat": [], "laatikko": keho.get_aabb(), "tankki": Vaunut.TANKKI[malli], "vari": Vaunut.VIHREA, "rikki": false,
+		"vaunu": true}
+	_aseta_vaunu(aj, _maalijuuri(ti).to_global(l), _maalijuuri(ti).rotation.y + suunta)
+	(_props[ti].ajoneuvot as Array).append(aj)
+	return aj
+
+
+## Ajoneuvo maan pinnalle rinteen kaltevuuden mukaan; tiellä tien pinnan tasoon.
+func _aseta_vaunu(aj: Dictionary, w: Vector3, yaw: float) -> void:
+	var xf := _maahan(w, yaw, 1.0)
+	xf.origin.y += TIE_NOSTO if _hyokkaystien_etaisyys(Vector2(w.x, w.z)) < 2.5 else 0.08
+	(aj.n as Node3D).global_transform = xf
 
 
 ## Maalialueiden pienet yksityiskohdat: heinätuppaat, kanerva, pensaat, kivet, kannot, kaatuneet rungot, vanhat
 ## kranaattikuopat. Jokainen laji on yksi yhdistetty verkko ja yksi MultiMesh kaikille maaleille.
 const PIKKUKASVIT := ["heina", "risu", "varpu", "kanerva", "saniainen"]
+
+
+## Esiintymiä hyökkäystien varrella tietä kohden.
+const TIEN_VARSI := {"heina": 260, "varpu": 420, "saniainen": 60, "risu": 60, "kanerva": 160, "kivi": 26, "kivi2": 24, "kanto": 18,
+	"maapuu": 9, "kuoppa": 5}
 
 
 func _build_yksityiskohdat() -> void:
@@ -1485,6 +1707,17 @@ func _laske_yksityiskohdat() -> Dictionary:
 				var xf := _maahan(juuri.to_global(l), r.randf() * TAU, r.randf_range(t[4], t[5]))
 				xf.origin.y += Korpi.kohouma(Vector2(l.x, l.z)) + Korpi.NOSTO
 				paikat.append(xf)
+		for ti in TARGETS.size():  # hyökkäystien varsi: samaa aluskasvillisuutta, kiviä, kantoja ja maapuita
+			var tie := hyokkaystie(ti)
+			for i in int(TIEN_VARSI[laji]):
+				var j := r.randi_range(Korpi.TIE.size() - 1, tie.size() - 2)
+				var kohta: Vector2 = (tie[j] as Vector2).lerp(tie[j + 1], r.randf())
+				var kulku := ((tie[j + 1] as Vector2) - (tie[j] as Vector2)).normalized()
+				kohta += Vector2(-kulku.y, kulku.x) * r.randf_range(1.7 + float(t[3]), 22.0) * (1.0 if r.randf() < 0.5 else -1.0)
+				if _tien_etaisyys(kohta) < 1.7 + float(t[3]) or range(TARGETS.size()).any(func(q: int) -> bool:
+						return Vector2(_maalijuuri(q).position.x, _maalijuuri(q).position.z).distance_to(kohta) < Korpi.SADE):
+					continue
+				paikat.append(_maahan(Vector3(kohta.x, 0, kohta.y), r.randf() * TAU, r.randf_range(t[4], t[5]) * (1.4 if laji in PIKKUKASVIT else 1.0)))
 		var asemalle := int(t[1]) if laji != "kuoppa" else 0  # ei vanhoja kuoppia omaan asemaan
 		for yritys in asemalle * 6:
 			if asemalle <= 0:
@@ -2427,6 +2660,9 @@ func _read_input(delta: float) -> void:
 			Sfx.play("sot_naksu", -12.0)
 	else:
 		_vihje = false
+	if Input.is_action_just_pressed("takaisin") and voi_palata():
+		palaa()
+		return
 	if kirjanappi_kaytossa():
 		if Input.is_action_just_pressed("poytakirja"):
 			vaihda_kirja()
@@ -2479,6 +2715,75 @@ func _read_input(delta: float) -> void:
 
 
 ## Vierekkäisten valintakorttien selaus ←/→.
+## Voiko edelliseen valintaan tai vaiheeseen palata: alkuvalinnat (roolin valintaan vielä ennen ensimmäistä komentoa),
+## laskijan tason vaiheet, johtajan pöytäkirjan solut ja suuntaajan ruuvivaiheet. Annettua komentoa ei voi perua.
+func voi_palata() -> bool:
+	match phase:
+		"menetelma", "rooli":
+			return true
+		"pystytys", "havainto_info":
+			return alone and target_i == 0 and _shots == 0
+		"kasky":
+			if not kirja_auki():
+				return false
+			if _kirja_nakyvissa:
+				return true
+			if not laskija:
+				return _kentta > 0
+			match _taso_vaihe:
+				SAA:
+					return _saa_ohje or _saa_kentta > 0
+				NEULA:
+					return _on_korjaus or _saa_laskettu
+			return _taso_vaihe == MITTARI
+		"suuntaus":
+			return role == "suuntaaja" and _lay_step > 0
+	return false
+
+
+func palaa() -> void:
+	Sfx.play("sot_naksu", -8.0, 0.8)
+	match phase:
+		"menetelma":
+			phase = "taso"
+			_sel = TASOT.find(taso)
+		"rooli":
+			phase = "menetelma"
+			_sel = MENETELMAT.find(menetelma)
+		"pystytys", "havainto_info":  # ryhmä on jo asemassa: uusi harjoitus, joka alkaa roolin valinnasta (main.gd)
+			_done = true
+			finished.emit({"quit": true, "palaa": {"taso": taso, "menetelma": menetelma, "rooli": "laskija" if laskija else role}})
+			queue_free()
+		"kasky":
+			if _kirja_nakyvissa:
+				vaihda_kirja()
+			elif not laskija:
+				_kentta -= 1
+			elif _taso_vaihe == SAA:
+				if _saa_ohje:
+					_saa_ohje = false
+				else:
+					_saa_kentta -= 1
+					_saa_virhe = []
+			elif _taso_vaihe == MITTARI:
+				_taso_vaihe = NEULA
+			else:
+				_taso_vaihe = YMPYRA if _on_korjaus else SAA
+		"suuntaus":
+			_lay_step -= 1
+			_narrate(_step_text(), 6.0)
+
+
+## Harjoitus suoraan roolin valintaan aiemmilla valinnoilla (palaa).
+func aloita_roolista(v: Dictionary) -> void:
+	taso = v.taso
+	menetelma = v.menetelma
+	phase = "rooli"
+	_sel = maxi(0, _roolit().find(v.rooli))
+	_bubbles.clear()
+	_set_cam("wide")
+
+
 func _siirra_valinta(n: int) -> void:
 	if Input.is_action_just_pressed("left"):
 		_sel = (_sel + n - 1) % n
@@ -2688,8 +2993,11 @@ func _start_target() -> void:
 	_sulku_tehtava = muoto == "sulku"
 	if _isku_tehtava:
 		_lisaa_maalit(target_i)
+		for v: Array in VAUNUPAIKAT:
+			_lisaa_vaunu(target_i, v[0], v[1], v[2])
 	_rounds = 1
 	_tt = 0.0
+	_saa_aika = 0.0
 	_order_err = 0
 	_hit = false
 	_teho = false
@@ -2716,7 +3024,7 @@ func _start_target() -> void:
 		_say("valvoja", "Kovapanosammunta alkaa, suojatkaa kuulonne!", 4.0)
 		muffs_on()
 	_narrate("Maali %d/3: %s. Kartalta suunta n. %s, etäisyys n. %d m (panos %d riittää)." % [target_i + 1, t.desc, suunta_text(_est_s), int(_est_r), int(t.p)]
-		+ (" ISKUTEHTÄVÄ: vihollista on paljon." if _isku_tehtava else ""), 99.0)
+		+ (" ISKUTEHTÄVÄ: jalkaväkeä ja panssareita ryhmittyy hyökkäykseen." if _isku_tehtava else ""), 99.0)
 	if sulku():
 		_narrate("Maali %d/3, SULKU: vihollinen lähtee %d m:n päästä juoksemaan kohti heitintä. TJ johtaa tulen sen eteen. Pysäytä hyökkäys ennen %d metriä, kranaatteja on %d." % [
 			target_i + 1, int(t.r), int(Sulku.RAJA), Sulku.KRANAATTEJA], 99.0)
@@ -3001,8 +3309,16 @@ func _tj_siirto(p: Vector2, sivu_piirua: float, pituus_m: float) -> Vector2:
 
 
 ## Neulan etäisyys viivainta pitkin (projektio varren suunnalle).
+## Piste, josta ampuma-arvot luetaan: neula, tai sääkorjauksen tultua sinisen renkaan kohta (neula + korjaus).
+func _lukupiste() -> Vector2:
+	if _saakorj == Vector2.ZERO:
+		return _neula
+	var sm := taso_sivu_matka(_neula)
+	return taso_piste(sm.x + _saakorj.x, sm.y + _saakorj.y)
+
+
 func _varren_matka() -> float:
-	return maxf(0.0, _neula.dot(taso_piste(_varsi, 1.0)))
+	return maxf(0.0, _lukupiste().dot(taso_piste(_varsi, 1.0)))
 
 
 ## Ampuma-arvot tason pisteelle (sivu, koro), luettuna kuten mittarilta.
@@ -3133,10 +3449,17 @@ func _taso_input(delta: float) -> void:
 	var nopea := Input.is_action_pressed("sprint")
 	match _taso_vaihe:
 		SAA:  # kursori ↑/↓, lukema ←/→
+			if Input.is_action_just_pressed("hint"):
+				_saa_ohje = not _saa_ohje
+				Sfx.play("sot_naksu", -12.0)
+			if _saa_ohje:  # avoin ohjelomake: Enter sulkee, muu ohjaus odottaa
+				return
 			if Input.is_action_just_pressed("forward"):
 				_saa_kentta = maxi(0, _saa_kentta - 1)
+				_saa_virhe = []
 			if Input.is_action_just_pressed("back"):
 				_saa_kentta = mini(SAA_KENTAT.size() - 1, _saa_kentta + 1)
+				_saa_virhe = []
 			var ax := (1 if _painettu("right", delta) else 0) - (1 if _painettu("left", delta) else 0)
 			if ax != 0:
 				_saa_arvot[_saa_kentta] = clampi(_saa_arvot[_saa_kentta] + ax * (10 if nopea else 1),
@@ -3177,15 +3500,15 @@ func _taso_enter() -> void:
 		_saa_enter()
 		return
 	if _taso_vaihe != MITTARI:
-		if _taso_vaihe == NEULA:  # varsi neulan kautta: ampuma-arvot neulan paikasta heittimen suhteen
-			_varsi = clampf(roundf(taso_sivu_matka(_neula).x), 2500.0, 3500.0)
+		if _taso_vaihe == NEULA:  # varsi lukupisteen (neula tai sääkorjattu kohta) kautta
+			_varsi = clampf(roundf(taso_sivu_matka(_lukupiste()).x), 2500.0, 3500.0)
 		_taso_vaihe = NEULA if _taso_vaihe == YMPYRA else MITTARI
 		Sfx.play("sot_naksu", -8.0)
 		return
 	var t: Dictionary = TARGETS[target_i]
 	val_p = _mittari_panos  # panos luetaan mittarilta (valittu sarake)
-	val_s = roundf(_varsi + _saakorj.x)  # ampuma-arvot = tasolta luetut + sääkorjaus
-	val_e = clampf(roundf(e_for(_varren_matka() + _saakorj.y, val_p)), E_MIN, E_MAX)  # 1 piiru: pienikään korjaus ei katoa pyöristykseen
+	val_s = roundf(_varsi)  # sääkorjaus on jo lukupisteessä
+	val_e = clampf(roundf(e_for(_varren_matka(), val_p)), E_MIN, E_MAX)  # 1 piiru: pienikään korjaus ei katoa pyöristykseen
 	val_n = _kaskyn_koko(int(t.teho))
 	anna_komento()
 
@@ -3193,8 +3516,8 @@ func _taso_enter() -> void:
 # --- Laskija: sääsanoma (METB3) ---------------------------------------------------------------------------------
 # Toisesta tulitehtävästä alkaen laskija saa ennen ensimmäistä komentoa ballistisen sääsanoman METB3 (STANAG 4061,
 # muoto FM 3-09.15:n liitteestä A) ja laskee siitä sääkorjauksen käsin kuten FM 23-91:n kohdassa 4-6 (lomake DA 2601-1):
-# rivi ampumataulukosta, tuulen suunta ampumasuunnan suhteen, sivu- ja pituustuuli, lämpötila ja tiheys korkeuserolla
-# korjattuina, lähtönopeuden muutos ruudin lämpötilasta, ja erot normaaliin kerrotaan yksikkökorjauksilla. Sanoman
+# rivi ampumataulukosta, tuulen suunta ampumasuunnan suhteen, sivu- ja pituustuuli, lämpötila ja tiheys sanomasta
+# sellaisinaan (sääasema on heittimen korkeudella, joten korkeuserokorjausta ei tarvita), lähtönopeuden muutos ruudin lämpötilasta, ja erot normaaliin kerrotaan yksikkökorjauksilla. Sanoman
 # suunnat ovat NATO-piiruja (6400) ja nopeudet solmuja; korjaus saadaan pelin piiruina (6000) ja metreinä.
 # Yksikkökorjausten luvut ovat pelin omia, eivät 81 mm:n ampumataulukosta. Taulukkokantamat on laadittu standardi-
 # ilmakehälle (merenpinnalla +15 °C ja 1013,25 hPa), ja sanoman prosentit ovat poikkeamia siitä: taulukosta näkee
@@ -3205,7 +3528,7 @@ const NATO_PIIRU := 6400.0
 const RIVIKORKEUDET := [0.0, 200.0, 500.0, 1000.0, 1500.0, 2000.0, 3000.0]  # METB3:n rivien 00-06 yläkorkeudet (m)
 const SAA_ALUE_MATKA := 600.0  # sääkorjaus lasketaan koko maalialueelle tällä matkalla ja alueen panoksella
 const SAA_ALUE_PANOS := 1
-const HEITIN_KORKEUS := 170.0  # heittimen korkeus merenpinnasta (m), 10 m:n tarkkuudella
+const SAA_ASEMA := 170.0  # sääaseman (ja heittimen) korkeus merenpinnasta (m), vain sanoman otsikkoon
 const RUUTI_NORMI := 21.0  # ruudin lämpötila (°C), jolle kantamat on laskettu
 const RUUTI_DV := 0.1  # lähtönopeuden muutos (m/s) astetta kohti: kylmä ruuti lyhentää
 const SAA_KENTAT := ["Sanoman rivi", "Tuulen suunta ampumasuuntaan (satoina)", "Sivutuuli (kn, + O / - V)",
@@ -3214,9 +3537,12 @@ const SAA_KENTAT := ["Sanoman rivi", "Tuulen suunta ampumasuuntaan (satoina)", "
 const SAA_RAJAT := [[0, 6], [0, 63], [-40, 40], [-40, 40], [850, 1150], [850, 1150], [-60, 60], [-99, 99], [-150, 150]]
 const SAA_VARA := [0, 1, 1, 1, 1, 1, 1, 3, 5]  # tarkistuksen hyväksymä poikkeama kentittäin
 const SAA_KYMMENYKSET := [4, 5, 6]  # kentät, joiden arvo on kymmenyksinä
-var _saa := {}  # voimassa oleva sanoma {ampuma, mdp, paine, ruuti, paiva, aika, rivit [[dd, ff, TTT, DDD]]}; tyhjä = ei
+var _saa := {}  # voimassa oleva sanoma {ampuma, paine, ruuti, paiva, aika, rivit [[dd, ff, TTT, DDD]]}; tyhjä = ei
 var _saa_arvot := [0, 0, 0, 0, 1000, 1000, 0, 0, 0]  # laskijan lomake
 var _saa_kentta := 0
+var _saa_laskettu := false  # lomake täytetty tässä tulitehtävässä: siihen voi palata ennen ensimmäistä komentoa
+var _saa_ohje := false  # laskennan ohjelomake avattu vihjenäppäimellä
+var _saa_virhe: Array = []  # miksi Enter ei hyväksynyt arvoa: näytetään lomakkeella kenttien alla
 var _saakorj := Vector2.ZERO  # tasolle kirjattu korjaus: x + oikealle (piirua), y + jatka (m)
 
 
@@ -3224,6 +3550,7 @@ var _saakorj := Vector2.ZERO  # tasolle kirjattu korjaus: x + oikealle (piirua),
 ## Sää muuttuu hitaasti: sanoma ja siitä alueelle ja panokselle laskettu korjaus ovat voimassa harjoituksen loppuun, joten
 ## seuraavassa tulitehtävässä korjaus otetaan suoraan käyttöön ilman uutta laskentaa.
 func _saa_uusi() -> void:
+	_saa_laskettu = false
 	if not (laskija and target_i > 0) or sulku():  # sulussa ei ole aikaa sääsanomaan
 		_saa = {}
 		_saakorj = Vector2.ZERO
@@ -3235,17 +3562,20 @@ func _saa_uusi() -> void:
 	_saakorj = Vector2.ZERO
 	var dd := rng.randi_range(0, 63)
 	var ff := rng.randi_range(8, 18)
-	var lampo := rng.randi_range(915, 975)  # 0,1 %: talvi-ilma on normaalia kylmempää ja tiheämpää
-	var tiheys := rng.randi_range(1030, 1100)
+	var lampo := rng.randi_range(985, 1035)  # 0,1 %: kesäilma, noin +11...+25 °C
+	var paine := rng.randi_range(970, 1035)
+	var tiheys := roundi(paine * 1000.0 / lampo)  # lämmin ilma on harvempaa
+	var ilma_c := roundi(lampo * 0.28815 - 273.15)
 	var rivit := []
 	for i in RIVIKORKEUDET.size():  # tuuli voimistuu ja kääntyy ylöspäin, ilma ohenee
 		rivit.append([posmod(dd + i + rng.randi_range(0, 1), 64), ff + i * 2 + rng.randi_range(0, 1), lampo - i * 2, tiheys - i * 3])
-	_saa = {"ampuma": _alue_ampuma(), "mdp": HEITIN_KORKEUS + rng.randi_range(-12, 12) * 10.0,
-		"paine": rng.randi_range(970, 1035), "ruuti": rng.randi_range(-25, 5), "paiva": rng.randi_range(1, 28),
+	_saa = {"ampuma": _alue_ampuma(), "paine": paine, "ruuti": ilma_c + rng.randi_range(0, 5), "paiva": rng.randi_range(1, 28),
 		"aika": rng.randi_range(40, 180), "rivit": rivit}
 	_saa_voimaan()
 	_saa_arvot = [0, 0, 0, 0, 1000, 1000, 0, 0, 0]
 	_saa_kentta = 0
+	_saa_virhe = []
+	_saa_ohje = false
 	_taso_vaihe = SAA
 
 
@@ -3283,11 +3613,6 @@ static func saa_komponentit(kulma: int) -> Vector2:
 	return Vector2(snappedf(sin(a), 0.01), snappedf(cos(a), 0.01))
 
 
-## Taulukko B: lämpötilan ja tiheyden korjaus (%) heittimen korkeuserolle sääasemaan (m, + heitin ylempänä).
-static func saa_korkeuskorjaus(dh: float) -> Vector2:
-	return Vector2(snappedf(-dh * 0.00226, 0.1), snappedf(-dh * 0.0097, 0.1))
-
-
 ## Taulukko D matkalle r: sivu (piirua / solmu), sitten matkakorjaus (m) yhtä solmua vastatuulta, 1 % lämpötilan ja
 ## 1 % tiheyden lisäystä sekä 1 m/s lähtönopeuden lisäystä kohti.
 static func saa_yksikot(r: float) -> Array:
@@ -3305,9 +3630,8 @@ func saa_oikeat() -> Array:
 	var komp := saa_komponentit(kulma)
 	var sivu := roundi(komp.x * float(r[1]))
 	var pituus := roundi(komp.y * float(r[1]))
-	var kork := saa_korkeuskorjaus(HEITIN_KORKEUS - float(_saa.mdp))
-	var lampo := int(r[2]) + roundi(kork.x * 10.0)
-	var tiheys := int(r[3]) + roundi(kork.y * 10.0)
+	var lampo := int(r[2])
+	var tiheys := int(r[3])
 	var dv := roundi((float(_saa.ruuti) - RUUTI_NORMI) * RUUTI_DV * 10.0)
 	var y := saa_yksikot(am.y)
 	var matka := roundf(pituus * y[1]) + roundf((lampo - 1000) / 10.0 * y[2]) + roundf((tiheys - 1000) / 10.0 * y[3]) \
@@ -3320,10 +3644,9 @@ func _ilma_siirto(r: float) -> float:
 	if _saa.is_empty():
 		return 0.0
 	var rivi: Array = _saa.rivit[saa_rivi()]
-	var kork := saa_korkeuskorjaus(HEITIN_KORKEUS - float(_saa.mdp))
 	var y := saa_yksikot(maxf(r, 50.0))
 	# Taulukon yksikkökorjaus on korjaus (vastakkainen vaikutukselle).
-	return -((float(rivi[2]) / 10.0 + kork.x - 100.0) * y[2] + (float(rivi[3]) / 10.0 + kork.y - 100.0) * y[3]
+	return -((float(rivi[2]) / 10.0 - 100.0) * y[2] + (float(rivi[3]) / 10.0 - 100.0) * y[3]
 		+ (float(_saa.ruuti) - RUUTI_NORMI) * RUUTI_DV * y[4])
 
 
@@ -3358,28 +3681,35 @@ func saa_vaikutus(i: int, v: int) -> String:
 
 
 ## Enter lomakkeella: seuraava kenttä, viimeisessä korjaus kirjataan tasolle ja siirrytään neulaan. Tutustumistasolla
-## laskenta opetetaan vaihe kerrallaan (saa_opastus): väärällä arvolla ei pääse eteenpäin, vaan oikea arvo kerrotaan.
+## väärällä arvolla ei pääse eteenpäin, vaan oikea arvo kerrotaan.
 ## Vaikealla virhe näkyy vasta iskemässä.
 func _saa_enter() -> void:
 	Sfx.play("sot_naksu", -8.0)
+	if _saa_ohje:
+		_saa_ohje = false
+		return
+	_saa_virhe = []
 	if not vaikea():
 		var oikea := saa_oikeat()
 		var tarkista := range(SAA_KENTAT.size()) if _saa_kentta == SAA_KENTAT.size() - 1 else [_saa_kentta]
 		for i: int in tarkista:  # viimeisessä kaikki: kohtia voi hypätä nuolilla
 			if absi(int(_saa_arvot[i]) - int(oikea[i])) > SAA_VARA[i]:
 				_saa_kentta = i
-				_narrate("Ei vielä. %s on %s: aseta se ja paina %s." % [String(SAA_KENTAT[i]).get_slice(" (", 0),
-					_saa_arvo_teksti(i, oikea[i]), Settings.cap("interact")], 8.0)
+				var nimi := String(SAA_KENTAT[i]).get_slice(" (", 0)
+				_saa_virhe = ["Ei vielä, vaihe %d/%d: %s" % [i + 1, SAA_KENTAT.size(), nimi],
+					"Lomakkeella on %s, oikea arvo on %s." % [_saa_arvo_teksti(i, _saa_arvot[i]), _saa_arvo_teksti(i, oikea[i])],
+					"Aseta se ja paina %s." % Settings.cap("interact")]
 				return
 	if _saa_kentta < SAA_KENTAT.size() - 1:
 		_saa_kentta += 1
 		return
 	_saakorj = Vector2(_saa_arvot[7], _saa_arvot[8])
-	_narrate("Sääkorjaus %s kirjattu tasolle." % saakorj_teksti(_saakorj), 8.0)
+	_saa_laskettu = true
+	_narrate("Sääkorjaus %s kirjattu tasolle: ampuma-arvot luetaan sinisen renkaan kohdalta." % saakorj_teksti(_saakorj), 8.0)
 	_taso_vaihe = NEULA
 
 
-## Tutustumistason ohje lomakkeen kohdalle i: mistä arvo luetaan ja miten se lasketaan, sanoman omilla luvuilla.
+## Ohjelomakkeen teksti kohdalle i: mistä arvo luetaan ja miten se lasketaan, sanoman omilla luvuilla.
 ## Aiempien kohtien luvut otetaan lomakkeelta.
 func saa_opastus(i: int) -> Array:
 	var am := saa_ampuma()
@@ -3387,7 +3717,6 @@ func saa_opastus(i: int) -> Array:
 	var m: Array = _saa.rivit[nro]
 	var suunta := int(am.x / 100.0)
 	var y := saa_yksikot(am.y)
-	var kork := saa_korkeuskorjaus(HEITIN_KORKEUS - float(_saa.mdp))
 	var rivit: Array
 	match i:
 		0:
@@ -3404,10 +3733,10 @@ func saa_opastus(i: int) -> Array:
 				"Plus on vastatuulta, miinus myötätuulta."]
 		4:
 			rivit = ["Rivin %02d toisen ryhmän alku %03d on lämpötila prosentteina: 9xx = 9x,x %%, 0xx = 10x,x %%." % [nro, int(m[2]) % 1000],
-				"Lisää heittimen ja sääaseman korkeuseron korjaus %+.1f." % kork.x]
+				"Aseta se lomakkeelle sellaisenaan."]
 		5:
 			rivit = ["Saman ryhmän loppu %03d on ilman tiheys prosentteina, luetaan samoin." % (int(m[3]) % 1000),
-				"Lisää korkeuseron korjaus %+.1f." % kork.y]
+				"Aseta se lomakkeelle sellaisenaan."]
 		6:
 			rivit = ["Ruuti on %+d °C ja taulukko on laadittu +21 °C:lle. Jokainen aste muuttaa lähtönopeutta" % _saa.ruuti,
 				"%.1f m/s: kylmempi ruuti hidastaa (miinus), lämpimämpi nopeuttaa (plus)." % RUUTI_DV]
@@ -3421,7 +3750,10 @@ func saa_opastus(i: int) -> Array:
 				osat.append("0" if v.begins_with("ei") else "%s%s" % ["+" if v.ends_with("lyhyemmälle") else "−", v.get_slice(" ", 1)])
 			rivit = ["Kumoa vaikutukset: \"lyhyemmälle\" lisätään, \"pidemmälle\" vähennetään.",
 				"Laske yhteen: %s metriä." % "  ".join(osat)]
-	return ["Vaihe %d/%d: %s" % [i + 1, SAA_KENTAT.size(), String(SAA_KENTAT[i]).get_slice(" (", 0)]] + rivit
+	var otsikko := "Vaihe %d/%d: %s" % [i + 1, SAA_KENTAT.size(), String(SAA_KENTAT[i]).get_slice(" (", 0)]
+	if not vaikea():
+		otsikko += ".  Oikea arvo: %s" % _saa_arvo_teksti(i, saa_oikeat()[i])
+	return [otsikko] + rivit
 
 
 func _saa_nakyvissa() -> bool:
@@ -3429,14 +3761,13 @@ func _saa_nakyvissa() -> bool:
 
 
 func _saa_rect(s: Vector2, k: float) -> Rect2:
-	var koko := Vector2(900, 520 if vaikea() else 610) * k
+	var koko := Vector2(900, 520) * k
 	return Rect2((s - koko) * 0.5, koko)
 
 
 ## METB3-sanoma ja taulukot vasemmalle, laskentalomake oikealle, tason päälle.
 func _draw_saa(s: Vector2, k: float) -> void:
 	var font := ThemeDB.fallback_font
-	var opetus := not vaikea()
 	var r := _saa_rect(s, k)
 	_view.draw_rect(r, Color(0.09, 0.11, 0.08))  # peittävä pohja: tason tietolaatikko ei kuulla tekstien läpi
 	MG.kentta(_view, r, k)
@@ -3444,54 +3775,72 @@ func _draw_saa(s: Vector2, k: float) -> void:
 	var y := saa_yksikot(am.y)
 	var vaalea := Color(0.95, 0.94, 0.86)
 	var khaki := Color(1.0, 0.88, 0.5)
-	var rivi := func(t: String, yy: float, koko: int, vari: Color, x := 22.0) -> void:
-		_view.draw_string(font, r.position + Vector2(x, yy) * k, t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(koko * k), vari)
-
-	if opetus:  # korostetaan se sanoman tai taulukon kohta, jota vaihe käyttää
-		var sanoma := Rect2(18, 84.0 + int(_saa_arvot[0]) * 18.0, 118, 18)
-		var komponentit := Rect2(18, 398, 380, 51)
-		var korostus: Array = [[Rect2(18, 249, 420, 17)], [sanoma, Rect2(18, 227, 420, 17)], [komponentit, sanoma],
-			[komponentit, sanoma], [sanoma, Rect2(18, 323, 420, 17)], [sanoma, Rect2(18, 323, 420, 17)],
-			[Rect2(18, 227, 420, 17), Rect2(18, 340, 420, 17)], [Rect2(18, 266, 420, 17)], [Rect2(18, 266, 420, 51)]][_saa_kentta]
-		for q: Rect2 in korostus:
-			_view.draw_rect(Rect2(r.position + q.position * k, q.size * k), Color(0.35, 0.75, 1.0, 0.25))
-		var ohje := saa_opastus(_saa_kentta)
-		_view.draw_rect(Rect2(r.position + Vector2(16, 512) * k, Vector2(868, 80) * k), Color(0.35, 0.75, 1.0, 0.18))
-		for i in ohje.size():
-			rivi.call(ohje[i], 532.0 + i * 24.0, 15, khaki if i == 0 else vaalea, 28.0)
-
+	# Korostus merkki tarkkuudella (MIL-STD-1472: kriittinen tieto erottuu muusta): vain ne numerot, joista vaiheen arvo
+	# luetaan. osat = [Vector2i(ensimmäinen merkki, merkkien määrä)].
+	var rivi := func(t: String, yy: float, koko: int, vari: Color, x := 22.0, osat: Array = []) -> void:
+		var fk := int(koko * k)
+		var alku := r.position + Vector2(x, yy) * k
+		for o: Vector2i in osat:
+			var vasen := font.get_string_size(t.substr(0, o.x), HORIZONTAL_ALIGNMENT_LEFT, -1, fk).x
+			var leveys := font.get_string_size(t.substr(o.x, o.y), HORIZONTAL_ALIGNMENT_LEFT, -1, fk).x
+			_view.draw_rect(Rect2(alku + Vector2(vasen - k, -fk), Vector2(leveys + 2.0 * k, fk * 1.25)), Color(0.15, 0.55, 1.0, 0.7))
+		_view.draw_string(font, alku, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fk, vari)
+	# Osan paikka tekstissä: arvo, joka alkaa merkkijonon "ennen" jälkeen.
+	var osa := func(t: String, ennen: String, arvo: String) -> Vector2i:
+		return Vector2i(t.find(ennen + arvo) + ennen.length(), arvo.length())
+	var v := _saa_kentta
 	rivi.call("SÄÄSANOMA", 32.0, 20, khaki)
 	# Octantti 3 = pohjoinen leveys, itäinen pituus 0-90°; 642277 = 64,2° N 27,7° E.
 	rivi.call("METB33 642277", 58.0, 16, vaalea)
-	rivi.call("%02d%03d0 %03d%03d" % [_saa.paiva, _saa.aika, int(_saa.mdp / 10.0), int(_saa.paine) % 1000], 76.0, 16, vaalea)
+	rivi.call("%02d%03d0 %03d%03d" % [_saa.paiva, _saa.aika, int(SAA_ASEMA / 10.0), int(_saa.paine) % 1000], 76.0, 16, vaalea)
+	# Sanoman rivin ZZddff TTTDDD kentät ja missä vaiheessa kutakin tarvitaan.
+	var kentat := [["ZZ rivi", Vector2i(0, 2), [0]], ["dd suunta (satoina)", Vector2i(2, 2), [1]],
+		["ff nopeus (kn)", Vector2i(4, 2), [2, 3]], ["TTT lämpötila (%)", Vector2i(7, 3), [4]], ["DDD tiheys (%)", Vector2i(10, 3), [5]]]
+	var luettava: Array = []
+	for i in kentat.size():
+		var nyt: bool = v in kentat[i][2]
+		if nyt:
+			luettava.append(kentat[i][1])
+		var selite := String(kentat[i][0])
+		rivi.call(selite, 98.0 + i * 18.0, 13, khaki if nyt else vaalea, 170.0, [Vector2i(0, selite.length())] if nyt else [])
 	for i in _saa.rivit.size():
 		var m: Array = _saa.rivit[i]
-		rivi.call("%02d%02d%02d %03d%03d" % [i, m[0], m[1], int(m[2]) % 1000, int(m[3]) % 1000], 98.0 + i * 18.0, 16, vaalea)
-	rivi.call("rivi, suunta (satoina),", 98.0, 12, khaki, 150.0)
-	rivi.call("nopeus kn; lämpötila", 114.0, 12, khaki, 150.0)
-	rivi.call("ja tiheys % normaalista", 130.0, 12, khaki, 150.0)
-	rivi.call("(ensimmäinen 1 pois).", 146.0, 12, khaki, 150.0)
-	rivi.call("Otsikko: asema %d m," % int(_saa.mdp), 170.0, 12, khaki, 150.0)
-	rivi.call("paine %.1f %%." % (_saa.paine / 10.0), 186.0, 12, khaki, 150.0)
-	rivi.call("Normaali = standardi-ilmakehä: +15 °C ja 1013,25 hPa merenpinnalla.", 222.0, 12, khaki)
-
-	var dh := HEITIN_KORKEUS - float(_saa.mdp)
-	var kork := saa_korkeuskorjaus(dh)
-	rivi.call("Heitin %d m, ruuti %+d °C.  Ampumasuunta %02d (NATO), matka %d m." % [int(HEITIN_KORKEUS), _saa.ruuti,
-		int(am.x / 100.0), int(am.y)], 240.0, 13, khaki)
-	rivi.call("Ampumataulukko, panos %d, %d m:  sanoman rivi %02d" % [SAA_ALUE_PANOS, int(am.y), saa_rivi()], 262.0, 13, vaalea)
-	rivi.call("1 kn sivutuuli: %.2f piirua.  1 kn vastatuuli: %.2f m lyhyemmälle." % [y[0], y[1]], 279.0, 13, vaalea)
-	rivi.call("+1 %% lämpötila: %.2f m pidemmälle.  +1 %% tiheys: %.2f m lyhyemmälle." % [-y[2], y[3]], 296.0, 13, vaalea)
-	rivi.call("+1 m/s DV: %.1f m pidemmälle.  Alle normaalin: päinvastoin." % -y[4], 313.0, 13, vaalea)
-	rivi.call("Korkeusero %+d m:  lämpötila %+.1f, tiheys %+.1f" % [int(dh), kork.x, kork.y], 336.0, 13, vaalea)
-	rivi.call("Ruuti: DV %.1f m/s / aste alle tai yli +21 °C" % RUUTI_DV, 353.0, 13, vaalea)
-	rivi.call("Tuulen suunta ampumasuuntaan = sanoma - ampuma (+64).", 376.0, 13, khaki)
-	rivi.call("1 kn tuuli, sivu / pituus (+ O, + vasta):", 393.0, 13, khaki)
+		rivi.call("%02d%02d%02d %03d%03d" % [i, m[0], m[1], int(m[2]) % 1000, int(m[3]) % 1000], 98.0 + i * 18.0, 16, vaalea,
+			22.0, luettava if i == int(_saa_arvot[0]) else [])
+	# Sanoman alla lähtötiedot ja ampumataulukko sarakkeina: suure, luku ja vaikutuksen suunta omissa paikoissaan.
+	var viiva := func(yy: float) -> void:
+		_view.draw_line(r.position + Vector2(20, yy) * k, r.position + Vector2(440, yy) * k, Color(khaki, 0.35), maxf(1.0, k))
+	var solu := func(teksti: String, yy: float, x: float, valittu: bool, koko := 15) -> void:
+		rivi.call(teksti, yy, koko, vaalea, x, [Vector2i(0, teksti.length())] if valittu else [])
+	viiva.call(226.0)
+	for tieto: Array in [["Ampumasuunta", "%02d" % int(am.x / 100.0), 246.0, 22.0, v == 1], ["Matka", "%d m" % int(am.y), 246.0, 240.0, v == 0],
+			["Ruuti", "%+d °C" % _saa.ruuti, 266.0, 22.0, v == 6], ["Sanoman rivi", "%02d" % saa_rivi(), 266.0, 240.0, v == 0]]:
+		rivi.call(tieto[0], tieto[2], 14, vaalea, tieto[3])
+		solu.call(tieto[1], tieto[2], tieto[3] + 130.0, tieto[4], 16)
+	viiva.call(276.0)
+	rivi.call("AMPUMATAULUKKO, panos %d, %d m" % [SAA_ALUE_PANOS, int(am.y)], 294.0, 13, khaki)
+	var taulu := [["Sivutuuli 1 kn", "%.2f" % y[0], "piirua", v == 7],
+		["Vastatuuli 1 kn", "%.2f" % y[1], "m lyhyemmälle", v == 8],
+		["Lämpötila +1 %", "%.2f" % -y[2], "m pidemmälle", v == 8],
+		["Tiheys +1 %", "%.2f" % y[3], "m lyhyemmälle", v == 8],
+		["Lähtönopeus DV +1 m/s", "%.1f" % -y[4], "m pidemmälle", v == 8],
+		["Ruuti 1 °C yli +21 °C", "+%.1f" % RUUTI_DV, "m/s DV (alle: −)", v == 6]]
+	for i in taulu.size():
+		var yy := 313.0 + i * 18.0
+		rivi.call(taulu[i][0], yy, 14, vaalea)
+		solu.call(taulu[i][1], yy, 225.0, taulu[i][3])
+		rivi.call(taulu[i][2], yy, 14, vaalea, 290.0)
+	viiva.call(411.0)
+	rivi.call("1 kn tuuli, sivu / pituus (+ O, + vasta):", 429.0, 13, khaki)
 	var oma := posmod(int(_saa.rivit[_saa_arvot[0]][0]) - int(am.x / 100.0), 64)
 	for i in 6:  # taulukon rivit lomakkeelle merkityn suunnan ympäriltä
 		var kulma := posmod((_saa_arvot[1] if _saa_kentta > 1 else oma) - 2 + i, 64)
 		var komp := saa_komponentit(kulma)
-		rivi.call("%02d   %+.2f / %+.2f" % [kulma, komp.x, komp.y], 411.0 + (i % 3) * 17.0, 13, vaalea, 22.0 if i < 3 else 200.0)
+		var t := "%02d   %+.2f / %+.2f" % [kulma, komp.x, komp.y]
+		var osat: Array = []
+		if (v == 2 or v == 3) and kulma == int(_saa_arvot[1]):
+			osat = [osa.call(t, "   ", "%+.2f" % komp.x) if v == 2 else osa.call(t, "/ ", "%+.2f" % komp.y)]
+		rivi.call(t, 448.0 + (i % 3) * 17.0, 14, vaalea, 22.0 if i < 3 else 200.0, osat)
 
 	rivi.call("LASKENTA (DA 2601-1)", 32.0, 16, khaki, 470.0)
 	for i in SAA_KENTAT.size():
@@ -3501,8 +3850,40 @@ func _draw_saa(s: Vector2, k: float) -> void:
 		rivi.call(String(SAA_KENTAT[i]), yy, 15, vaalea, 470.0)
 		rivi.call(_saa_arvo_teksti(i, _saa_arvot[i]), yy, 18, khaki, 815.0)
 		rivi.call(saa_vaikutus(i, _saa_arvot[i]), yy + 15.0, 12, khaki, 470.0)
-	rivi.call("%s rivi lomakkeella   %s arvo (%s nopea)   %s seuraava" % [Settings.pair("forward", "back"),
-		Settings.pair("left", "right"), Settings.cap("sprint"), Settings.cap("interact")], 500.0, 13, vaalea)
+	rivi.call("%s rivi lomakkeella   %s arvo (%s nopea)   %s %s%s" % [Settings.pair("forward", "back"),
+		Settings.pair("left", "right"), Settings.cap("sprint"), Settings.cap("interact"),
+		"hyväksy korjaukset" if _saa_kentta == SAA_KENTAT.size() - 1 else "seuraava",
+		"   %s ohjeet" % Settings.cap("hint")], 500.0, 13, vaalea)
+	if not _saa_virhe.is_empty():
+		_view.draw_rect(Rect2(r.position + Vector2(462, 424) * k, Vector2(422, 60) * k), Color(1.0, 0.3, 0.2, 0.35))
+		for i in _saa_virhe.size():
+			rivi.call(_saa_virhe[i], 440.0 + i * 18.0, 13, khaki if i == 0 else vaalea, 470.0)
+
+
+## Laskennan ohjelomake sääsanoman päälle: kursorin kohdan ohje ja sanoman lukuohje (vihjenäppäin).
+func _draw_saa_ohje(s: Vector2, k: float) -> void:
+	var koko := Vector2(900, 350) * k
+	var r := Rect2((s - koko) * 0.5, koko)
+	_view.draw_rect(r, Color(0.09, 0.11, 0.08))
+	MG.kentta(_view, r, k)
+	var vaalea := Color(0.95, 0.94, 0.86)
+	var khaki := Color(1.0, 0.88, 0.5)
+	var rivi := func(t: String, yy: float, koko_t: int, vari: Color) -> void:
+		_view.draw_string(ThemeDB.fallback_font, r.position + Vector2(28, yy) * k, t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(koko_t * k), vari)
+	rivi.call("LASKENNAN OHJE", 34.0, 20, khaki)
+	_view.draw_rect(Rect2(r.position + Vector2(16, 50) * k, Vector2(868, 82) * k), Color(0.35, 0.75, 1.0, 0.18))
+	var ohje := saa_opastus(_saa_kentta)
+	for i in ohje.size():
+		rivi.call(ohje[i], 71.0 + i * 24.0, 15, khaki if i == 0 else vaalea)
+	rivi.call("Sanoman lukeminen", 162.0, 15, khaki)
+	var luku := ["Rivi, esim. 011016 928028: rivi 01, tuulen suunta 10, nopeus 16 kn, lämpötila 92,8 %, tiheys 102,8 %.",
+		"Suunta on satoina NATO-piiruina (täysi kierros 64), mistä tuulee: 00 pohjoinen, 16 itä, 32 etelä, 48 länsi.",
+		"Lämpötila ja tiheys ovat prosentteja normaalista; satojen ykkönen on jätetty pois (028 = 102,8 %).",
+		"Normaali = standardi-ilmakehä: +15 °C ja 1013,25 hPa merenpinnalla.",
+		"Otsikon toinen rivi: päivä ja kellonaika, sääaseman korkeus %d m ja ilmanpaine %.1f %%." % [int(SAA_ASEMA), _saa.paine / 10.0]]
+	for i in luku.size():
+		rivi.call(luku[i], 186.0 + i * 24.0, 14, vaalea)
+	rivi.call("%s tai %s sulje" % [Settings.cap("hint"), Settings.cap("interact")], 330.0, 13, vaalea)
 
 
 # --- Johtaja: komennot ------------------------------------------------------------------------------------------
@@ -3655,6 +4036,8 @@ func _step_world(delta: float) -> void:
 			tilt *= exp(-2.0 * delta)  # heitin asettuu itsekseen (puoliintuu alle 0,4 s): kuplista ei tehdä numeroa
 	if phase in ["kasky", "suuntaus", "ammunta", "havainto"] and not (phase == "ammunta" and isku()):
 		_tt += delta
+		if _saa_nakyvissa():
+			_saa_aika += delta
 	if _laying and role == "johtaja":
 		_lay_t += delta
 		var k := clampf(_lay_t / 3.0, 0.0, 1.0)
@@ -5409,11 +5792,14 @@ func _end_target(out: bool) -> void:
 	if role == "johtaja":
 		var adj := _haarukka if _hit else mini(_shots, MAX_SHOTS)  # haarukointiin käytetyt laukaukset (tehoammunta ei ole virhe)
 		var fallen: float = float(fallen_count(target_i)) / _jokot[target_i].size()
-		var pts := 100.0 - 15.0 * maxf(0.0, adj - 2.0) - 6.0 * _order_err - 0.4 * maxf(0.0, _tt - t.par) - (25.0 if out else 0.0) \
-			- 20.0 * maxf(0.0, 0.6 - fallen)
+		var yli := maxf(0.0, _tt - t.par - minf(_saa_aika, SAA_AIKA))
+		var sakko := minf(0.4 * yli, LASKIJAN_AIKASAKKO) if laskija else 0.4 * yli
+		var tarkkuus := 100.0 - 15.0 * maxf(0.0, adj - 2.0) - 6.0 * _order_err - (25.0 if out else 0.0) - 20.0 * maxf(0.0, 0.6 - fallen)
+		var pts := tarkkuus - sakko
 		if sulku():
 			pts = _sulku.pisteet() - 6.0 * _order_err
-		_results.append({"shots": _shots, "time": _tt, "pts": clampf(pts, 0.0, 100.0), "out": out, "fallen": fallen_count(target_i), "of": _jokot[target_i].size()})
+		_results.append({"shots": _shots, "time": _tt, "pts": clampf(pts, 0.0, 100.0), "out": out, "fallen": fallen_count(target_i), "of": _jokot[target_i].size(),
+			"yli": 0.0 if sulku() else yli, "tarkka": not sulku() and _hit and tarkkuus >= 85.0 and fallen >= 0.6})
 	else:
 		_results.append({"shots": _shots, "time": _tt, "pts": 0.0, "out": out, "fallen": fallen_count(target_i), "of": _jokot[target_i].size()})
 	_diag("KRH maali %d valmis: laukauksia %d, aika %.0f s, järjestysvirheitä %d%s" % [target_i + 1, _shots, _tt, _order_err, ", ammukset loppu" if out else ""])
@@ -5502,7 +5888,7 @@ func _finish(quit: bool) -> void:
 
 # --- Ruotu: harjoituksen johto puhuttaa ryhmän -------------------------------------------------------------------
 ## Jokaisen tulitehtävän jälkeen ryhmä menee riviin ja vääpeli sanoo sanottavansa; kolmannen jälkeen loppuruotu, jossa
-## hyvin mennyt harjoitus palkitaan mitalilla (johtamisesta tai suuntaamisesta) ja huono päättyy huutoon. Ennen tässä
+## hyvin mennyt harjoitus palkitaan mitalilla (laskemisesta, johtamisesta tai suuntaamisesta) ja huono päättyy huutoon. Ennen tässä
 ## oli kiikarinäkymä seuraavaan maaliin, mutta ampuma-alueen kyltti osui näkölinjalle eikä maalia näkynyt.
 ## Rivi on maavallin (r 3,3 m) takana avoimella kankaalla: maa on tasainen (kumpareet ovat sivuilla ja kauempana),
 ## lähin puu on 14 m:n päässä ja aukio on toisella puolella (-9, 9). Hahmojen etusuunta on -Z, joten rivi
@@ -5517,11 +5903,18 @@ const MITALI_RAJA := "Hyvä"  # tästä arvosanasta ylöspäin mitali, muuten hu
 const MITALI_AT := Vector3(-0.085, 0.052, -0.016)
 const MITALI_GAP := 0.85  # vääpeli ylettyy kiinnittämään mitalin tältä etäisyydeltä
 var _ruotu_id := 0
-var _mitali := ""  # "johtaminen" tai "suuntaus", kun mitali on annettu
+var _mitali := ""  # "laskenta", "johtaminen" tai "suuntaus", kun mitali on annettu
+
+
+## Pelaajan oma hahmo: laskijana pelaaja antaa komennot johtajan vaiheissa (role), mutta hahmo on laskija.
+func _oma() -> String:
+	return "laskija" if laskija else role
 
 
 ## Rivin järjestys vasemmalta oikealle: pelaaja oikeaan reunaan, jotta vääpeli päätyy loppuruodussa hänen eteensä.
 func _ruotu_order() -> Array:
+	if laskija:
+		return ["ammusmies", "lataaja", "suuntaaja", "johtaja", "laskija"]
 	var other := "johtaja" if role == "suuntaaja" else "suuntaaja"
 	return ["laskija", "ammusmies", "lataaja", other, role]
 
@@ -5609,7 +6002,10 @@ func _start_ruotu() -> void:
 	var res: Dictionary = _results[-1] if not _results.is_empty() else {}
 	var kaatui := int(res.get("fallen", 0))
 	var line := ""
-	if pts >= 75.0:
+	if laskija and res.get("tarkka", false) and float(res.get("yli", 0.0)) >= 5.0:  # arvot kohdallaan, vain aika venyi
+		line = "Tulitehtävä %d suoritettu. Kaatui %d/%d. Ampuma-arvot olivat tarkat! Aikaa meni %d s yli, joten ensi kerralla ripeämmin." % [
+			target_i, kaatui, int(res.get("of", JOKOT.size())), int(res.yli)]
+	elif pts >= 75.0:
 		line = "Tulitehtävä %d suoritettu. Kaatui %d/%d. Noin se tehdään, pojat." % [target_i, kaatui, int(res.get("of", JOKOT.size()))]
 	elif pts >= 45.0:
 		line = "Tulitehtävä %d suoritettu. Kaatui %d/%d. Menee, mutta ei kehuta vielä." % [target_i, kaatui, int(res.get("of", JOKOT.size()))]
@@ -5662,7 +6058,7 @@ func _start_loppuruotu() -> void:
 ## Vääpeli astuu rivin eteen pelaajan kohdalle, kasvot pelaajaan.
 func _valvoja_pelaajan_eteen(gap := 1.9) -> void:
 	var v: Node3D = _people.get("valvoja")
-	var me: Node3D = _people.get(role)
+	var me: Node3D = _people.get(_oma())
 	if v == null or me == null:
 		return
 	v.position = me.position + Vector3(0, 0, gap)
@@ -5671,9 +6067,9 @@ func _valvoja_pelaajan_eteen(gap := 1.9) -> void:
 
 
 func _mitali_seremonia(id: int) -> void:
-	_mitali = "johtaminen" if role == "johtaja" else "suuntaus"
+	_mitali = {"laskija": "laskenta", "johtaja": "johtaminen"}.get(_oma(), "suuntaus")
 	_say("valvoja", "Reserviläinen! Kertausharjoitus %s. Mitali %s." % [grade().to_lower(),
-		"heittimen johtamisesta" if role == "johtaja" else "heittimen suuntaamisesta"], 6.0)
+		{"laskija": "ampuma-arvojen laskemisesta", "johtaja": "heittimen johtamisesta"}.get(_oma(), "heittimen suuntaamisesta")], 6.0)
 	_after(1.8, func() -> void:
 		if id != _ruotu_id:
 			return
@@ -5714,7 +6110,7 @@ func _huuti(id: int) -> void:
 			_shake = 0.9
 			Sfx.play("sot_pilli", -9.0, 1.0 + 0.04 * i)
 			_sylki()
-			var me: Node3D = _people.get(role)
+			var me: Node3D = _people.get(_oma())
 			if me != null and i > 0:
 				me.restart("Hit_Head", 0.08)  # pää nytkähtää joka huudosta (ensimmäisellä vielä ryhdissä)
 			_after(0.9, func() -> void:
@@ -5723,7 +6119,7 @@ func _huuti(id: int) -> void:
 	_after(0.2 + huudot.size() * 2.1 + 1.6, func() -> void:
 		if id != _ruotu_id:
 			return
-		var me: Node3D = _people.get(role)
+		var me: Node3D = _people.get(_oma())
 		if me != null:
 			me.play("Idle", 0.3)
 		_set_cam("ruotu_lahi")
@@ -5736,7 +6132,7 @@ func _huuti(id: int) -> void:
 ## Sylkipisarat vääpelin suusta pelaajaa kohti (pienet vaaleat pilvet, lyhyt elinikä).
 func _sylki() -> void:
 	var v: Node3D = _people.get("valvoja")
-	var me: Node3D = _people.get(role)
+	var me: Node3D = _people.get(_oma())
 	if v == null or me == null:
 		return
 	var mouth := v.to_global(v.bone_position("Head")) + Vector3(0, 0.02, 0)
@@ -5750,7 +6146,7 @@ func _sylki() -> void:
 ## rintarangan luuhun ja suoristetaan samalla tavalla kuin maastopuvun rintataskut (Looks._align_chest), jotta se
 ## pysyy rinnan pinnalla eikä käänny luun lepoasennon mukana.
 func _kiinnita_mitali() -> void:
-	var me: Node3D = _people.get(role)
+	var me: Node3D = _people.get(_oma())
 	if me == null or me.has_meta("mitali"):
 		return
 	var root := Node3D.new()
@@ -5823,7 +6219,7 @@ func _ruotu_paa(r: String) -> Vector3:
 
 ## Pelaajan ja vääpelin pään välinen kohta (lähikuvan katsepiste).
 func _ruotu_parin_keskus() -> Vector3:
-	var me: Node3D = _people.get(role)
+	var me: Node3D = _people.get(_oma())
 	var v: Node3D = _people.get("valvoja")
 	if me == null or v == null:
 		return _ruotu_keskus()
@@ -5833,7 +6229,7 @@ func _ruotu_parin_keskus() -> Vector3:
 ## Vain päät ja hartiat: kahden kuva rajautuu tiukaksi, jolloin rivin muut (pelaajan takana) jäävät kuvan ulkopuolelle.
 func _ruotu_parin_pisteet() -> Array:
 	var pts: Array = []
-	for r: String in [role, "valvoja"]:
+	for r: String in [_oma(), "valvoja"]:
 		var ch: Node3D = _people.get(r)
 		if ch == null:
 			continue
@@ -5844,7 +6240,7 @@ func _ruotu_parin_pisteet() -> Array:
 
 ## Mitalin keskipiste maailmassa (kameran rajaus ja testi).
 func _mitali_pos() -> Vector3:
-	var me: Node3D = _people.get(role)
+	var me: Node3D = _people.get(_oma())
 	if me == null or not me.has_meta("mitali"):
 		return Vector3.ZERO
 	return ((me.get_meta("mitali") as Node3D).get_child(0) as Node3D).to_global(MITALI_AT)
@@ -5868,7 +6264,7 @@ func _set_cam(mode: String) -> void:
 		"ruotu_lahi":  # pelaaja ja vääpeli kahden kuvassa: kamera rivin jatkeelta, jolloin muu rivi jää pelaajan taakse
 			_fit(Vector3(1.0, 0.16, 0.06), _ruotu_parin_keskus(), _ruotu_parin_pisteet(), 0.86, 38.0, true)
 		"huuti":  # olan yli: vääpelin pää etualalla oikealla, pelaajan kasvot keskellä
-			var mh := _ruotu_paa(role)
+			var mh := _ruotu_paa(_oma())
 			var vh := _ruotu_paa("valvoja")
 			var taakse := (vh - mh).normalized()
 			var sivu := taakse.cross(Vector3.UP).normalized()
@@ -5903,6 +6299,10 @@ func _set_cam(mode: String) -> void:
 					continue
 				pts.append(n.global_position)
 				pts.append(n.global_position + Vector3(0, 2.2, 0))
+			for aj: Dictionary in _props[target_i].ajoneuvot:  # hyökkäyksen panssarit mukaan kuvaan
+				if aj.has("vaunu") and (aj.n as Node3D).global_position.distance_to(tp) < 32.0:
+					pts.append((aj.n as Node3D).global_position)
+					pts.append((aj.n as Node3D).global_position + Vector3(0, 2.2, 0))
 			if sulku():
 				pts.append(tp)
 			var osumat := _series.map(func(sr: Array) -> Vector3: return sr[0])
@@ -6212,6 +6612,10 @@ func _update_cam(delta: float) -> void:
 
 # --- Ruutu ----------------------------------------------------------------------------------------------------
 
+func _takaisin_ohje(minne := "takaisin") -> String:
+	return "%s %s   " % [Settings.cap("takaisin"), minne] if voi_palata() else ""
+
+
 func _update_hint() -> void:
 	var quit := "Esc tauko" if esc_tauko else "Esc lopeta"
 	var t := ""
@@ -6221,13 +6625,13 @@ func _update_hint() -> void:
 		"taso":
 			t = "%s valitse   %s vahvista vaikeustaso   %s" % [Settings.pair("left", "right"), Settings.cap("interact"), quit]
 		"menetelma":
-			t = "%s valitse   %s vahvista menetelmä   %s" % [Settings.pair("left", "right"), Settings.cap("interact"), quit]
+			t = "%s valitse   %s vahvista menetelmä   %s takaisin   %s" % [Settings.pair("left", "right"), Settings.cap("interact"), Settings.cap("takaisin"), quit]
 		"rooli":
-			t = "%s valitse   %s vahvista rooli   %s" % [Settings.pair("left", "right"), Settings.cap("interact"), quit]
+			t = "%s valitse   %s vahvista rooli   %s takaisin   %s" % [Settings.pair("left", "right"), Settings.cap("interact"), Settings.cap("takaisin"), quit]
 		"pystytys":
-			t = "%s ohita   %s" % [Settings.cap("interact"), quit]
+			t = "%s ohita   %s%s" % [Settings.cap("interact"), _takaisin_ohje("roolin valintaan"), quit]
 		"havainto_info":
-			t = "%s komentoon   %s" % [Settings.cap("interact"), quit]
+			t = "%s komentoon   %s%s" % [Settings.cap("interact"), _takaisin_ohje("roolin valintaan"), quit]
 		"kasky", "havainto", "ammunta":
 			if role == "johtaja":
 				if _kiikari_hold:
@@ -6235,12 +6639,12 @@ func _update_hint() -> void:
 						"" if koord() else Settings.cap("fingers") + (" piirukiikari   " if _sormet else " sormet   "),
 						Settings.cap("hint") + " vihje   " if vaikea() else "", quit]
 				else:
-					t = "" if kirja_auki() else "%s %s   %s" % [Settings.cap("jump"), "TJ" if koord() else "kiikari", quit]
+					t = _takaisin_ohje() if kirja_auki() else "%s %s   %s" % [Settings.cap("jump"), "TJ" if koord() else "kiikari", quit]
 			else:
 				t = "%s toista komento   %s" % [Settings.cap("interact"), quit]
 		"suuntaus":
 			t = ["←→ sivu  ↑↓ koro   %s nopea   %s seuraava   %s", "←→ käännä putkea   %s nopea   %s seuraava   %s", "kupla keskelle: ↑↓ koro  ←→ sivu   %s nopea   %s VALMIS   %s"][_lay_step] % [
-				Settings.cap("sprint"), Settings.cap("interact"), quit]
+				Settings.cap("sprint"), Settings.cap("interact"), _takaisin_ohje() + quit]
 		"cutscene", "ruotu", "loppuruotu":
 			t = "%s / Esc ohita" % Settings.cap("interact")
 		"tulos", "rike":
@@ -6291,6 +6695,8 @@ func _draw_ui() -> void:
 				if not kosketus:
 					_draw_kirjanappi(k)  # kapealla ruudulla sääsanoman taakse
 				_draw_saa(s, k)
+				if _saa_ohje:
+					_draw_saa_ohje(s, k)
 		else:
 			_draw_kirja(s, k)
 	if kirjanappi_kaytossa():
@@ -6451,7 +6857,7 @@ var _bubble_rects: Array = []
 
 
 func _speaker(r: String) -> String:
-	if r == role:
+	if r == _oma():
 		return "Sinä"
 	return NPC_NAMES.get(r, r)
 
@@ -6957,21 +7363,19 @@ func _draw_taso(s: Vector2, k: float, sisalto := false) -> void:
 	_view.draw_string(font, luku + Vector2(-28 * k, 6 * k), suunta_text(roundf(_varsi)), HORIZONTAL_ALIGNMENT_CENTER, 56 * k, int(12 * k), musta)
 	# Viivain: suora osa pohjasta varren suuntaan. Panosten koroasteikot peräkkäin viivainta pitkin kunkin kantama-alueella:
 	# panos 0 lähimpänä, sitten 1, 2...; parilliset vasemmassa, parittomat oikeassa laidassa, jolloin vierekkäiset
-	# limittyvät. Matka luetaan keskiviivalta (neula), koro valitun panoksen asteikosta.
+	# limittyvät. Panoksen 0 asteikko (200–750 m) ulottuu panoksen 2 alun rinnalle, joten 2 on sen sisäpuolella. Matka luetaan keskiviivalta (neula), koro valitun panoksen asteikosta.
 	var pituus := 960.0 * ppm  # paperin sisällä
 	var sarake := 30.0 * k
-	var leveys := sarake * 2.0 + 8.0 * k
+	var leveys := sarake * 3.0 + 10.0 * k
 	_view.draw_colored_polygon(PackedVector2Array([c + normaali * leveys, c + normaali * leveys + suunta * pituus,
 		c + suunta * pituus, c]), Color(1.0, 1.0, 1.0, 0.65))
-	_view.draw_colored_polygon(PackedVector2Array([c, c + suunta * range_of(E_MAX, 0) * ppm,
-		c - normaali * (sarake + 4.0 * k) + suunta * range_of(E_MAX, 0) * ppm, c - normaali * (sarake + 4.0 * k)]), Color(1.0, 1.0, 1.0, 0.65))
 	_view.draw_line(c, c + suunta * pituus, kehys, 2.0 if mittari else 1.5)
 	_view.draw_line(c + normaali * leveys, c + normaali * leveys + suunta * pituus, Color(kehys, 0.6), 1.0)
 	for pn in PANOS_MAX + 1:
 		var oikea := pn % 2 == 1
 		var x0 := (leveys - sarake - 2.0 * k) if oikea else 2.0 * k
-		if pn == 0:  # panoksen 0 asteikko (200–750 m) menisi panoksen 2 päälle: keskiviivan toiselle puolelle
-			x0 = -sarake - 2.0 * k
+		if pn == 2:
+			x0 += sarake + 2.0 * k
 		var alku := range_of(E_MIN, pn) * ppm
 		var loppu := minf(range_of(E_MAX, pn) * ppm, pituus)
 		if alku >= pituus:
@@ -6998,7 +7402,7 @@ func _draw_taso(s: Vector2, k: float, sisalto := false) -> void:
 		var otsake := c + suunta * maxf(alku - 12.0 * k, 4.0 * k) + normaali * (x0 + sarake * 0.35)
 		_view.draw_string(font, otsake + Vector2(-4, 4) * k, "P%d" % pn, HORIZONTAL_ALIGNMENT_LEFT, -1, int(10 * k),
 			musta)
-	# Lukuikkuna neulan kohdalla: valitun panoksen koro (tai ei kanna).
+	# Lukuikkuna lukupisteen (neula tai sääkorjattu kohta) kohdalla: valitun panoksen koro (tai ei kanna).
 	if mittari:
 		var dm := _varren_matka()
 		var lukema := "ei kanna"
@@ -7075,8 +7479,7 @@ func _draw_taso(s: Vector2, k: float, sisalto := false) -> void:
 		_view.draw_arc(n, 12.0 * k, 0, TAU, 24, Color(0.85, 0.1, 0.1, 0.5 + 0.4 * sin(_t * 6.0)), 2.0)
 	_draw_neula(n, k, _taso_vaihe != NEULA, neula_vari)
 	if not _saa.is_empty() and _taso_vaihe != SAA:  # neulan piste siirrettynä sääkorjauksen verran: tästä arvot
-		var sm := taso_sivu_matka(_neula)
-		var sp: Vector2 = ruutu.call(taso_piste(sm.x + _saakorj.x, sm.y + _saakorj.y))
+		var sp: Vector2 = ruutu.call(_lukupiste())
 		var sininen := Color(0.1, 0.3, 0.75)
 		_view.draw_line(n, sp, sininen, 1.5)
 		_view.draw_arc(sp, 5.0 * k, 0, TAU, 16, sininen, 1.5)
@@ -7402,6 +7805,8 @@ func _draw_result(s: Vector2, k: float) -> void:
 		var res: Dictionary = _results[i]
 		var line := "Maali %d (%s): %d laukausta, kaatui %d/%d, %d s%s" % [i + 1, TARGETS[i].id, res.shots, int(res.get("fallen", 0)), int(res.get("of", JOKOT.size())),
 			int(res.time), ", " + res.loppu if res.loppu != "" else ""]
+		if laskija and float(res.get("yli", 0.0)) >= 5.0:
+			line += " (%d s yli)" % int(res.yli)
 		if role == "johtaja":
 			line += ", %d p" % int(res.pts)
 		_view.draw_string(font, Vector2(r.position.x + 30 * k, y), line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(18 * k), Color(0.95, 0.94, 0.88))
@@ -7422,5 +7827,5 @@ func _draw_result(s: Vector2, k: float) -> void:
 func reward_text() -> String:
 	if grade() == "Hylätty":
 		return "Ei mitalia. Vääpeli merkitsee uusinnan ensi kertaukseen. Varusteet palautetaan varusvarastoon."
-	var mit := "Mitali %s. " % ("johtamisesta" if _mitali == "johtaminen" else "suuntaamisesta") if _mitali != "" else ""
+	var mit := "Mitali %s. " % {"laskenta": "laskemisesta", "johtaminen": "johtamisesta"}.get(_mitali, "suuntaamisesta") if _mitali != "" else ""
 	return "%sHarjoitus suoritettu. Varusteet palautetaan varusvarastoon." % mit

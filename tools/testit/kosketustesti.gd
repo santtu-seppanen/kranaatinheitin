@@ -74,6 +74,14 @@ func _aja() -> void:
 	await _napauta("interact")
 	_ok(String(peli.phase) == "rooli", "Enter-nappi vie roolivalintaan")
 	await get_tree().process_frame
+	_ok(await _napauta("takaisin") and String(peli.phase) == "menetelma", "TAKAISIN palaa menetelmän valintaan")
+	await get_tree().process_frame
+	_ok(await _napauta("takaisin") and String(peli.phase) == "taso" and int(peli.get("_sel")) == 1, "TAKAISIN palaa vaikeustasoon, vanha valinta korostettuna")
+	await get_tree().process_frame
+	_ok(_nappi("takaisin").size == Vector2.ZERO, "ensimmäisessä valinnassa ei TAKAISIN-nappia")
+	await _napauta("interact")
+	await _napauta("interact")
+	await get_tree().process_frame
 	var sel: int = peli.get("_sel")
 	_ok(await _napauta("right") and int(peli.get("_sel")) != sel, "→-nappi vaihtaa roolia")
 	_ok(await _napauta("esc") and main.get("_tauko") != null and get_tree().paused, "II-nappi avaa taukovalikon")
@@ -81,5 +89,12 @@ func _aja() -> void:
 	await _napauta("esc")
 	await get_tree().process_frame
 	_ok(main.get("_tauko") == null and not get_tree().paused, "II-nappi sulkee taukovalikon")
+	peli.call("choose", "suuntaaja")  # roolin valinnan jälkeenkin voi vielä palata: harjoitus alkaa roolin valinnasta
+	await get_tree().process_frame
+	_ok(await _napauta("takaisin"), "TAKAISIN näkyy asemaanajossa")
+	for i in 5:
+		await get_tree().process_frame
+	_ok(is_instance_valid(main.game) and main.game != peli and String(main.game.phase) == "rooli" and main.game.call("vaikea"),
+		"asemaanajosta takaisin roolin valintaan samoilla valinnoilla")
 	print("TESTI %s: vikoja %d" % ["HYLÄTTY" if vikoja > 0 else "OK", vikoja])
 	get_tree().quit(1 if vikoja > 0 else 0)

@@ -48,7 +48,9 @@
    kannella on tulitehtävän 5 kranaattia panostettuna (kranaatti häviää, kun lataaja ottaa sen). Laskija seisoo
    tuliasematasonsa ääressä vallin ulkopuolella huutomatkan päässä, ja harjoituksen johtaja (vääpeli,
    oranssi huomiotakki) seuraa tilannetta laskijan vieressä. Ruodussa laskijakin on rivissä.
-5. **Ruotu.** Tehtävien välissä ryhmä riviin; lopuksi mitali tai huutia arvosanan mukaan.
+5. **Ruotu.** Tehtävien välissä ryhmä riviin; lopuksi mitali (laskijalle, johtajalle tai suuntaajalle sen mukaan, mitä
+   pelattiin) tai huutia arvosanan mukaan. Laskijalla on sääsanoman laskemiseen 4 minuuttia lisäaikaa, ja yliaika vie
+   enintään 20 pistettä: jos arvot olivat tarkat, vääpeli kehuu niitä ja huomauttaa vain ajasta.
 
 ## Tulimuodot
 
@@ -169,6 +171,12 @@ kuten muissakin koordinaattimenetelmän tehtävissä, ja joukkueena kaikki kolme
 Ryhmä makaa suojassa iskemien jälkeen seuraavaan komentoon asti, joten kello käy vain komennon, suuntauksen ja ammunnan
 aikana. Vaikealla syöksyt ovat pidempiä. Sääsanomaa ei ole. Luvut ovat pelin omia.
 
+### Hyökkäyksen ajoneuvot ja maasto
+
+Iskussa ja sulussa jalkaväen mukana on kaksi panssarivaunua ja kuorma-auto (`scripts/vaunut.gd`). Iskussa ne ovat
+ryhmittyneinä maalialueella, sulussa ne ajavat hyökkäystietä jalkaväen perässä ja kiertävät tielle jääneet hylyt. Lähiosuma
+tuhoaa ajoneuvon. Ajoneuvot eivät vaikuta pisteisiin eivätkä siihen, milloin hyökkäys on torjuttu.
+
 ### Laskija
 
 Laskija merkitsee tasolle tulenjohdon paikan ja maalin koordinaatit MGRS-ruutukoordinaatteina (vyöhyke, 100 km:n
@@ -180,7 +188,7 @@ koordinaattiruudukko 100 m:n viivoin, ja heitin on sen alaosassa. Ensimmäinen k
 (10 m, Shift 50 m) ja Enter painaa sen maalin kohtaan; mittarin viivain kääntyy silloin neulan kautta. Sitten ←/→ hienosäätää mittaria (1 piiru, Shift 10) ja ↑/↓
 valitsee panoksen. Mittari on "saapas": viivain nousee heittimen kohdalta, ja sen pohja on puoliympyrä, joka kääntyy
 mukana. Viivaimessa on jokaisella panoksella oma koroasteikko kantama-alueellaan peräkkäin: panos 0 lähimpänä, sitten
-1, 2...; parilliset vasemmassa ja parittomat oikeassa laidassa, jolloin vierekkäiset limittyvät.
+1, 2...; parilliset vasemmassa ja parittomat oikeassa laidassa, jolloin vierekkäiset limittyvät (panos 2 panoksen 0 sisäpuolella).
 Viivain käännetään neulaan kiinni; sivu luetaan puoliympyrältä tason kiinteän merkin kohdalta heittimen alta, ja koro
 valitun panoksen asteikosta neulan kohdalta (lukuikkuna "P1: 480"; "ei kanna", jos panoksen asteikko ei ulotu).
 Enter antaa panoksen, sivun ja koron pöytäkirjaan (sivu ja
@@ -214,18 +222,20 @@ lukemaa (Shift 10-kertaisesti):
 1. rivi ampumataulukosta matkan ja panoksen mukaan (koko maalialueelle: perussuunta, 600 m, panos 1)
 2. tuulen suunta ampumasuuntaan = sanoman suunta − ampumasuunta (tarvittaessa +64)
 3. sivu- ja pituustuuli = 1 solmun komponentit × tuulen nopeus
-4. lämpötila ja tiheys sanomasta, korjattuina heittimen ja sääaseman korkeuserolla
+4. lämpötila ja tiheys sanomasta sellaisinaan (sääasema on heittimen korkeudella)
 5. lähtönopeuden muutos DV ruudin lämpötilasta
 6. sivukorjaus = sivutuuli × yksikkökorjaus; matkakorjaus = pituustuulen, lämpötilan, tiheyden ja DV:n erot
    normaaliin × yksikkökorjaukset, yhteenlaskettuina (kukin pyöristettynä metriin)
 
 Sää muuttuu hitaasti, joten korjaus on valmis korjausvektori koko alueelle: seuraavassa tulitehtävässä laskentaa ei
-toisteta. Tasolla sininen rengas näyttää neulan pisteen siirrettynä korjauksen verran.
+toisteta. Tasolla sininen rengas näyttää neulan pisteen siirrettynä korjauksen verran, ja mittarin viivain kulkee sen kautta.
 
-Korjaus kirjataan tason tietolaatikkoon ja lisätään automaattisesti tasolta luettuihin arvoihin, kun komento annetaan.
-Tutustumistasolla laskenta opetetaan vaihe kerrallaan: lomakkeen alla on kohdan ohje sanoman omilla luvuilla,
-kohtaan liittyvä sanoman tai taulukon rivi on korostettu, ja väärällä arvolla ei pääse eteenpäin (oikea arvo kerrotaan).
-Vaikealla opastusta ei ole. Sanoman muoto ja laskennan vaiheet ovat standardin mukaiset;
+Korjaus kirjataan tason tietolaatikkoon ja ampuma-arvot luetaan mittarilla sinisen renkaan kohdalta, ei alkuperäisen neulan.
+H (puhelimella VIHJE) avaa erillisen ohjelomakkeen: kursorin kohdan ohje sanoman omilla luvuilla ja sanoman lukuohje.
+Kummallakin tasolla sanomasta ja taulukoista on korostettu ne numerot, joista kohta luetaan, ja sanoman vieressä on
+kenttien selitteet (ZZ, dd, ff, TTT, DDD). Sanoman rivi valitaan lomakkeelle merkityn rivin mukaan.
+Tutustumistasolla ohjelomake kertoo myös oikean arvon, ja väärällä arvolla ei pääse eteenpäin (syy ja oikea arvo näkyvät
+punaisella). Vaikealla ei ole oikeita arvoja eikä tarkistusta. Sää on kesäsää: ilma ja ruuti ovat plussan puolella. Sanoman muoto ja laskennan vaiheet ovat standardin mukaiset;
 taulukoiden luvut ovat pelin omia. Sivukorjaus saadaan suoraan pelin piiruina (6000), ja karttapohjoisen ja
 tosipohjoisen eroa ei huomioida.
 
@@ -250,6 +260,7 @@ Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 | Näppäin | Toiminto |
 |---|---|
 | Enter (tai E) | jatka; vahvista valinta; johtajana hyväksy pöytäkirjan solu ja anna komento; suuntaajana toista komento ja VALMIS; ohita cutscene |
+| Askelpalautin (puhelimella TAKAISIN) | takaisin edelliseen: alkuvalinnat (roolin valintaan vielä ennen ensimmäistä komentoa), laskijan suunnastus, neula, mittari ja sääsanoma, johtajan pöytäkirjan solu ja suuntaajan ruuvivaihe; annettua komentoa ei voi perua |
 | ↑ / ↓ (W / S) | johtajana pöytäkirjan luku; suuntaajana korotusruuvi |
 | ← / → (A / D) | vaikeustason, menetelmän ja roolin valinta; johtajana pöytäkirjan solu; suuntaajana suuntaruuvi |
 | J / K | suuntaajana kallistus (sivukupla; ←/→ tekee saman kuplavaiheessa) |
@@ -258,6 +269,7 @@ Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 | P | tulikomentopöytäkirja näkyviin tai pois (johtaja, laskija) |
 | F (kiikarissa) | piirukiikari tai sormet (johtaja, suorasuuntaus) |
 | H (kiikarissa, vaikea) | vihje oikeasta korjauksesta näkyviin tai pois |
+| H (sääsanomassa) | laskennan ohjelomake auki tai kiinni |
 | Esc | ohita cutscene; muulloin taukovalikko (jatka, uusi harjoitus, ääni, koko ruutu, grafiikka, lopeta peli) |
 
 ### Puhelin

@@ -552,7 +552,7 @@ func _update_pose(delta: float) -> void:
 		var q := Quaternion(axis, o[1])
 		var base := skeleton.get_bone_pose_rotation(i)
 		_override_base[i] = base
-		skeleton.set_bone_pose_rotation(i, parent_rot.inverse() * q * parent_rot * base)
+		skeleton.set_bone_pose_rotation(i, (parent_rot.inverse() * q * parent_rot * base).normalized())
 	_open_fingers()
 	_apply_grip_fingers()
 	_apply_ik()
@@ -683,7 +683,7 @@ func _flat_thumb(lr: String, w: float) -> void:
 	var want := asin(clampf((lim - base.dot(back)) / v.length(), -1.0, 1.0))
 	var q := Quaternion(axis.normalized(), (want - now) * w)
 	# thumb_01:n pose on käden avaruudessa (vanhempi = käsi): kierto käden kehyksessä tyven ympäri.
-	skeleton.set_bone_pose_rotation(i1, q * skeleton.get_bone_pose_rotation(i1))
+	skeleton.set_bone_pose_rotation(i1, (q * skeleton.get_bone_pose_rotation(i1)).normalized())
 
 
 func _apply_ik() -> void:

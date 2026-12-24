@@ -66,8 +66,12 @@ func _asettele() -> void:
 	var lomake: bool = game != null and game.call("kirja_auki")
 	if game != null and game.call("kirjanappi_kaytossa"):
 		_napit.append(["poytakirja", Rect2(96 * k, 142 * k, 64 * k, 64 * k)])  # tauon vieressä
+	if game != null and game.call("voi_palata"):
+		_napit.append(["takaisin", Rect2(174 * k, 142 * k, 64 * k, 64 * k)])
 	if (ruuvit and phase == "suuntaus") or lomake:  # nopeutus: suuntaajan ruuvit, johtajan lomakkeen luvut
 		_napit.append(["sprint", kaari.call(240.0)])
+	if game != null and game.call("_saa_nakyvissa"):  # laskennan ohjeet
+		_napit.append(["hint", kaari.call(280.0)])
 	if komento:
 		_napit.append(["jump", kaari.call(200.0)])
 		if game.get("_kiikari_hold") and game.call("vaikea"):  # lomake on kiinni, joten NOPEA ei ole tässä
@@ -194,6 +198,8 @@ func _nimi(a: String) -> String:
 			return "NOPEA"
 		"poytakirja":
 			return "KIRJA"
+		"takaisin":
+			return "TAKAISIN"
 		"hint":
 			return "VIHJE"
 		"fingers":

@@ -169,13 +169,33 @@ func _komenna(peli: Node) -> void:
 			if int(peli.get("_taso_vaihe")) == G.SAA:  # sääsanoma: lasketut arvot kenttiin ja Enter jokaisessa
 				peli.set("_saa_arvot", peli.call("saa_oikeat"))
 				await _kuva("saasanoma")
+				await _paina("hint")  # ohjelomake vihjenäppäimellä; Enter vain sulkee sen
+				if not peli.get("_saa_ohje"):
+					_vika("sääsanoman ohjelomake ei auennut vihjenäppäimellä")
+				await _kuva("saasanoma_ohjeet")
+				await _enter()
+				if peli.get("_saa_ohje") or int(peli.get("_saa_kentta")) != 0:
+					_vika("Enter ei vain sulkenut sääsanoman ohjelomaketta")
 				for i in G.SAA_KENTAT.size():
+					if i == G.SAA_KENTAT.size() - 1 and not peli.call("vaikea"):  # väärä arvo: syy näkyy lomakkeella
+						var arvot: Array = peli.get("_saa_arvot")
+						arvot[i] += 20
+						await _enter()
+						if int(peli.get("_taso_vaihe")) != G.SAA or (peli.get("_saa_virhe") as Array).is_empty():
+							_vika("sääsanoman väärästä arvosta ei kerrottu")
+						await _kuva("saasanoma_virhe")
+						arvot[i] -= 20
 					await _enter()
 				if int(peli.get("_taso_vaihe")) != G.NEULA:
 					_vika("sääsanoman jälkeen ei päästy neulaan")
 					return
+				peli.set("_tt", float(peli.get("_tt")) + 400.0)  # hidas laskija: tarkoista arvoista saa silti hyvät pisteet
 				print("TESTI SÄÄ maali %d: %s" % [int(peli.get("target_i")) + 1, G.saakorj_teksti(peli.get("_saakorj"))])
 			if int(peli.get("_taso_vaihe")) == G.YMPYRA:
+				await _enter()
+				await _paina("takaisin")  # liian aikainen Enter: suunnastukseen pääsee takaisin
+				if int(peli.get("_taso_vaihe")) != G.YMPYRA:
+					_vika("neulasta ei päässyt takaisin korjausneliön suunnastukseen")
 				await _enter()
 			var neula := G.taso_piste(float(m.s), float(m.r))
 			if peli.call("sulku"):
@@ -196,9 +216,15 @@ func _komenna(peli: Node) -> void:
 			if int(peli.get("_taso_vaihe")) != G.MITTARI:
 				_vika("Enter ei painanut neulaa tasolle")
 				return
-			if absf(float(peli.get("_varsi")) - roundf(G.taso_sivu_matka(neula).x)) > 0.5:
-				_vika("mittarin varsi ei käänny neulan kautta")
-			peli.set("_mittari_panos", peli.call("_panos_matkalle", neula.length()))
+			await _paina("takaisin")
+			if int(peli.get("_taso_vaihe")) != G.NEULA or (peli.get("_neula") as Vector2).distance_to(neula) > 0.1:
+				_vika("mittarilta ei päässyt takaisin neulaan")
+			await _enter()
+			if absf(float(peli.get("_varsi")) - roundf(G.taso_sivu_matka(peli.call("_lukupiste")).x)) > 0.5:
+				_vika("mittarin varsi ei käänny lukupisteen kautta")
+			peli.set("_mittari_panos", peli.call("_panos_matkalle", (peli.call("_lukupiste") as Vector2).length()))
+			if peli.get("_saakorj") != Vector2.ZERO:  # viivain sinisen renkaan, ei neulan, kautta
+				await _kuva("mittari_saa")
 			await _enter()
 		return
 	# Tähdätään oikein (maalin todelliset luvut), jotta osumat, kaatuvat hahmomaalit ja palkinto tulevat ajetuiksi.
@@ -240,6 +266,16 @@ func _kaatuneet(peli: Node) -> int:
 
 ## Jokainen laukaus näkyy iskemänä maalissa: joukkueena kolmelta heitinryhmältä, muuten yhdeltä.
 func _tarkista_iskemat(peli: Node) -> void:
+	if rooli == "laskija":
+		for res: Dictionary in peli.get("_results"):
+			if res.get("tarkka", false) and float(res.yli) > 200.0:
+				print("TESTI hidas mutta tarkka: %d s yli, %d p" % [int(res.yli), int(res.pts)])
+				if float(res.pts) < 65.0:
+					_vika("tarkan laskijan pisteet %d vain ajan takia" % int(res.pts))
+		var hahmot: Dictionary = peli.get("_people")
+		if String(peli.get("_mitali")) != "" and (String(peli.get("_mitali")) != "laskenta" or not (hahmot.laskija as Node).has_meta("mitali")
+				or (hahmot.johtaja as Node).has_meta("mitali")):
+			_vika("mitali ei mennyt laskijalle (%s)" % peli.get("_mitali"))
 	if _lippu("sulku"):
 		var loput: Array = (peli.get("_results") as Array).map(func(r: Dictionary) -> String: return r.loppu)
 		print("TESTI sulut: %s" % ", ".join(loput))

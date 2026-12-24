@@ -320,7 +320,7 @@ static func korjaa(ch: Node3D, arms := true, legs := true) -> int:
 				var d: Array = muisti[c]
 				var keep_c := sk.get_bone_global_pose(bones[2]).basis
 				for k in 2:
-					sk.set_bone_pose_rotation(bones[k], (anim[k] as Quaternion) * (d[k] as Quaternion))
+					sk.set_bone_pose_rotation(bones[k], ((anim[k] as Quaternion) * (d[k] as Quaternion)).normalized())
 				ch._set_global_rot(bones[2], keep_c)
 				var rm := _limb_pen(sk, ps, arm, lr, obst)
 				if (rm[0] as float) <= TOL:
@@ -367,7 +367,8 @@ static func korjaa(ch: Node3D, arms := true, legs := true) -> int:
 			var fin := _save(sk, bones)
 			var d := []
 			for k in 2:  # käsi pitää oman asentonsa (ote, kämmen)
-				d.append((anim[k] as Quaternion).inverse() * (fin[k] as Quaternion))
+				# Normalisoitu: korjaus lasketaan joka ruudussa edellisestä, joten pyöristysvirhe kertautuisi muuten rajatta.
+				d.append(((anim[k] as Quaternion).inverse() * (fin[k] as Quaternion)).normalized())
 			muisti[c] = d
 			n += 1
 			if loki:

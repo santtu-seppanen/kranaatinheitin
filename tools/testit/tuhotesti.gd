@@ -58,6 +58,46 @@ func _liike_ja_puut(peli: Node) -> void:
 	await get_tree().process_frame
 
 
+## Hyökkäys: ajoneuvot etenevät tietä pitkin, jalkaväki kiertää puunrungot, osuma tuhoaa panssarin ja muut kiertävät hylyn.
+func _hyokkays(peli: Node) -> void:
+	peli.set("target_i", 1)
+	peli.set("_sulku_tehtava", true)
+	var sulku: RefCounted = peli.get("_sulku")
+	sulku.aloita()
+	var vaunut: Array = sulku.get("_vaunut")
+	var tie: Array = G.hyokkaystie(1)
+	_ok(vaunut.size() == 3 and (sulku.get("_rungot") as Array).size() > 50, "ajoneuvot ja reitin puut (%d)" % (sulku.get("_rungot") as Array).size())
+	var alku: Vector3 = (vaunut[0][0].n as Node3D).global_position
+	var rungossa := 0
+	var ohi := 0.0
+	for i in 800:  # 80 s
+		sulku.kello += 0.1
+		sulku.call("_liikuta", 0.1, true)
+		if i == 400:
+			peli.call("_hit_props", (vaunut[0][0].n as Node3D).global_position, 9.0, 0)
+			_ok(vaunut[0][0].rikki, "panssari tuhoutui osumasta")
+		for v: Array in vaunut:
+			var p: Vector3 = (v[0].n as Node3D).global_position
+			var d := INF
+			for k in tie.size() - 1:
+				d = minf(d, Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), tie[k], tie[k + 1]).distance_to(Vector2(p.x, p.z)))
+			if not v[0].rikki:
+				ohi = maxf(ohi, d)
+		for jk: Array in peli.get("_jokot")[1]:
+			var h: Vector3 = (jk[0] as Node3D).global_position
+			for e: Array in sulku.get("_rungot"):
+				if not jk[1] and Vector2(h.x, h.z).distance_to(e[0]) < float(e[1]):
+					rungossa += 1
+	_ok(rungossa == 0, "jalkaväki ei juokse puiden läpi (%d)" % rungossa)
+	_ok(ohi < 3.6, "ajoneuvot pysyvät tiellä (%.1f m)" % ohi)
+	var hylky: Vector3 = (vaunut[0][0].n as Node3D).global_position
+	var toinen: Vector3 = (vaunut[1][0].n as Node3D).global_position
+	_ok(hylky.distance_to(alku) > 30.0, "panssari eteni ennen osumaa (%.0f m)" % hylky.distance_to(alku))
+	_ok(vaunut[1][0].rikki or Vector2(toinen.x, toinen.z).length() < Vector2(hylky.x, hylky.z).length(), "toinen panssari ohitti hylyn")
+	peli.set("_sulku_tehtava", false)
+	await get_tree().process_frame
+
+
 func _aja() -> void:
 	await get_tree().create_timer(1.0).timeout
 	var peli: Node = main.get("game")
@@ -101,6 +141,7 @@ func _aja() -> void:
 		_ok((peli.get("_stage") as Node).get_child_count() > ennen, "tynkä ja latva syntyivät")
 		peli.call("_explosion", (puu.p as Vector3) + Vector3(2, 0, 0))
 	await _liike_ja_puut(peli)
+	await _hyokkays(peli)
 	await get_tree().create_timer(6.0).timeout  # myös ketjuräjähdysten katkomat ehtivät kaatua
 	var pystyssa := 0  # kaatuneen latvan pitää olla lähes vaakatasossa
 	for latva: Node3D in peli.get("_latvat"):

@@ -24,6 +24,7 @@ const ENNAKKO := {"laskija": {"tutustuminen": 45.0, "vaikea": 38.0}, "suuntaaja"
 const KOMENTOAIKA := 9.0  # laskijan komennosta VALMIIseen (s)
 const LOPPUKOMENTO := 6.0  # suuntaajan VALMIISTA laukaisuun (s)
 const LISAAIKA := 10.0  # myöhästymisen jälkeen TJ antaa pidemmän ennakon
+const VAUNUT := [["panssari", 15.0], ["panssari", 29.0], ["kuormuri", 46.0]]  # malli ja matka ryhmän keskustan perässä (m)
 const ARVIO_SIVU := 20.0  # ensimmäisen ilmoituksen suurin virhe: sivu (piirua) ja etäisyys (m)
 const ARVIO_MATKA := 40.0
 
@@ -34,6 +35,9 @@ var loppu := ""  # "torjuttu", "läpimurto" tai "ammukset loppu"
 var osumat: Array = []  # tämän sarjan iskemien etäisyydet ryhmän keskeltä iskemähetkellä (m)
 var kasketty := false  # tässä tehtävässä on annettu komento: seuraava on korjaus
 var ammuttu := false  # viimeisin komento ehdittiin ampua: korjataan iskemistä, muuten käsketystä pisteestä
+var _vaunut: Array = []  # hyökkäyksen ajoneuvot tiellä: [ajoneuvo (_props), matka ryhmän keskustan perässä (m), sivusiirtymä (m)]
+var _rungot: Array = []  # puut ja kivet reitin varrella: [Vector2, säde]; jalkaväki kiertää ne
+var _tie: Array = []
 var _ajo := 0.0  # reitin sivusiirtymä (piirua) koko matkalla
 var _lisa := 0.0
 var _arvio := Vector2.ZERO
@@ -124,17 +128,98 @@ func aloita() -> void:
 	myohassa = 0.0
 	_alku = 0.0
 	_lisa = 0.0
-	_ajo = rng.randf_range(20.0, 50.0) * (1.0 if rng.randf() < 0.5 else -1.0)
+	_ajo = float(peli.TIE_AJO[peli._maali_i()]) + rng.randf_range(-6.0, 6.0)  # hyökkäystietä pitkin
 	_arvio = Vector2(rng.randf_range(-ARVIO_SIVU, ARVIO_SIVU), rng.randf_range(-ARVIO_MATKA, ARVIO_MATKA))
 	peli._lisaa_maalit(peli.target_i, LISAMIEHET)
 	_lahto.clear()
 	_paikat.clear()
 	jarjesta()
 	_sijoita_tj()
+	_kokoa_maasto()
 	ilmoita()
 
 
-## TJ on reitin sivulla hieman heittimen puolella, jolloin se näkee sekä lähdön että lähestymisen. Arvotuista paikoista
+## Ajoneuvot tielle, reitin rungot ja kivet muistiin ja TJ:n näkösektori auki.
+func _kokoa_maasto() -> void:
+	var ti: int = peli.target_i
+	_tie = peli.hyokkaystie(ti)
+	_vaunut.clear()
+	for v: Array in VAUNUT:
+		_vaunut.append([peli._lisaa_vaunu(ti, v[0], Vector3.ZERO, 0.0), v[1], 0.0])
+	_aja_vaunut(1000.0)
+	var sm: Vector2 = peli.taso_sivu_matka(peli._tj)
+	var w: Vector3 = peli.ground_at(sm.x, sm.y)
+	peli._raivaa_nako(Vector2(w.x, w.z), _tie.slice(2))
+	peli._sulun_metsa(ti)
+	_rungot.clear()
+	for puu: Dictionary in peli._puut:
+		if not puu.poikki:
+			_lisaa_runko(Vector2(puu.p.x, puu.p.z), 0.3)
+	for laji: String in ["kivi", "kivi2", "kanto"]:
+		var b: PackedFloat32Array = peli.maailma.kasvit[laji][1]
+		for k in b.size() / 12:
+			var xf: Transform3D = peli._puskurista(b, k)
+			_lisaa_runko(Vector2(xf.origin.x, xf.origin.z), 0.6 * xf.basis.get_scale().x)
+
+
+func _lisaa_runko(p: Vector2, r: float) -> void:
+	for i in _tie.size() - 1:
+		if Geometry2D.get_closest_point_to_segment(p, _tie[i], _tie[i + 1]).distance_to(p) < 28.0:
+			_rungot.append([p, r])
+			return
+
+
+## Paikka, joka väistää rungot ja kivet sivulle.
+func _kierra(w: Vector3) -> Vector3:
+	var p := Vector2(w.x, w.z)
+	for e: Array in _rungot:
+		var c: Vector2 = e[0]
+		var raja: float = e[1] + 0.45
+		if absf(c.x - p.x) < raja and absf(c.y - p.y) < raja and c.distance_to(p) < raja:
+			var ero := p - c
+			p = c + (ero.normalized() if ero.length() > 0.01 else Vector2.RIGHT) * raja
+	return Vector3(p.x, w.y, p.y)
+
+
+## Ajoneuvot ajavat tasaista vauhtia tietä pitkin ryhmän keskustan perässä ja kiertävät palavat hylyt tien laitaa.
+func _aja_vaunut(delta: float) -> void:
+	var s: float = SYOKSY[peli.taso]
+	var edetty := JUOKSU * s / JAKSO * maxf(0.0, kello)
+	var alku := (_tie[0] as Vector2).distance_to(_tie[1]) + (_tie[1] as Vector2).distance_to(_tie[2])  # ryhmän lähtöpaikan kohta
+	for v: Array in _vaunut:
+		var aj: Dictionary = v[0]
+		if aj.rikki:
+			continue
+		var n: Node3D = aj.n
+		var x := _tiella(alku + edetty - float(v[1]))
+		var hylky := _vaunut.any(func(u: Array) -> bool:
+			return u[0].rikki and Vector2((u[0].n as Node3D).global_position.x, (u[0].n as Node3D).global_position.z).distance_to(x[0]) < 11.0)
+		v[2] = move_toward(v[2], 2.7 if hylky else 0.0, delta * 1.0)
+		var su: Vector2 = x[1]
+		var p: Vector2 = x[0] + Vector2(-su.y, su.x) * float(v[2])
+		peli._aseta_vaunu(aj, Vector3(p.x, 0, p.y), atan2(su.x, su.y))
+		n.visible = true
+
+
+## Tien kohta ja kulkusuunta matkan m päässä tien alusta; suunta kääntyy mutkissa vähitellen.
+func _tiella(m: float) -> Array:
+	var jaljella := maxf(0.0, m)
+	for i in _tie.size() - 1:
+		var a: Vector2 = _tie[i]
+		var b: Vector2 = _tie[i + 1]
+		var l := a.distance_to(b)
+		if jaljella <= l or i == _tie.size() - 2:
+			var u := minf(jaljella / l, 1.0)
+			var su := (b - a).normalized()
+			var ed := (a - (_tie[i - 1] as Vector2)).normalized() if i > 0 else su
+			var se := ((_tie[i + 2] as Vector2) - b).normalized() if i + 2 < _tie.size() else su
+			var suunta := (ed + su).normalized().lerp(su, u * 2.0) if u < 0.5 else su.lerp((su + se).normalized(), u * 2.0 - 1.0)
+			return [a.lerp(b, u), suunta.normalized()]
+		jaljella -= l
+	return [_tie[-1], Vector2.UP]
+
+
+## TJ on reitin sivulla hieman heittimen puolella ja maalikameran puolella tietä, jolloin se näkee sekä lähdön että lähestymisen. Arvotuista paikoista
 ## valitaan se, josta puut peittävät reittiä vähiten.
 func _sijoita_tj() -> void:
 	var rng: RandomNumberGenerator = peli.rng
@@ -151,7 +236,7 @@ func _sijoita_tj() -> void:
 			puut.append(p)
 	var paras := INF
 	for yritys in 10:
-		var sivulle := Vector2(oikea.y, -oikea.x).normalized() * (1.0 if rng.randf() < 0.5 else -1.0)
+		var sivulle := Vector2(oikea.y, -oikea.x).normalized()
 		var tj: Vector2 = peli.koord_ruutuun(oikea + sivulle * rng.randf_range(250.0, 330.0) - oikea.normalized() * rng.randf_range(90.0, 220.0))
 		var sm: Vector2 = peli.taso_sivu_matka(tj)
 		var w: Vector3 = peli.ground_at(sm.x, sm.y)
@@ -300,6 +385,7 @@ func _liikuta(delta: float, juoksee: bool) -> void:
 	var sr := paikka(kello)
 	var eteen: Vector3 = -peli._dir(sr.x)  # kohti heitintä
 	var oikea := eteen.cross(Vector3.UP)
+	_aja_vaunut(delta)
 	var irti := smoothstep(0.0, 6.0, kello)  # haudasta ryhmän muotoon
 	for i in ryhma.size():
 		var n: Node3D = ryhma[i][0]
@@ -311,7 +397,9 @@ func _liikuta(delta: float, juoksee: bool) -> void:
 		var l := juuri.to_local(w)
 		var kohde := (_lahto[i] as Vector3).lerp(l, irti)
 		var nyt := n.position.move_toward(Vector3(kohde.x, n.position.y, kohde.z), delta * JUOKSU * 1.6)
-		w = juuri.to_global(nyt)
+		w = _kierra(juuri.to_global(nyt))
+		nyt = juuri.to_local(w)
+		nyt.y = n.position.y
 		var kohouma := 0.0
 		if irti >= 1.0 and Vector2(nyt.x, nyt.z).length() < Korpi.SADE:
 			kohouma = maxf(0.0, Korpi.kohouma(Vector2(nyt.x, nyt.z)))
@@ -365,6 +453,9 @@ func paata(miten: String) -> void:
 		for jk: Array in peli._jokot[peli.target_i]:
 			if not jk[1]:
 				(jk[0] as Node3D).visible = false
+		for v: Array in _vaunut:  # ehjät ajoneuvot perääntyvät ryhmän mukana
+			if not v[0].rikki:
+				(v[0].n as Node3D).visible = false
 		peli._end_target(miten != "torjuttu"))
 
 

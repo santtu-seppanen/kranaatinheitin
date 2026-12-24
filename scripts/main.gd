@@ -39,7 +39,13 @@ func _start() -> void:
 func _on_finished(r: Dictionary) -> void:
 	print("Harjoitus ohi: %s" % r)
 	game = null
-	_start.call_deferred()
+	_uusi.call_deferred(r.get("palaa", {}))
+
+
+func _uusi(palaa: Dictionary) -> void:
+	_start()
+	if not palaa.is_empty():  # pelaaja palasi vaihtamaan alkuvalintoja
+		game.call("aloita_roolista", palaa)
 
 
 ## Taukovalikko (Esc): peli pysähtyy, kunnes pelaaja valitsee jatkaako, aloittaako uuden harjoituksen vai lopettaako.

@@ -61,12 +61,12 @@ EOF
 godot --headless res://tools/paista_maailma.tscn -- --tarkista > "$LOKIT/paistettu_maailma.loki" 2>&1  # vastaako tiedosto koodia
 for f in "$LOKIT"/*.loki; do
 	nimi=$(basename "$f" .loki)
-	if grep -q "TESTI OK" "$f" && ! grep -qE "SCRIPT ERROR|Invalid polygon" "$f"; then
+	if grep -q "TESTI OK" "$f" && ! grep -qE "SCRIPT ERROR|Invalid polygon|must be normalized" "$f"; then
 		echo "OK      $nimi  $(grep -m1 "TESTI tulos" "$f" | cut -d: -f2)"
 	else
 		vikoja=$((vikoja + 1))
 		echo "HYLÄTTY $nimi"
-		grep -E "TESTI|KRH RIKE|SCRIPT ERROR|Invalid polygon" -A3 "$f" | head -30
+		grep -E "TESTI|KRH RIKE|SCRIPT ERROR|Invalid polygon|must be normalized" -A3 "$f" | head -30
 	fi
 done
 echo "--- vikoja yhteensä: $vikoja"

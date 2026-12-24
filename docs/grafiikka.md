@@ -166,6 +166,16 @@ gl_compatibility`):
 - Laukauksen ja leikkauskohtauksen nykäykset (~140 ms) poistuivat: kahden sarjan mittauksessa ei yhtään yli 40 ms:n ruutua.
 - Pysähtyneen lepoasennon hahmoja (ilman IK:ta) ei lasketa uudelleen: asennonlaskenta 1,83 → 1,47 ms/ruutu.
 
+## Hyökkäysmaasto
+
+- **Tiet.** Jokaisella maalilla on oma hyökkäystie (`hyokkaystie`): maalialueen läpi (`Korpi.TIE`) ja sulun reittiä pitkin
+  poikittaiselle metsätielle. Tiet ovat kapeita metsäteitä (`shaders/tie.gdshader`): kaksi soraista ajouraa, heinää keskellä
+  ja epätasainen reuna, joka sulautuu metsänpohjaan.
+- **Metsä.** Ampumasektorin puut (`_sektorin_metsa`) jäävät heittimeltä maaliin vievän näkölinjan alle (`_puun_katto`), joten
+  maalit näkyvät kiikarilla. Sulussa heittimeltä ei tähystetä, joten tien varteen lisätään täysikasvuista metsää
+  (`_sulun_metsa`), ja tulenjohdon edestä piilotetaan näkölinjan puut (`_raivaa_nako`).
+- **Kulku.** Jalkaväki kiertää rungot, kivet ja kannot (`sulku.gd _kierra`).
+
 ## Maalialue
 
 **Vihollissotilaat (hahmomaalit).** Talvisodan puna-armeijan jalkamies Säkylän talvi- ja jatkosotamuseon

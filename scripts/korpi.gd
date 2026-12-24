@@ -24,6 +24,8 @@ const MAALIN_HAUDAT := [
 	[Vector2(-4, 1), Vector2(-2.5, -1.5), Vector2(-4, -4)],
 	[Vector2(4, 0.5), Vector2(5.5, -2), Vector2(4, -4.5)],
 ]
+## Hyökkäystie maalialueen läpi (maalin koordinaatit, sama joka maalilla): tasaista maata, ei puita eikä kiviä.
+const TIE := [Vector2(34, -60), Vector2(27, -30), Vector2(26, 0), Vector2(22, 25), Vector2(12, 52)]
 const SAMMAL := Color(0.21, 0.25, 0.11)
 const SAMMAL_VAALEA := Color(0.34, 0.38, 0.23)
 const KARIKE := Color(0.20, 0.13, 0.09)
@@ -45,6 +47,13 @@ static func materiaali(nimi: String) -> Material:
 	if nimi == "maasto":
 		var s := ShaderMaterial.new()
 		s.shader = load("res://shaders/maasto.gdshader")
+		s.set_shader_parameter("karike", load(TEKSTUURIT + "karike.webp"))
+		s.set_shader_parameter("sammal", load(TEKSTUURIT + "sammal.webp"))
+		s.set_shader_parameter("normaalit", load(TEKSTUURIT + "maa_normaali.webp"))
+		m = s
+	elif nimi == "tie":
+		var s := ShaderMaterial.new()
+		s.shader = load("res://shaders/tie.gdshader")
 		s.set_shader_parameter("karike", load(TEKSTUURIT + "karike.webp"))
 		s.set_shader_parameter("sammal", load(TEKSTUURIT + "sammal.webp"))
 		s.set_shader_parameter("normaalit", load(TEKSTUURIT + "maa_normaali.webp"))
@@ -139,6 +148,13 @@ static func haudan_kohta(r: RandomNumberGenerator) -> Vector2:
 	return patkat[0][0]
 
 
+static func tien_etaisyys(p: Vector2) -> float:
+	var d := INF
+	for i in TIE.size() - 1:
+		d = minf(d, Geometry2D.get_closest_point_to_segment(p, TIE[i], TIE[i + 1]).distance_to(p))
+	return d
+
+
 ## Tulenjohtajan katselinja: TJ on noin 300 m ryhmän sivulla (kummalla vain), korkeintaan 80 m heittimen puolella.
 static func tj_linjalla(p: Vector2) -> bool:
 	var kulma := absf(atan2(p.x, p.y))  # 0 = heittimen suunta
@@ -149,7 +165,7 @@ static func tj_linjalla(p: Vector2) -> bool:
 static func _paino(p: Vector2) -> float:
 	var w := smoothstep(11.5, 15.5, p.length()) * (1.0 - smoothstep(SADE - 9.0, SADE - 1.0, p.length()))
 	var sivu := Vector2(maxf(absf(absf(p.x) - 16.0) - 8.0, 0.0), maxf(absf(p.y + 5.0) - 10.0, 0.0))
-	return w * smoothstep(0.0, 3.0, sivu.length())
+	return w * smoothstep(0.0, 3.0, sivu.length()) * smoothstep(3.4, 6.5, tien_etaisyys(p))
 
 
 ## Mättäiden ja hautavallien korkeus maaston päällä (m). Etupuolella matalampi, ettei maali jää piiloon.

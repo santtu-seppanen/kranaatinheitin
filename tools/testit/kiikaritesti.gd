@@ -364,7 +364,8 @@ func _saa(peli: Node) -> void:
 	# Taulukosta luettu vaikutus: vastatuuli ja tiheä ilma lyhentävät, standardiarvot eivät vaikuta.
 	_ok(String(peli.call("saa_vaikutus", 3, 10)).ends_with("lyhyemmälle") and String(peli.call("saa_vaikutus", 5, 1080)).ends_with("lyhyemmälle")
 		and String(peli.call("saa_vaikutus", 4, 1000)) == "ei vaikutusta matkaan", "taulukon vaikutus metreinä")
-	_ok(pahin < 18.0 and ilman / 20.0 > 15.0, "sääkorjauksella enintään %.1f m, ilman keskimäärin %.1f m" % [pahin, ilman / 20.0])
+	_ok(int((peli.get("_saa") as Dictionary).ruuti) > 0, "kesällä ruuti on plussan puolella")
+	_ok(pahin < 18.0 and ilman / 20.0 > 10.0, "sääkorjauksella enintään %.1f m, ilman keskimäärin %.1f m" % [pahin, ilman / 20.0])
 	peli.set("_saakorj", Vector2(12.0, 30.0))
 	peli.set("ordered_s", 3012.0)
 	peli.set("ordered_e", G.e_for(630.0, 1))

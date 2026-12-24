@@ -13,15 +13,16 @@ const KEY_ROWS := [
 	[["right"], "Oikealle", [KEY_RIGHT, KEY_D]],
 	[["sprint"], "Hienosäätö", [KEY_SHIFT, 0]],
 	[["jump"], "Kiikari", [KEY_SPACE, 0]],
-	[["hint"], "Kiikarin vihje", [KEY_H, 0]],
+	[["hint"], "Vihje (kiikari, sääsanoma)", [KEY_H, 0]],
 	[["fingers"], "Piirukiikari / sormet", [KEY_F, 0]],
 	[["poytakirja"], "Tulikomentopöytäkirja", [KEY_P, 0]],
 	[["interact"], "Toiminto", [KEY_ENTER, KEY_E]],  # Enter vahvistaa; E toimii yhä
+	[["takaisin"], "Takaisin edelliseen", [KEY_BACKSPACE, 0]],
 	[["punch"], "Valinta ylös", [KEY_J, 0]],
 	[["kick"], "Valinta alas", [KEY_K, 0]],
 ]
 const KEY_NAMES := {KEY_SPACE: "Välilyönti", KEY_UP: "↑", KEY_DOWN: "↓", KEY_LEFT: "←",
-	KEY_RIGHT: "→", KEY_SHIFT: "Shift", KEY_CTRL: "Ctrl", KEY_ALT: "Alt", KEY_TAB: "Tab", KEY_ENTER: "Enter"}
+	KEY_RIGHT: "→", KEY_SHIFT: "Shift", KEY_CTRL: "Ctrl", KEY_ALT: "Alt", KEY_TAB: "Tab", KEY_ENTER: "Enter", KEY_BACKSPACE: "Askelpalautin"}
 ## Ohjeteksteissä oletuskirjain hakasulkeissa ([E]) vaihtuu käyttäjän valitsemaan näppäimeen.
 const HINT_KEYS := {"E": "interact", "J": "punch", "K": "kick"}
 
