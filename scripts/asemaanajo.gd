@@ -1,19 +1,18 @@
 extends Node
-## Asemaanajo pelin alussa: harjoituksen johtaja käskee ryhmän asemaan tyhjään poteroon. Kaksi asiaa tapahtuu yhtä
-## aikaa. Heittimen johtaja vie suuntakepin (laatta kiinni siinä) etumaastoon ja asettaa sen käsisuuntakehän avulla
-## oikealle paikalle: katsoo kehällä kepin takaa heittimelle, siirtää keppiä ja katsoo uudestaan. Samalla poteroon
-## juoksevat vuorollaan 1) apusuuntaaja (panostaja) vastimen kanssa ja lyö sen paikalleen, 2) suuntaaja tuen kanssa,
-## asettaa sen ja antaa apusuuntaajalle, 3) lataaja putken kanssa: putki vastimeen ja kiinni tukeen.
-## Suuntain ja apukeppi tulevat näkyviin vasta ensimmäisessä suuntauksessa (peli: _nayta_suuntain).
-##
-## Kaikki lasketaan ajan funktiona (_aseta), joten ohitus on vain hyppy loppuun (valmis). Paikat ovat heittimen
-## avaruudessa: -Z = maali, poteron kulkuaukko +Z.
+## Asemaanajo pelin alussa: harjoituksen johtaja käskee ryhmän asemaan. Alkuvalikossa poterossa ei ole ketään, ja
+## ryhmä juoksee sinne vasta nyt. Kaksi asiaa tapahtuu yhtä aikaa. Heittimen johtaja vie pelkän kiinnityspisteseipään
+## etumaastoon, siirtyy seiväs kädessä sivuttain oikeaan kohtaan ja iskee sen maahan. Samalla poteroon juoksevat
+## vuorollaan 1) apusuuntaaja (panostaja) vastimen kanssa ja lyö sen paikalleen, 2) suuntaaja tuen kanssa, asettaa sen
+## ja antaa apusuuntaajalle, 3) lataaja putken kanssa: putki vastimeen ja kiinni tukeen. Kiinnityspisteen laatta ja
+## apukeppi tulevat näkyviin vasta, kun tulitehtävä alkaa (peli: _start_target), suuntain ensimmäisessä suuntauksessa.
 
 const B := preload("res://scripts/build.gd")
 
 const KESTO := 16.6
-const SIVUUN := 1.8  # keppi pystytetään ensin näin paljon sivuun (m), josta johtaja siirtää sen kohdalleen
-const TAHTAYS := [Vector2(6.4, 8.4), Vector2(11.0, 12.0), Vector2(13.7, 14.5)]  # käsisuuntakehä silmillä
+const SIVUUN := 1.8  # johtaja tulee seipään kanssa ensin näin paljon sivuun (m) ja siirtyy siitä sivuttain kohdalle
+const SIIRROT := [[5.0, 6.4, SIVUUN, SIVUUN], [6.4, 8.6, SIVUUN, 0.45], [8.6, 10.0, 0.45, 0.45], [10.0, 11.2, 0.45, 0.0]]
+const SEIVASISKUT := [12.0, 12.7, 13.4]  # seiväs isketään maahan
+const SEIVAS_IRTI := 0.3  # kannettaessa seipään kärki on näin korkealla (m)
 const APU := "ammusmies"
 ## Reitit: rooli -> [[alku, loppu, mistä, mihin], ...]. Ennen ensimmäistä pätkää hahmo odottaa poteron takana.
 const REITIT := {
@@ -41,7 +40,6 @@ var _tapahtumat: Array = []  # [aika, Callable], aikajärjestyksessä
 var _otteet := {}  # rooli -> pitääkö kädet nyt jossakin
 var _valmis := false
 var _laatta: Node3D
-var _keha: Node3D  # johtajan käsisuuntakehä
 var _edesta := false  # kamera näyttää etumaaston
 
 
@@ -55,8 +53,9 @@ func aloita(game: Node) -> void:
 		n.visible = false
 	_laatta = peli.get("_laatta")
 	_laatta.visible = true
-	_keha = _tee_keha()
-	(peli.get("_people").johtaja as Node3D).add_child(_keha)
+	(_laatta.get_node("levy") as Node3D).visible = false  # laatta ja apukeppi vasta tulitehtävän alkaessa
+	for r: String in REITIT.keys() + ["johtaja"]:
+		(peli.get("_people")[r] as Node3D).visible = true
 	var sano := func(r: String, teksti: String, kerronta: String) -> void:
 		if teksti != "":
 			peli.call("_say", r, teksti, 2.4)
@@ -77,13 +76,11 @@ func aloita(game: Node) -> void:
 		[11.7, sano.bind("lataaja", "Putki vastimessa ja tuessa!", "Putki kiinnitetään tukeen.")],
 	]
 	_tapahtumat += [
-		[0.3, sano.bind("johtaja", "", "Johtaja vie suuntakepin etumaastoon.")],
-		[6.5, sano.bind("johtaja", "", "Johtaja katsoo käsisuuntakehällä.")],
-		[7.4, sano.bind("johtaja", "Liikaa oikealla!", "")],
-		[11.4, sano.bind("johtaja", "Vielä vähän!", "")],
-		[13.9, sano.bind("johtaja", "Hyvä, siinä!", "")],
-		[10.3, aani.bind("sot_kolahdus", -6.0, 1.2)],
-		[13.2, aani.bind("sot_naksu", -6.0, 0.8)],
+		[0.3, sano.bind("johtaja", "", "Johtaja vie kiinnityspisteseipään etumaastoon.")],
+		[6.4, sano.bind("johtaja", "", "Johtaja siirtyy seiväs kädessä sivuttain.")],
+		[11.3, sano.bind("johtaja", "Siinä!", "")],
+		[SEIVASISKUT[0], _iske_seivas], [SEIVASISKUT[1], _iske_seivas], [SEIVASISKUT[2], _iske_seivas],
+		[13.9, sano.bind("johtaja", "Kiinnityspiste pystyssä!", "")],
 	]
 	_tapahtumat.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	_aseta()
@@ -106,6 +103,12 @@ func _iske() -> void:
 	var apu: Node3D = peli.get("_people")[APU]
 	apu.call("restart", "Interact", 0.1, 1.6)
 	Sfx.play("punch_heavy", -6.0, 0.7)
+
+
+func _iske_seivas() -> void:
+	var jo: Node3D = peli.get("_people").johtaja
+	jo.call("restart", "Interact", 0.1, 1.6)
+	Sfx.play("punch_heavy", -6.0, 1.1)
 
 
 func _process(delta: float) -> void:
@@ -197,7 +200,7 @@ func kadet() -> void:
 		nyt[APU] = [kaulus, (people[APU] as Node3D).global_basis.x.normalized() * 0.09] if tube != null else []
 	nyt.merge(_kepin_otteet(), true)
 	var kadelliset: Array = REITIT.keys() + ["johtaja"]
-	if not nyt.has("johtaja") and not johtaja_tahtaa():
+	if not nyt.has("johtaja"):
 		_vapauta("johtaja", people.johtaja)
 	for r: String in kadelliset:
 		var ch: Node3D = people[r]
@@ -219,30 +222,24 @@ func _vapauta(r: String, ch: Node3D) -> void:
 	_otteet[r] = false
 
 
-## Johtajan kädet ovat silmillä (käsisuuntakehä; peli asettelee ne).
-func johtaja_tahtaa() -> bool:
-	for v: Vector2 in TAHTAYS:
-		if t >= v.x and t < v.y:
-			return true
-	return false
-
-
-## Käsisuuntakehä: matala kompassikotelo, asteikkokehä ja tähtäin.
-func _tee_keha() -> Node3D:
-	var n := Node3D.new()
-	B.mesh(n, B.cyl(0.055, 0.055, 0.03, 16), Vector3.ZERO, Color(0.2, 0.22, 0.14))
-	B.mesh(n, B.cyl(0.047, 0.047, 0.006, 16), Vector3(0, 0.018, 0), Color(0.75, 0.72, 0.6))
-	B.mesh(n, B.boxm(Vector3(0.006, 0.035, 0.006)), Vector3(0, 0.035, -0.045), Color(0.08, 0.08, 0.08))
-	B.mesh(n, B.boxm(Vector3(0.003, 0.004, 0.07)), Vector3(0, 0.022, 0), Color(0.7, 0.1, 0.08))
-	B.merge(n)
-	return n
-
-
-## Kepin sivupoikkeama (m, + oikealle): johtaja siirtää sitä kahdesti tähtäysten välissä.
+## Johtajan sivupoikkeama kohdasta (m, + oikealle) hetkellä t.
 func _sivussa() -> float:
-	if t < 12.5:
-		return lerpf(SIVUUN, 0.45, smoothstep(9.3, 10.3, t))
-	return lerpf(0.45, 0.0, smoothstep(12.5, 13.1, t))
+	var x := SIVUUN
+	for p: Array in SIIRROT:
+		if t >= float(p[0]):
+			x = lerpf(p[2], p[3], smoothstep(float(p[0]), float(p[1]), t))
+	return x
+
+
+## Kannetun seipään korkeus maasta: ylhäällä iskuihin asti, ja jokainen isku painaa sen kolmanneksen alemmas.
+func _seivas_korkeus() -> float:
+	var h := SEIVAS_IRTI
+	for isku: float in SEIVASISKUT:
+		var k := clampf((t - isku + 0.25) / 0.25, 0.0, 1.0)  # nosto ja lyönti alas
+		h -= SEIVAS_IRTI / SEIVASISKUT.size() * k
+		if k > 0.0 and k < 1.0:
+			h += 0.25 * sin(k * PI)
+	return maxf(h, 0.0)
 
 
 ## Hahmon paikka reitiltä [[aika, paikka], ...] ja liikkuminen: palauttaa true, kun hahmo juoksee.
@@ -263,21 +260,14 @@ func _kulje(ch: Node3D, reitti: Array, katse: Vector3) -> bool:
 	return liikkuu
 
 
-## Suuntakepin pystytys: johtaja, keppi ja laatta, käsisuuntakehä ja kamera.
+## Kiinnityspisteseipään pystytys: johtaja, seiväs ja kamera.
 func _aseta_keppi() -> void:
 	var jo: Node3D = (peli.get("_people") as Dictionary).johtaja
-	var levy: Node3D = _laatta.get_node("levy")
 	var seivas: Node3D = _laatta.get_node("seivas")
-	var bino: Node3D = jo.get_meta("kiikari") if jo.has_meta("kiikari") else null
-	_keha.visible = johtaja_tahtaa()
-	if bino != null:
-		bino.visible = t >= KESTO
-		_keha.position = bino.position
-	var maali := _laatta.position
-	var sivu := Vector3(_sivussa(), 0, 0)
+	if jo.has_meta("kiikari"):
+		(jo.get_meta("kiikari") as Node3D).visible = t >= KESTO
 	if t >= KESTO:
 		seivas.position = Vector3.ZERO
-		levy.position = Vector3.ZERO
 		jo.position = Vector3(-1.5, 0, 1.4)
 		jo.rotation.y = atan2(-1.5, 1.4)
 		jo.call("play", "Idle", 0.2)
@@ -291,29 +281,35 @@ func _aseta_keppi() -> void:
 	peli.set("_cam_look", Vector3(0, 0.2, -8.0))
 	peli.set("_cam_fov", 52.0)
 
-	var kepilla := maali + Vector3(-0.55, 0, 0.1)  # johtaja kepin vieressä (+ sivupoikkeama)
-	var takana := maali + maali.normalized() * 1.6  # tähtäyspaikka: kepin takaa heittimelle päin
-	_kulje(jo, [[0.8, Vector3(-0.8, 0, 4.6)], [5.0, kepilla + Vector3(SIVUUN, 0, 0)], [5.6, kepilla + Vector3(SIVUUN, 0, 0)],
-		[6.4, takana], [8.4, takana], [9.3, kepilla + Vector3(SIVUUN, 0, 0)], [10.3, kepilla + Vector3(0.45, 0, 0)],
-		[11.0, takana], [12.0, takana], [12.5, kepilla + Vector3(0.45, 0, 0)], [13.1, kepilla], [13.7, takana],
-		[14.5, takana], [16.4, Vector3(-1.5, 0, 1.4)]], Vector3.ZERO)
+	var maali := _laatta.position
+	var kohta := maali + Vector3(0, 0, 0.45)  # johtaja seipään takana heittimeltä katsoen
+	if t < 5.0 or t >= 13.8:
+		_kulje(jo, [[0.8, Vector3(-0.8, 0, 4.6)], [5.0, kohta + Vector3(SIVUUN, 0, 0)], [13.8, kohta],
+			[16.4, Vector3(-1.5, 0, 1.4)]], Vector3.ZERO)
+	else:  # sivuttain: kasvot heittimeen, jalat ottavat lyhyitä askelia
+		jo.position = kohta + Vector3(_sivussa(), 0, 0)
+		jo.rotation.y = atan2(jo.position.x, jo.position.z)
+		var liikkuu := absf(_sivussa() - (0.45 if t > 8.6 and t < 10.0 else SIVUUN if t < 6.4 else 0.0)) > 0.02
+		if liikkuu:
+			jo.call("play", "Jog_Fwd", 0.2, 0.4)
+		elif t < SEIVASISKUT[0]:
+			jo.call("play", "Idle", 0.2)
 
-	# Keppi ja laatta: johtajan sylissä perille asti, sitten maassa.
-	var paikka := _heitin.to_global(maali + sivu)
-	var syli := jo.to_global(Vector3(0, 0.02, -0.35))
-	for n: Node3D in [seivas, levy]:
-		n.global_position = syli.lerp(paikka, smoothstep(5.0, 5.5, t))
+	# Seiväs on johtajan edessä käsissä, kunnes se on isketty maahan.
+	if t < SEIVASISKUT[2]:
+		var kadessa := jo.to_global(Vector3(0, 0, -0.38))
+		seivas.global_position = kadessa - _heitin.global_basis * Vector3(0, 0, -0.07) + Vector3(0, _seivas_korkeus(), 0)
+	else:
+		seivas.position = Vector3.ZERO
 
 
-## Johtajan otteet kepistä: rooli -> [kämmenten keskikohta, puoliväli sivulle (maailmassa)].
+## Johtajan otteet seipäästä: rooli -> [kämmenten keskikohta, puoliväli sivulle (maailmassa)].
 func _kepin_otteet() -> Dictionary:
+	if t >= 13.8:
+		return {}
 	var jo: Node3D = (peli.get("_people") as Dictionary).johtaja
-	var oikea := jo.global_basis.x.normalized()
-	if t < 5.5:  # kantaa laattaa reunoista
-		return {"johtaja": [(_laatta.get_node("levy") as Node3D).global_position + Vector3(0, 1.0, 0), oikea * 0.3]}
-	if (t >= 9.3 and t < 10.3) or (t >= 12.5 and t < 13.1):  # siirtää keppiä
-		return {"johtaja": [(_laatta.get_node("seivas") as Node3D).global_position + Vector3(0, 0.9, 0), oikea * 0.05]}
-	return {}
+	var seivas := _laatta.get_node("seivas") as Node3D
+	return {"johtaja": [seivas.to_global(Vector3(0, 0.95, -0.07)), jo.global_basis.x.normalized() * 0.05]}
 
 
 ## Loppuasento: osat paikoilleen ja hahmot asemiinsa (myös ohitus).
@@ -323,6 +319,7 @@ func valmis() -> void:
 	t = KESTO
 	_tapahtumat.clear()
 	_aseta()
+	(_laatta.get_node("levy") as Node3D).position = Vector3.ZERO
 	var people: Dictionary = peli.get("_people")
 	for r: String in REITIT.keys() + ["johtaja"]:
 		_vapauta(r, people[r])

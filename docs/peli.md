@@ -8,12 +8,13 @@
    koordinaattimenetelmä tai koordinaattimenetelmä joukkueena ja lopuksi heittimenjohtaja, suuntaaja tai (koordinaattimenetelmässä) laskija.
    Valinta tehdään ←/→ ja vahvistetaan Enterillä, tai napautetaan (klikataan) korttia. Muut roolit hoitaa NPC-miehistö, joka toistaa komennot oikein:
    harjoituksen virheet tulevat pelaajan omista komennoista ja suuntauksesta.
-3. **Asemaanajo.** Pelin alussa potero on tyhjä. Harjoituksen johtaja käskee heitinryhmän asemaan, ja kaksi asiaa
-   tapahtuu yhtä aikaa. Heittimen johtaja vie suuntakepin (laatta kiinni siinä) etumaastoon ja asettaa sen oikealle
-   paikalle käsisuuntakehän avulla. Samalla apusuuntaaja (panostaja) tuo vastimen ja lyö sen paikalleen, suuntaaja
-   tuo tuen, asettaa sen ja antaa apusuuntaajalle, ja lataaja tuo putken, joka asetetaan vastimeen ja kiinnitetään
-   tukeen. Lopuksi johtaja tulee poteroon ja kuplat tasataan. Suuntain ja apukeppi tulevat näkyviin vasta, kun
-   ensimmäistä suuntausta tehdään. Kestää noin 17 s; Enter ohittaa (`scripts/asemaanajo.gd`).
+3. **Asemaanajo.** Alkuvalikossa tuliasema on tyhjä, ja ryhmä juoksee sinne vasta, kun harjoituksen johtaja käskee
+   asemaan. Heittimen johtaja vie pelkän kiinnityspisteseipään etumaastoon, siirtyy seiväs kädessä sivuttain oikeaan
+   kohtaan ja iskee sen maahan. Samalla apusuuntaaja (panostaja) tuo vastimen ja lyö sen paikalleen, suuntaaja tuo
+   tuen, asettaa sen ja antaa apusuuntaajalle, ja lataaja tuo putken, joka asetetaan vastimeen ja kiinnitetään
+   tukeen. Lopuksi johtaja tulee poteroon ja kuplat tasataan. Kiinnityspisteen laatta ja apukeppi tulevat näkyviin
+   tulitehtävän alkaessa ja suuntain ensimmäisessä suuntauksessa. Kestää noin 17 s; Enter ohittaa
+   (`scripts/asemaanajo.gd`).
 4. **Kolme tulitehtävää:** haarukointi puupinon luona, toinen suunta tynnyreillä ja kiireellinen tehtävä
    pressutaululla. Jokaisen sarjan jälkeen nähdään osumat maalissa ja kaatuneet hahmomaalit.
    Kartta-arvio maalista arvotaan joka kerta (sivu ±40 piirua, etäisyys ±110 m), joten ensimmäinen sarja osuu
@@ -169,15 +170,31 @@ metreiksi tähystysetäisyydellä (tietolaatikossa).
 
 #### Sääsanoma
 
-Toisesta tulitehtävästä alkaen laskija saa ennen komentoa sääsanoman: tuulen suunnan (mistä), nopeuden ja lämpötilan.
-Siitä tehdään laskenta tason päällä (FM 23-91, kohta 4-6):
+Toisessa tulitehtävässä laskija saa ennen komentoa ballistisen sääsanoman **METB3** (STANAG 4061): otsikko
+(`METB3Q LaLaLaLoLoLo`, `YYGoGoGoG hhhPPP`) ja rivit 00–06 muodossa `ZZddff TTTDDD` (rivi, tuulen suunta satoina
+NATO-piiruina, nopeus solmuina, ilman lämpötila ja tiheys prosentteina normaalista, ensimmäinen 1 jätetty pois).
+Taulukkokantamat on laadittu standardi-ilmakehälle (merenpinnalla +15 °C ja 1013,25 hPa). Sanoma ilmoittaa
+poikkeaman suoraan prosentteina normaalista, joten taulukosta näkee ilman fysiikan kaavoja, montako metriä kranaatti
+lentää pidemmälle tai lyhyemmälle; lomake näyttää sen kunkin arvon alla.
 
-1. tuulikulma = tuulen suunta − ampumasuunta (tarvittaessa +60-00)
-2. komponenttitaulukosta 1 m/s tuulen sivu- ja pituusosa (lähin 5-00 rivi), kerrottuna tuulen nopeudella
-3. sivu- ja pituustuuli kerrottuna matkan yksikkökorjauksilla; lämpötila lisätään pituuteen
+Korjaus lasketaan käsin kuten FM 23-91:n kohdassa 4-6 (lomake DA 2601-1), ↑/↓ siirtää kursoria ja ←/→ muuttaa
+lukemaa (Shift 10-kertaisesti):
+
+1. rivi ampumataulukosta matkan ja panoksen mukaan (koko maalialueelle: perussuunta, 600 m, panos 1)
+2. tuulen suunta ampumasuuntaan = sanoman suunta − ampumasuunta (tarvittaessa +64)
+3. sivu- ja pituustuuli = 1 solmun komponentit × tuulen nopeus
+4. lämpötila ja tiheys sanomasta, korjattuina heittimen ja sääaseman korkeuserolla
+5. lähtönopeuden muutos DV ruudin lämpötilasta
+6. sivukorjaus = sivutuuli × yksikkökorjaus; matkakorjaus = pituustuulen, lämpötilan, tiheyden ja DV:n erot
+   normaaliin × yksikkökorjaukset, yhteenlaskettuina (kukin pyöristettynä metriin)
+
+Sää muuttuu hitaasti, joten korjaus on valmis korjausvektori koko alueelle: seuraavassa tulitehtävässä laskentaa ei
+toisteta. Tasolla sininen rengas näyttää neulan pisteen siirrettynä korjauksen verran.
 
 Korjaus kirjataan tason tietolaatikkoon ja lisätään automaattisesti tasolta luettuihin arvoihin, kun komento annetaan.
-Tutustumistasolla väärin lasketut kentät kerrotaan. Yksikkökorjausten luvut ovat pelin omia.
+Tutustumistasolla väärin lasketut kentät kerrotaan. Sanoman muoto ja laskennan vaiheet ovat standardin mukaiset;
+taulukoiden luvut ovat pelin omia. Sivukorjaus saadaan suoraan pelin piiruina (6000), ja karttapohjoisen ja
+tosipohjoisen eroa ei huomioida.
 
 Sarjan jälkeen TJ korjaa omasta suunnastaan korjauskomennolla, esim. "TUKOM V30 J40": sivu (O = oikealle, V =
 vasempaan) piiruina TJ:n katselinjasta 10 piirun tarkkuudella ja pituus (J = jatka, L = lyhennä) metreinä katselinjaa
@@ -265,7 +282,8 @@ ampumataulukoita:
 - Korjaus piirretään tasolle tähystyssuunnan mukaan viimeksi ammutuista arvoista (sivu kohtisuoraan, pituus pitkin):
   [FM 23-91 Mortar Gunnery](https://www.bits.de/NRANEU/others/amd-us-archive/FM23-91(00).pdf), luku 12 (Yhdysvaltain
   menetelmä; pelin vertailukohta, koska suomalaista laskijan ohjetta ei löytynyt julkisena).
-- Sääsanoman laskenta (tuulikulma, komponenttitaulukko, yksikkökorjaukset): FM 23-91, kohta 4-6.
+- Sääsanoman muoto (METB3, STANAG 4061): [FM 3-09.15](https://www.globalsecurity.org/military/library/policy/army/fm/3-09-15/fm-3-09-15.pdf),
+  liite A; laskenta käsin: [FM 23-91](https://www.bits.de/NRANEU/others/amd-us-archive/FM23-91(00).pdf), kohta 4-6.
 - Iskun ammusmäärä, kesto ja viimeinen yhteislaukaus: virallista julkista ohjetta ei löytynyt. Luvut ovat
   harrastajalähteistä: [LDD Kyllikki, epäsuora tuli](https://kyllikki.fi/?p=tactics_ofp_epasuoratuli) (81 krh:
   18 kranaattia / putki / 60 s, 17 pikatulena) ja

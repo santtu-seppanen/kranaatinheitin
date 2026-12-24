@@ -1672,6 +1672,8 @@ func _look(r: String) -> Dictionary:
 func _build_people() -> void:
 	for r: String in ["suuntaaja", "lataaja", "ammusmies", "johtaja", "valvoja", "laskija"]:  # pelaaja tulee roolinsa paikalle
 		_spawn(r)
+	for r: String in Asemaanajo.REITIT.keys() + ["johtaja"]:  # alkuvalikossa tuliasema on tyhjä
+		(_people[r] as Node3D).visible = false
 	_rakenna_taso_poyta()
 	_rakenna_ammuspoyta()
 
@@ -1890,7 +1892,7 @@ func _pose_hands() -> void:
 			var out: Vector3 = right if lr == "_r" else -right  # kranaatin keskeltä tämän käden puolelle
 			_hand(lt, lr, mid + out * 0.041, -out, 1.0 if lr == "_r" else -1.0, fwd, PALM_GAP + 0.027)  # kaareva kylki: sormet eivät uppoa
 	var jo: Node3D = _people.get("johtaja")
-	if asemaan and not _asema.johtaja_tahtaa():
+	if asemaan:
 		jo = null
 	if jo != null and jo.has_meta("kiikari"):
 		var bino: Node3D = jo.get_meta("kiikari")
@@ -2307,6 +2309,9 @@ func _start_target() -> void:
 		_people.johtaja.position = SPOTS.johtaja[0]
 		_people.johtaja.rotation.y = SPOTS.johtaja[1]
 		_people.johtaja.play("Idle", 0.2)
+	(_laatta.get_node("levy") as Node3D).visible = true  # kiinnityspisteen laatta ja apukeppi tulitehtävän alkaessa
+	_laatta.visible = true
+	_keppi.visible = true
 	_paivita_ammuspoyta.call_deferred()
 	phase = "havainto_info"
 	_kiikari_sivu = 0.0
@@ -2745,12 +2750,12 @@ func _input(ev: InputEvent) -> void:
 func _taso_input(delta: float) -> void:
 	var nopea := Input.is_action_pressed("sprint")
 	match _taso_vaihe:
-		SAA:
-			if Input.is_action_just_pressed("left"):
+		SAA:  # kursori ↑/↓, lukema ←/→
+			if Input.is_action_just_pressed("forward"):
 				_saa_kentta = maxi(0, _saa_kentta - 1)
-			if Input.is_action_just_pressed("right"):
+			if Input.is_action_just_pressed("back"):
 				_saa_kentta = mini(SAA_KENTAT.size() - 1, _saa_kentta + 1)
-			var ax := (1 if _painettu("forward", delta) else 0) - (1 if _painettu("back", delta) else 0)
+			var ax := (1 if _painettu("right", delta) else 0) - (1 if _painettu("left", delta) else 0)
 			if ax != 0:
 				_saa_arvot[_saa_kentta] = clampi(_saa_arvot[_saa_kentta] + ax * (10 if nopea else 1),
 					SAA_RAJAT[_saa_kentta][0], SAA_RAJAT[_saa_kentta][1])
@@ -2803,69 +2808,171 @@ func _taso_enter() -> void:
 	anna_komento()
 
 
-# --- Laskija: sääsanoma -----------------------------------------------------------------------------------------
-# Toisesta tulitehtävästä alkaen laskija saa sääsanoman ennen ensimmäistä komentoa ja laskee siitä sääkorjauksen kuten
-# FM 23-91:n kohdassa 4-6: tuulikulma = tuulen suunta - ampumasuunta, komponenttitaulukosta 1 m/s tuulen sivu- ja
-# pituusosa, ne kerrotaan tuulen nopeudella ja matkan yksikkökorjauksilla, ja lämpötila lisätään pituuteen. Korjaus
-# kirjataan tasolle ja lisätään tasolta luettuihin arvoihin (ampuma-arvot). Taulukoiden luvut ovat pelin omia.
+# --- Laskija: sääsanoma (METB3) ---------------------------------------------------------------------------------
+# Toisesta tulitehtävästä alkaen laskija saa ennen ensimmäistä komentoa ballistisen sääsanoman METB3 (STANAG 4061,
+# muoto FM 3-09.15:n liitteestä A) ja laskee siitä sääkorjauksen käsin kuten FM 23-91:n kohdassa 4-6 (lomake DA 2601-1):
+# rivi ampumataulukosta, tuulen suunta ampumasuunnan suhteen, sivu- ja pituustuuli, lämpötila ja tiheys korkeuserolla
+# korjattuina, lähtönopeuden muutos ruudin lämpötilasta, ja erot normaaliin kerrotaan yksikkökorjauksilla. Sanoman
+# suunnat ovat NATO-piiruja (6400) ja nopeudet solmuja; korjaus saadaan pelin piiruina (6000) ja metreinä.
+# Yksikkökorjausten luvut ovat pelin omia, eivät 81 mm:n ampumataulukosta. Taulukkokantamat on laadittu standardi-
+# ilmakehälle (merenpinnalla +15 °C ja 1013,25 hPa), ja sanoman prosentit ovat poikkeamia siitä: taulukosta näkee
+# suoraan, montako metriä kranaatti lentää pidemmälle tai lyhyemmälle.
 
-const SAA_NORMI := 15.0  # lämpötila (°C), jolle kantamat on laskettu
-const LAMPO_K := 0.001  # kantaman muutos asteelta (osuus matkasta): kylmä ilma lyhentää
-const SAA_KENTAT := ["Tuulikulma (satoina piiruina)", "Sivutuuli (m/s, + O / - V)", "Pituustuuli (m/s, + J / - L)",
-	"Sivukorjaus (piirua, + O / - V)", "Pituuskorjaus (m, + J / - L)"]
-const SAA_RAJAT := [[0, 59], [-15, 15], [-15, 15], [-99, 99], [-150, 150]]
-const SAA_VARA := [1, 1, 1, 4, 6]  # tarkistuksen hyväksymä poikkeama kentittäin
-var _saa := {}  # voimassa oleva sääsanoma {suunta (mistä, kartan piirut), nopeus, lampo}; tyhjä = ei sanomaa
-var _saa_arvot := [0, 0, 0, 0, 0]  # laskijan lomake
+const SOLMU := 0.514444  # m/s
+const NATO_PIIRU := 6400.0
+const RIVIKORKEUDET := [0.0, 200.0, 500.0, 1000.0, 1500.0, 2000.0, 3000.0]  # METB3:n rivien 00-06 yläkorkeudet (m)
+const SAA_ALUE_MATKA := 600.0  # sääkorjaus lasketaan koko maalialueelle tällä matkalla ja alueen panoksella
+const SAA_ALUE_PANOS := 1
+const HEITIN_KORKEUS := 170.0  # heittimen korkeus merenpinnasta (m), 10 m:n tarkkuudella
+const RUUTI_NORMI := 21.0  # ruudin lämpötila (°C), jolle kantamat on laskettu
+const RUUTI_DV := 0.1  # lähtönopeuden muutos (m/s) astetta kohti: kylmä ruuti lyhentää
+const SAA_KENTAT := ["Sanoman rivi", "Tuulen suunta ampumasuuntaan (satoina)", "Sivutuuli (kn, + O / - V)",
+	"Pituustuuli (kn, + vasta / - myötä)", "Ilman lämpötila (%)", "Ilman tiheys (%)", "Lähtönopeuden muutos DV (m/s)",
+	"Sivukorjaus (piirua, + O / - V)", "Matkakorjaus (m, + J / - L)"]
+const SAA_RAJAT := [[0, 6], [0, 63], [-40, 40], [-40, 40], [850, 1150], [850, 1150], [-60, 60], [-99, 99], [-150, 150]]
+const SAA_VARA := [0, 1, 1, 1, 1, 1, 1, 3, 5]  # tarkistuksen hyväksymä poikkeama kentittäin
+const SAA_KYMMENYKSET := [4, 5, 6]  # kentät, joiden arvo on kymmenyksinä
+var _saa := {}  # voimassa oleva sanoma {ampuma, mdp, paine, ruuti, paiva, aika, rivit [[dd, ff, TTT, DDD]]}; tyhjä = ei
+var _saa_arvot := [0, 0, 0, 0, 1000, 1000, 0, 0, 0]  # laskijan lomake
 var _saa_kentta := 0
 var _saakorj := Vector2.ZERO  # tasolle kirjattu korjaus: x + oikealle (piirua), y + jatka (m)
 
 
-## Uusi sääsanoma tulitehtävän alussa (laskija, toisesta tehtävästä alkaen): tuuli ja lämpötila vaikuttavat iskemiin.
+## Uusi sääsanoma tulitehtävän alussa (laskija, toisesta tehtävästä alkaen): tuuli, ilma ja ruuti vaikuttavat iskemiin.
+## Sää muuttuu hitaasti: sanoma ja siitä alueelle ja panokselle laskettu korjaus ovat voimassa harjoituksen loppuun, joten
+## seuraavassa tulitehtävässä korjaus otetaan suoraan käyttöön ilman uutta laskentaa.
 func _saa_uusi() -> void:
-	_saa = {}
-	_saakorj = Vector2.ZERO
 	if not (laskija and target_i > 0):
+		_saa = {}
+		_saakorj = Vector2.ZERO
 		return
-	_saa = {"suunta": rng.randi_range(0, 59) * 100.0, "nopeus": float(rng.randi_range(4, 10)), "lampo": float(rng.randi_range(-25, 5))}
-	# Kartan suunta -> heittimen sivu on + 20-00; tuuli puhaltaa vastakkaiseen suuntaan (+ 30-00).
-	_tuuli = _dir(float(_saa.suunta) + 2000.0 + 3000.0) * float(_saa.nopeus)
-	_savutuuli = _tuuli
-	_saa_arvot = [0, 0, 0, 0, 0]
+	if not _saa.is_empty():
+		_saa_voimaan()
+		_narrate("Sääsanoma voimassa: valmis sääkorjaus %s." % saakorj_teksti(_saakorj), 6.0)
+		return
+	_saakorj = Vector2.ZERO
+	var dd := rng.randi_range(0, 63)
+	var ff := rng.randi_range(8, 18)
+	var lampo := rng.randi_range(915, 975)  # 0,1 %: talvi-ilma on normaalia kylmempää ja tiheämpää
+	var tiheys := rng.randi_range(1030, 1100)
+	var rivit := []
+	for i in RIVIKORKEUDET.size():  # tuuli voimistuu ja kääntyy ylöspäin, ilma ohenee
+		rivit.append([posmod(dd + i + rng.randi_range(0, 1), 64), ff + i * 2 + rng.randi_range(0, 1), lampo - i * 2, tiheys - i * 3])
+	_saa = {"ampuma": _alue_ampuma(), "mdp": HEITIN_KORKEUS + rng.randi_range(-12, 12) * 10.0,
+		"paine": rng.randi_range(970, 1035), "ruuti": rng.randi_range(-25, 5), "paiva": rng.randi_range(1, 28),
+		"aika": rng.randi_range(40, 180), "rivit": rivit}
+	_saa_voimaan()
+	_saa_arvot = [0, 0, 0, 0, 1000, 1000, 0, 0, 0]
 	_saa_kentta = 0
 	_taso_vaihe = SAA
 
 
-## Ampumasuunta (kartan suunta, 100 piirua) ja matka (100 m) maalin ilmoitetuista koordinaateista.
+func _saa_voimaan() -> void:
+	var r: Array = _saa.rivit[saa_rivi()]
+	# Sanoman suunta on karttasuunta, mistä tuulee; maailmassa heittimen sivu on + 20-00 ja tuuli puhaltaa vastakkaiseen.
+	_tuuli = _dir(float(r[0]) * 100.0 * 6000.0 / NATO_PIIRU + 2000.0 + 3000.0) * float(r[1]) * SOLMU
+	_savutuuli = _tuuli
+
+
+## Alueen ampumasuunta (NATO-piirua, 100:n tarkkuudella) ja matka (m): perussuunta ja maalialueen keskietäisyys.
+func _alue_ampuma() -> Vector2:
+	var suunta := snappedf(PERUSSUUNTA * NATO_PIIRU / 6000.0, 100.0)
+	return Vector2(suunta, SAA_ALUE_MATKA)
+
+
+## Sanoman laskennassa käytettävä ampumasuunta ja matka.
 func saa_ampuma() -> Vector2:
-	return Vector2(fposmod(snappedf(kartta_suunta(_tahystys), 100.0), 6000.0), snappedf(_tahystys.length(), 100.0))
+	return _saa.ampuma
 
 
-## Komponenttitaulukon rivi tuulikulmalle (piirua): 1 m/s tuulen korjaus sivuun (+ O) ja pituuteen (+ J).
-static func saa_komponentit(kulma: float) -> Vector2:
-	var a := snappedf(kulma, 500.0) * MIL
+## Sanoman rivi (ampumataulukosta): alin rivi, jonka korkeus riittää lentoradan lakikorkeudelle.
+func saa_rivi() -> int:
+	var r := saa_ampuma().y
+	var laki := r * tan(e_for(r, SAA_ALUE_PANOS) * MIL) / 4.0
+	for i in RIVIKORKEUDET.size():
+		if laki <= RIVIKORKEUDET[i]:
+			return i
+	return RIVIKORKEUDET.size() - 1
+
+
+## Taulukko A: 1 solmun tuulen sivuosa (+ korjaus oikealle) ja pituusosa (+ vastatuuli), kulma satoina NATO-piiruina.
+static func saa_komponentit(kulma: int) -> Vector2:
+	var a := kulma * 100.0 / NATO_PIIRU * TAU
 	return Vector2(snappedf(sin(a), 0.01), snappedf(cos(a), 0.01))
 
 
-## Yksikkökorjaukset matkalle r: sivu (piirua / 1 m/s), pituus (m / 1 m/s), lämpötila (m / aste alle normin).
-static func saa_yksikot(r: float) -> Vector3:
-	return Vector3(snappedf(TUULI_AJO / (r * MIL), 0.1), TUULI_AJO, snappedf(r * LAMPO_K, 0.1))
+## Taulukko B: lämpötilan ja tiheyden korjaus (%) heittimen korkeuserolle sääasemaan (m, + heitin ylempänä).
+static func saa_korkeuskorjaus(dh: float) -> Vector2:
+	return Vector2(snappedf(-dh * 0.00226, 0.1), snappedf(-dh * 0.0097, 0.1))
 
 
-## Oikein lasketun lomakkeen arvot.
+## Taulukko D matkalle r: sivu (piirua / solmu), sitten matkakorjaus (m) yhtä solmua vastatuulta, 1 % lämpötilan ja
+## 1 % tiheyden lisäystä sekä 1 m/s lähtönopeuden lisäystä kohti.
+static func saa_yksikot(r: float) -> Array:
+	var tuuli := TUULI_AJO * SOLMU  # osuman siirtymä (m) solmua kohti
+	return [snappedf(tuuli / (r * MIL), 0.01), snappedf(tuuli, 0.01), snappedf(-r * 0.001, 0.01),
+		snappedf(r * 0.0015, 0.01), snappedf(-r * 0.01, 0.1)]
+
+
+## Oikein lasketun lomakkeen arvot (kymmenyskentät kymmenyksinä).
 func saa_oikeat() -> Array:
+	var rivi := saa_rivi()
+	var r: Array = _saa.rivit[rivi]
 	var am := saa_ampuma()
-	var kulma := fposmod(float(_saa.suunta) - am.x, 6000.0)
+	var kulma := posmod(int(r[0]) - int(am.x / 100.0), 64)
 	var komp := saa_komponentit(kulma)
-	var sivutuuli := roundf(komp.x * float(_saa.nopeus))
-	var pituustuuli := roundf(komp.y * float(_saa.nopeus))
+	var sivu := roundi(komp.x * float(r[1]))
+	var pituus := roundi(komp.y * float(r[1]))
+	var kork := saa_korkeuskorjaus(HEITIN_KORKEUS - float(_saa.mdp))
+	var lampo := int(r[2]) + roundi(kork.x * 10.0)
+	var tiheys := int(r[3]) + roundi(kork.y * 10.0)
+	var dv := roundi((float(_saa.ruuti) - RUUTI_NORMI) * RUUTI_DV * 10.0)
 	var y := saa_yksikot(am.y)
-	return [int(kulma / 100.0), int(sivutuuli), int(pituustuuli), int(roundf(sivutuuli * y.x)),
-		int(roundf(pituustuuli * y.y + (SAA_NORMI - float(_saa.lampo)) * y.z))]
+	var matka := roundf(pituus * y[1]) + roundf((lampo - 1000) / 10.0 * y[2]) + roundf((tiheys - 1000) / 10.0 * y[3]) \
+		+ roundf(dv / 10.0 * y[4])
+	return [rivi, kulma, sivu, pituus, lampo, tiheys, dv, roundi(sivu * y[0]), int(matka)]
+
+
+## Ilman lämpötilan, tiheyden ja ruudin lämpötilan vaikutus kantamaan r (m).
+func _ilma_siirto(r: float) -> float:
+	if _saa.is_empty():
+		return 0.0
+	var rivi: Array = _saa.rivit[saa_rivi()]
+	var kork := saa_korkeuskorjaus(HEITIN_KORKEUS - float(_saa.mdp))
+	var y := saa_yksikot(maxf(r, 50.0))
+	# Taulukon yksikkökorjaus on korjaus (vastakkainen vaikutukselle).
+	return -((float(rivi[2]) / 10.0 + kork.x - 100.0) * y[2] + (float(rivi[3]) / 10.0 + kork.y - 100.0) * y[3]
+		+ (float(_saa.ruuti) - RUUTI_NORMI) * RUUTI_DV * y[4])
 
 
 static func saakorj_teksti(v: Vector2) -> String:
 	return "%s%d %s%d" % ["O" if v.x >= 0.0 else "V", int(absf(v.x)), "J" if v.y >= 0.0 else "L", int(absf(v.y))]
+
+
+func _saa_arvo_teksti(i: int, v: int) -> String:
+	if i == 0 or i == 1:
+		return "%02d" % v
+	if i in SAA_KYMMENYKSET:
+		return "%+.1f" % (v / 10.0) if i == 6 else "%.1f" % (v / 10.0)
+	return "%+d" % v
+
+
+## Mitä lomakkeen arvo tekee kranaatille taulukon mukaan (korjauksen vastakohta): "6 m lyhyemmälle". Tyhjä kentille,
+## joilla ei ole omaa vaikutusta.
+func saa_vaikutus(i: int, v: int) -> String:
+	var y := saa_yksikot(saa_ampuma().y)
+	if i == 2:
+		var sivu := roundi(v * y[0])
+		return "" if sivu == 0 else "kranaatti %d piirua %s" % [absi(sivu), "vasemmalle" if sivu > 0 else "oikealle"]
+	var korjaus := 0.0
+	match i:
+		3: korjaus = v * y[1]
+		4: korjaus = (v - 1000) / 10.0 * y[2]
+		5: korjaus = (v - 1000) / 10.0 * y[3]
+		6: korjaus = v / 10.0 * y[4]
+		_: return ""
+	var m := roundi(korjaus)
+	return "ei vaikutusta matkaan" if m == 0 else "kranaatti %d m %s" % [absi(m), "lyhyemmälle" if m > 0 else "pidemmälle"]
 
 
 ## Enter lomakkeella: seuraava kenttä, viimeisessä korjaus kirjataan tasolle ja siirrytään neulaan. Tutustumistasolla
@@ -2875,48 +2982,75 @@ func _saa_enter() -> void:
 	if _saa_kentta < SAA_KENTAT.size() - 1:
 		_saa_kentta += 1
 		return
-	_saakorj = Vector2(_saa_arvot[3], _saa_arvot[4])
+	_saakorj = Vector2(_saa_arvot[7], _saa_arvot[8])
 	var viesti := "Sääkorjaus %s kirjattu tasolle." % saakorj_teksti(_saakorj)
 	if not vaikea():
 		var oikea := saa_oikeat()
 		var vaarin: Array[String] = []
 		for i in SAA_KENTAT.size():
 			if absi(int(_saa_arvot[i]) - int(oikea[i])) > SAA_VARA[i]:
-				vaarin.append("%s: %d" % [String(SAA_KENTAT[i]).get_slice(" (", 0), oikea[i]])
+				vaarin.append("%s: %s" % [String(SAA_KENTAT[i]).get_slice(" (", 0), _saa_arvo_teksti(i, oikea[i])])
 		if not vaarin.is_empty():
 			viesti += " Tarkista: " + ", ".join(vaarin) + "."
 	_narrate(viesti, 8.0)
 	_taso_vaihe = NEULA
 
 
-## Sääsanoma ja laskentalomake tason päälle.
+## METB3-sanoma ja taulukot vasemmalle, laskentalomake oikealle, tason päälle.
 func _draw_saa(alue: Rect2, k: float) -> void:
 	var font := ThemeDB.fallback_font
-	var r := Rect2(alue.get_center() - Vector2(280, 250) * k, Vector2(560, 500) * k)
+	var r := Rect2(alue.get_center() - Vector2(450, 260) * k, Vector2(900, 520) * k)
 	MG.kentta(_view, r, k)
 	var am := saa_ampuma()
-	var y3 := saa_yksikot(am.y)
+	var y := saa_yksikot(am.y)
 	var vaalea := Color(0.95, 0.94, 0.86)
 	var khaki := Color(1.0, 0.88, 0.5)
-	var rivi := func(t: String, y: float, koko: int, vari: Color, x := 22.0) -> void:
-		_view.draw_string(font, r.position + Vector2(x, y) * k, t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(koko * k), vari)
+	var rivi := func(t: String, yy: float, koko: int, vari: Color, x := 22.0) -> void:
+		_view.draw_string(font, r.position + Vector2(x, yy) * k, t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(koko * k), vari)
+
 	rivi.call("SÄÄSANOMA", 32.0, 20, khaki)
-	rivi.call("Tuuli suunnasta %02d-00, %d m/s.   Lämpötila %+d °C (normi +15)." % [int(_saa.suunta / 100.0), int(_saa.nopeus), int(_saa.lampo)], 56.0, 16, vaalea)
-	rivi.call("Ampumasuunta %02d-00 (maali), matka %d m.   Tuulikulma = tuulen suunta - ampumasuunta (+60-00)." % [int(am.x / 100.0), int(am.y)], 78.0, 13, vaalea)
-	rivi.call("Tuulikulma   sivu / pituus, korjaus 1 m/s tuulelle", 104.0, 13, khaki)
-	for i in 12:
-		var komp := saa_komponentit(i * 500.0)
-		rivi.call("%02d-00    %+.2f / %+.2f" % [i * 5, komp.x, komp.y], 122.0 + (i % 6) * 17.0, 13, vaalea, 22.0 if i < 6 else 280.0)
-	rivi.call("Yksikkökorjaukset (%d m): sivu %.1f piirua / m/s, pituus %.1f m / m/s," % [int(am.y), y3.x, y3.y], 234.0, 13, khaki)
-	rivi.call("lämpötila %.1f m / aste alle +15 (J)." % y3.z, 250.0, 13, khaki)
+	# Octantti 3 = pohjoinen leveys, itäinen pituus 0-90°; 642277 = 64,2° N 27,7° E.
+	rivi.call("METB33 642277", 58.0, 16, vaalea)
+	rivi.call("%02d%03d0 %03d%03d" % [_saa.paiva, _saa.aika, int(_saa.mdp / 10.0), int(_saa.paine) % 1000], 76.0, 16, vaalea)
+	for i in _saa.rivit.size():
+		var m: Array = _saa.rivit[i]
+		rivi.call("%02d%02d%02d %03d%03d" % [i, m[0], m[1], int(m[2]) % 1000, int(m[3]) % 1000], 98.0 + i * 18.0, 16, vaalea)
+	rivi.call("rivi, suunta (satoina),", 98.0, 12, khaki, 150.0)
+	rivi.call("nopeus kn; lämpötila", 114.0, 12, khaki, 150.0)
+	rivi.call("ja tiheys % normaalista", 130.0, 12, khaki, 150.0)
+	rivi.call("(ensimmäinen 1 pois).", 146.0, 12, khaki, 150.0)
+	rivi.call("Otsikko: asema %d m," % int(_saa.mdp), 170.0, 12, khaki, 150.0)
+	rivi.call("paine %.1f %%." % (_saa.paine / 10.0), 186.0, 12, khaki, 150.0)
+	rivi.call("Normaali = standardi-ilmakehä: +15 °C ja 1013,25 hPa merenpinnalla.", 222.0, 12, khaki)
+
+	var dh := HEITIN_KORKEUS - float(_saa.mdp)
+	var kork := saa_korkeuskorjaus(dh)
+	rivi.call("Heitin %d m, ruuti %+d °C.  Ampumasuunta %02d (NATO), matka %d m." % [int(HEITIN_KORKEUS), _saa.ruuti,
+		int(am.x / 100.0), int(am.y)], 240.0, 13, khaki)
+	rivi.call("Ampumataulukko, panos %d, %d m:  sanoman rivi %02d" % [SAA_ALUE_PANOS, int(am.y), saa_rivi()], 262.0, 13, vaalea)
+	rivi.call("1 kn sivutuuli: %.2f piirua.  1 kn vastatuuli: %.2f m lyhyemmälle." % [y[0], y[1]], 279.0, 13, vaalea)
+	rivi.call("+1 %% lämpötila: %.2f m pidemmälle.  +1 %% tiheys: %.2f m lyhyemmälle." % [-y[2], y[3]], 296.0, 13, vaalea)
+	rivi.call("+1 m/s DV: %.1f m pidemmälle.  Alle normaalin: päinvastoin." % -y[4], 313.0, 13, vaalea)
+	rivi.call("Korkeusero %+d m:  lämpötila %+.1f, tiheys %+.1f" % [int(dh), kork.x, kork.y], 336.0, 13, vaalea)
+	rivi.call("Ruuti: DV %.1f m/s / aste alle tai yli +21 °C" % RUUTI_DV, 353.0, 13, vaalea)
+	rivi.call("Tuulen suunta ampumasuuntaan = sanoma - ampuma (+64).", 376.0, 13, khaki)
+	rivi.call("1 kn tuuli, sivu / pituus (+ O, + vasta):", 393.0, 13, khaki)
+	var oma := posmod(int(_saa.rivit[_saa_arvot[0]][0]) - int(am.x / 100.0), 64)
+	for i in 6:  # taulukon rivit lomakkeelle merkityn suunnan ympäriltä
+		var kulma := posmod((_saa_arvot[1] if _saa_kentta > 1 else oma) - 2 + i, 64)
+		var komp := saa_komponentit(kulma)
+		rivi.call("%02d   %+.2f / %+.2f" % [kulma, komp.x, komp.y], 411.0 + (i % 3) * 17.0, 13, vaalea, 22.0 if i < 3 else 200.0)
+
+	rivi.call("LASKENTA (DA 2601-1)", 32.0, 16, khaki, 470.0)
 	for i in SAA_KENTAT.size():
-		var y := 286.0 + i * 33.0
+		var yy := 68.0 + i * 42.0
 		if i == _saa_kentta:
-			_view.draw_rect(Rect2(r.position + Vector2(16, y - 21) * k, Vector2(528, 29) * k), Color(1.0, 0.85, 0.3, 0.28))
-		rivi.call(String(SAA_KENTAT[i]), y, 16, vaalea)
-		rivi.call("%+d" % _saa_arvot[i] if i > 0 else "%02d" % _saa_arvot[i], y, 18, khaki, 450.0)
-	rivi.call("%s kenttä   %s arvo (%s nopea)   %s seuraava" % [Settings.pair("left", "right"), Settings.pair("forward", "back"),
-		Settings.cap("sprint"), Settings.cap("interact")], 476.0, 13, vaalea)
+			_view.draw_rect(Rect2(r.position + Vector2(462, yy - 18) * k, Vector2(422, 38) * k), Color(1.0, 0.85, 0.3, 0.28))
+		rivi.call(String(SAA_KENTAT[i]), yy, 15, vaalea, 470.0)
+		rivi.call(_saa_arvo_teksti(i, _saa_arvot[i]), yy, 18, khaki, 815.0)
+		rivi.call(saa_vaikutus(i, _saa_arvot[i]), yy + 15.0, 12, khaki, 470.0)
+	rivi.call("%s rivi lomakkeella   %s arvo (%s nopea)   %s seuraava" % [Settings.pair("forward", "back"),
+		Settings.pair("left", "right"), Settings.cap("sprint"), Settings.cap("interact")], 500.0, 13, vaalea)
 
 
 # --- Johtaja: komennot ------------------------------------------------------------------------------------------
@@ -3552,7 +3686,7 @@ func _iskemapiste(s_eff: float, r_eff: float, paikka := Vector3.ZERO) -> Vector3
 	if _rounds >= 2:
 		r_eff += rng.randfn(0.0, HAJONTA_MATKA) * hajonta
 		s_eff += rng.randfn(0.0, HAJONTA_SIVU) * hajonta
-	r_eff += _lampo_siirto(r_eff)
+	r_eff += _ilma_siirto(r_eff)
 	# Tuuli: ajautuma ampumasuunnassa (pidentää/lyhentää) ja sivulle (piiruiksi etäisyyden mukaan).
 	var ta := (s_eff - BASE_S) * MIL
 	var eteen := Vector3(sin(ta), 0, -cos(ta))
@@ -3560,11 +3694,6 @@ func _iskemapiste(s_eff: float, r_eff: float, paikka := Vector3.ZERO) -> Vector3
 	r_eff += _tuuli.dot(eteen) * TUULI_AJO
 	s_eff += (_tuuli.dot(oik) * TUULI_AJO / maxf(r_eff, 50.0)) / MIL
 	return _siirretty(ground_at(s_eff, r_eff), paikka)
-
-
-## Sääsanoman lämpötilan vaikutus kantamaan (m).
-func _lampo_siirto(r: float) -> float:
-	return 0.0 if _saa.is_empty() else (float(_saa.lampo) - SAA_NORMI) * LAMPO_K * r
 
 
 const VALUU := 0.4  # kranaatin valumisaika putkeen (s): päästöstä lähtöön
@@ -5503,7 +5632,7 @@ func oikeat_arvot(p: int) -> Vector2:
 	var m: Dictionary = TARGETS[_maali_i()]
 	var eteen := _dir(m.s)
 	var oik := Vector3(-eteen.z, 0, eteen.x)
-	var r: float = m.r - _tuuli.dot(eteen) * TUULI_AJO - _lampo_siirto(m.r)
+	var r: float = m.r - _tuuli.dot(eteen) * TUULI_AJO - _ilma_siirto(m.r)
 	if r > range_of(E_MAX, p) or r < range_of(E_MIN, p):
 		return Vector2.ZERO
 	return Vector2(roundf(m.s - _tuuli.dot(oik) * TUULI_AJO / m.r / MIL), roundf(e_for(r, p)))
@@ -5865,13 +5994,6 @@ func _draw_roles(s: Vector2, k: float) -> void:
 		var r: String = _roolit()[i]
 		var rect := _kortti_rect(s, k, i, _roolit().size())
 		_draw_kortti(rect, k, _role_name(r), String(kuvaus[r]), _sel == i)
-		# Nuoli hahmon pään yläpuolelle (rooli näkyy lavastuksessa; laskija on johtajan paikalla).
-		var ch: Node3D = _people.get(r, _people["johtaja"])
-		var hp := ch.to_global(ch.bone_position("Head")) + Vector3(0, 0.45, 0)
-		if not _cam.is_position_behind(hp) and _sel == i:
-			var q := _cam.unproject_position(hp) * (s / Vector2(_vp.size))
-			_view.draw_colored_polygon(PackedVector2Array([q, q + Vector2(-16, -26) * k, q + Vector2(16, -26) * k]), Color(1.0, 0.85, 0.3))
-			_view.draw_polyline(PackedVector2Array([q, q + Vector2(-16, -26) * k, q + Vector2(16, -26) * k, q]), Color(0.2, 0.12, 0.05), 2.0)
 
 
 func _draw_status(s: Vector2, k: float) -> void:
@@ -6397,6 +6519,13 @@ func _draw_taso(s: Vector2, k: float, sisalto := false) -> void:
 	if _taso_vaihe == NEULA:
 		_view.draw_arc(n, 12.0 * k, 0, TAU, 24, Color(0.85, 0.1, 0.1, 0.5 + 0.4 * sin(_t * 6.0)), 2.0)
 	_draw_neula(n, k, _taso_vaihe != NEULA, neula_vari)
+	if not _saa.is_empty() and _taso_vaihe != SAA:  # neulan piste siirrettynä sääkorjauksen verran: tästä arvot
+		var sm := taso_sivu_matka(_neula)
+		var sp: Vector2 = ruutu.call(taso_piste(sm.x + _saakorj.x, sm.y + _saakorj.y))
+		var sininen := Color(0.1, 0.3, 0.75)
+		_view.draw_line(n, sp, sininen, 1.5)
+		_view.draw_arc(sp, 5.0 * k, 0, TAU, 16, sininen, 1.5)
+		_view.draw_string(font, sp + Vector2(7, -4) * k, "sää", HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * k), sininen)
 	if _taso_vaihe == SAA:
 		_draw_saa(Rect2(o, alue.size * ppm), k)
 
