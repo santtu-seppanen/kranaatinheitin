@@ -45,11 +45,12 @@ const HIT_R := 15.0  # maalialue (m): tätä lähempänä tehoammunta (hahmot ka
 ## laukaus rajataan pois, ettei ryhmä katoa pisteeksi.
 const MAALI_KAUKO := 150.0
 const MAX_SHOTS := 5  # kranaatteja tulitehtävää kohden (joukkueen isku ei kuulu tähän)
-## Joukkueen isku: 18 kranaattia putkea kohti minuutissa. 17 ammutaan pikatulena ja viimeinen yhteislaukauksena
-## johtajan käskystä.
-const ISKU_N := 18
+## Joukkueen isku: rauhan aikana puolet oikeasta eli 9 kranaattia putkea kohti puolessa minuutissa (oikeasti 18
+## minuutissa). 8 ammutaan pikatulena ja viimeinen yhteislaukauksena johtajan käskystä.
+const ISKU_N := 9
 const ISKU_VALI := 3.0  # pikatulen laukausväli (s)
-const ISKU_VIIMEINEN := 54.0  # viimeisen kranaatin käsky (s iskun alusta)
+const ISKU_VIIMEINEN := 27.0  # viimeisen kranaatin käsky (s iskun alusta)
+const ISKU_SIIRTO := 1.5  # ensimmäisestä laukauksesta kameran siirtoon maalialueelle (s); lentoaika on pidempi
 const HAJONTA_MATKA := 8.0  # tehoammunnan (2+ kranaattia) satunnaishajonta: etäisyys (m) ja sivu (piirua), keskihajonta
 const HAJONTA_SIVU := 3.0
 var hajonta := 1.0  # satunnaishajonnan kerroin (testit: 0)
@@ -1484,6 +1485,11 @@ func _build_laatta() -> void:
 		B.mesh(_keppi, B.cyl(0.022, 0.022, 0.2, 10), Vector3(0, 0.1 + k * 0.2, 0), Color(0.86, 0.1, 0.08) if k % 2 == 0 else Color(0.96, 0.95, 0.92))
 	B.mesh(_keppi, B.sphere(0.03, 8), Vector3(0, 2.0, 0), Color(0.86, 0.1, 0.08))
 	_place_keppi(15.0)
+	# Alussa potero on tyhjä: asemaanajo tuo keppinsä ja heittimen osat, _nayta_suuntain loput.
+	_laatta.visible = false
+	_keppi.visible = false
+	for osa: String in ["vastin", "putki", "tuki", "suuntain"]:
+		(_parts[osa] as Node3D).visible = false
 
 
 static func _yaw_dir(yaw: float) -> Vector3:
@@ -3006,6 +3012,12 @@ func _part_text(id: String) -> String:
 	return id
 
 
+## Suuntain ja apukeppi tulevat näkyviin, kun ensimmäistä suuntausta aletaan tehdä.
+func _nayta_suuntain() -> void:
+	(_parts["suuntain"] as Node3D).visible = true
+	_keppi.visible = true
+
+
 ## NPC-suuntaaja suuntaa heittimen käsketyille arvoille. Miehistö toistaa komennot aina oikein: väärin toistettu
 ## suunta ("31-50" -> "31-05, korjaan: 31-50") ja väärä panos olivat pelin omaa keksintöä, eivätkä ne opeta
 ## oikeaa suoritusta — harjoituksen virheet tulevat pelaajan omista komennoista ja suuntauksesta.
@@ -3013,6 +3025,7 @@ func _start_lay(delay: float) -> void:
 	_laying = false
 	_valmis = false
 	_after(delay, func() -> void:
+		_nayta_suuntain()
 		_laying = true
 		_lay_t = 0.0
 		_lay_from = Vector3(tube_s, tube_e, tilt)
@@ -3244,6 +3257,7 @@ func _next_part(delay: float) -> void:
 		var part: Array = _queue.pop_front()
 		_say("johtaja", part[1], 3.5)
 		if part[0] == "suunta":
+			_nayta_suuntain()  # suuntaaja alkaa kääntää rumpua
 			_dial_s_on = true  # rumpua saa kääntää jo, vaikka johtaja vielä sanoo käskyä
 		elif part[0] == "korotus":
 			_dial_e_on = true
@@ -3416,7 +3430,7 @@ func _try_fire() -> void:
 	if isku():
 		_isku_alku = _shots
 		_set_cam("wide")
-		_narrate("ISKU: %d kranaattia putkea kohti minuutissa, joukkueelta %d. %s ohittaa." % [ISKU_N, _sarjan_iskemat(),
+		_narrate("ISKU: %d kranaattia putkea kohti puolessa minuutissa, joukkueelta %d. %s ohittaa." % [ISKU_N, _sarjan_iskemat(),
 			Settings.cap("interact")], 8.0)
 		_say("johtaja", "ISKU, AM!", 3.0)
 		for n in ISKU_N - 1:
@@ -3429,6 +3443,11 @@ func _try_fire() -> void:
 		return
 	for n in _rounds:
 		_after(n * 2.2, _load_and_fire.bind(n == _rounds - 1, _sarja_id))
+
+
+## Näytetäänkö iskua maalialueella (kamera siirtyi sinne ensimmäisen laukauksen jälkeen).
+func iskua_katsotaan() -> bool:
+	return phase == "ammunta" and isku() and _cam_mode == "maali"
 
 
 ## Iskun ohitus: ampumatta olevat ja ilmassa olevat kranaatit merkitään saman tien maahan ja siirrytään iskemiin.
@@ -3575,7 +3594,8 @@ func _shoot() -> void:
 	var d := _heitin.global_basis * _tube_dir()
 	var m := _muzzle()
 	Sfx.play("krh_lahto", 0.0 if not _wear_muffs else -8.0, rng.randf_range(0.95, 1.05))  # kranaatin lähtö putkesta
-	_shake = 1.0
+	if not iskua_katsotaan():  # maalialueen kuva ei tärähdä laukauksista
+		_shake = 1.0
 	if _flash == null:
 		_flash = OmniLight3D.new()
 		_flash.light_color = Color(1.0, 0.75, 0.35)
@@ -3598,7 +3618,13 @@ func _shoot() -> void:
 	_flying.append([rnd, m, to, 0.0, FLIGHT, s_eff, r_eff])
 	_diag("KRH laukaus %d maali %d: suunta %.1f korotus %.1f panos %d kallistus %.1f -> osuma suunta %.1f, kantama %.1f m, paikka %s" % [
 		_shots, target_i + 1, tube_s, tube_e, ordered_p, tilt, s_eff, r_eff, to.snapped(Vector3.ONE * 0.1)])  # suunta ja kantama ennen hajontaa ja tuulta
-	if not isku():  # iskussa kamera pysyy heitinasemalla
+	if isku():  # ensimmäinen laukaus näytetään heittimellä, sitten kamera siirtyy maalialueelle
+		if _shots == _isku_alku + 1:
+			var id := _sarja_id
+			_after(ISKU_SIIRTO, func() -> void:
+				if id == _sarja_id and phase == "ammunta" and not maalialue_piilossa():
+					_set_cam("maali"))
+	else:
 		_set_cam("lataus")  # pamaus putken suulta (suuliekki ja savu), sitten kranaatin perään
 	_after(0.45, func() -> void:
 		if phase == "ammunta" and not isku() and not _flying.is_empty():
@@ -3616,10 +3642,15 @@ func _shoot() -> void:
 ## Heittimellä jyrähdys kuuluu viiveellä, koska ääni kulkee n. 340 m/s.
 func _impact(at: Vector3) -> void:
 	_impacts.append(at)
-	var heti := maalialue_piilossa() or _kiikari_hold
+	var katsotaan := iskua_katsotaan()
+	var heti := maalialue_piilossa() or _kiikari_hold or katsotaan
 	if heti:
 		_explosion(at, isku())
-		_rajahdys_kaukaa(at)
+		if katsotaan and not _kiikari_hold:  # kamera maalialueella: pamaus heti eikä kaukaisena jyrähdyksenä
+			_shake = 0.5
+			Sfx.play("krh_rajahdys", -4.0, rng.randf_range(0.92, 1.05))
+		else:
+			_rajahdys_kaukaa(at)
 		_kaada_lahella(at)
 	var landed := 0
 	var merkitty := false
@@ -4221,7 +4252,7 @@ static var _torus: TorusMesh
 
 
 func _explosion(at: Vector3, kevyt := false) -> void:
-	var osa := 0.3 if kevyt else 1.0  # iskussa 54 räjähdystä peräkkäin: kustakin vain osa hiukkasista
+	var osa := 0.3 if kevyt else 1.0  # iskussa 27 räjähdystä peräkkäin: kustakin vain osa hiukkasista
 	_viholliset_pakenevat.call_deferred(at)  # kaatuneet ensin (_impact), sitten eloonjääneet pakenevat
 	if _rajahdysvalo == null:
 		_rajahdysvalo = OmniLight3D.new()
@@ -4571,6 +4602,9 @@ func _start_cutscene() -> void:
 	var ryhmia := _sarjan_iskemat() / maxi(1, _rounds)
 	var vali := 0.35 if isku() else 1.7  # iskun iskemät tiheänä ryöppynä
 	var porras := 0.11 if isku() else 0.35
+	if isku() and _series.all(func(sr: Array) -> bool: return sr[3]):  # koko isku nähtiin jo: vain yhteenveto
+		vali = 0.0
+		porras = 0.0
 	var kesto := 0.9 + ceilf(float(_series.size()) / ryhmia) * vali
 	for i in _series.size():
 		_after(0.9 + (i / ryhmia) * vali + (i % ryhmia) * porras, func() -> void:
@@ -5631,7 +5665,7 @@ func _draw_cutscene(s: Vector2, k: float) -> void:
 	_view.draw_string(font, r.position + Vector2(0, 52 * k), "Laukaus %d / %d   ·   kaatuneita %d / %d" % [_cut_shown, _series.size(),
 		fallen_count(target_i), JOKOT.size()], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(17 * k), Color(0.95, 0.94, 0.88))
 	if joukkue():  # heitinryhmän numero iskemän kohdalla
-		for i in (mini(_cut_shown, 3) if isku() else _cut_shown):  # iskussa 54 numeroa peittäisi kaiken
+		for i in (mini(_cut_shown, 3) if isku() else _cut_shown):  # iskussa 27 numeroa peittäisi kaiken
 			var at: Vector3 = _series[i][0]
 			if _cam.is_position_behind(at):
 				continue
@@ -5673,10 +5707,10 @@ func _wrap_lines(text: String, w: float, size: int) -> Array:
 	return out
 
 
-## Puhekupla puhujan pään yläpuolella, nokka kohti päätä. Ruudun ulkopuolinen puhuja: kupla reunaan, nokka sinne päin.
+## Puhekupla puhujan pään yläpuolella. Ruudun ulkopuolinen puhuja: kupla yläreunaan.
 func _draw_bubble(r: String, text: String, s: Vector2, k: float) -> void:
 	var ch: Node3D = _people.get(r)
-	if ch == null or phase == "cutscene" or ((_kiikari_hold or _cam_mode == "lento") and not phase in ["rike", "tulos"]):
+	if ch == null or phase == "cutscene" or iskua_katsotaan() or ((_kiikari_hold or _cam_mode == "lento") and not phase in ["rike", "tulos"]):
 		return
 	var head := ch.to_global(ch.bone_position("Head")) + Vector3(0, 0.3, 0)
 	var tip := Vector2(s.x * 0.5, s.y * 0.3)
@@ -5697,12 +5731,12 @@ func _draw_bubble(r: String, text: String, s: Vector2, k: float) -> void:
 	var bw := w + 28 * k
 	var bh := lines.size() * fs * 1.3 + 30 * k
 	var who := _speaker(r)
-	var rr := Rect2(tip.x - bw * 0.5, tip.y - bh - 26 * k, bw, bh)
+	var rr := Rect2(tip.x - bw * 0.5, tip.y - bh - 10 * k, bw, bh)
 	var right_edge := s.x
 	tip.x = minf(tip.x, right_edge - 20 * k)
 	rr.position.x = clampf(rr.position.x, 8 * k, right_edge - bw - 8 * k)
 	if rr.position.y < 8 * k:
-		rr.position.y = tip.y + 26 * k
+		rr.position.y = tip.y + 10 * k
 	# Ei toisen kuplan eikä ruutulaatikon päälle: ehdokkaat (oma paikka, kunkin varatun yläpuolelle, alle, vasemmalle ja
 	# oikealle) ja niistä lähin, joka ei osu mihinkään varattuun ja mahtuu ruutuun (yksi siirto saattoi viedä kolmannen päälle).
 	var area := Rect2(8 * k, 8 * k, right_edge - 16 * k, s.y - 60 * k)
@@ -5729,15 +5763,7 @@ func _draw_bubble(r: String, text: String, s: Vector2, k: float) -> void:
 	rr.position = best_p
 	_bubble_rects.append(rr)
 	var ink := Color(0.12, 0.1, 0.08)
-	if _sight_view():  # suuntaimen läpi puhujaa ei näy: nokka vain sojottaisi ohjelaatikoiden läpi
-		MG.box(_view, rr, Color.WHITE, int(12 * k), int(3 * k), ink, 2)
-	else:
-		var base := Vector2(clampf(tip.x, rr.position.x + 18 * k, rr.end.x - 18 * k), rr.end.y if rr.end.y < tip.y else rr.position.y)
-		_view.draw_colored_polygon(PackedVector2Array([base + Vector2(-10 * k, 0), base + Vector2(10 * k, 0), tip]), Color.WHITE)
-		MG.box(_view, rr, Color.WHITE, int(12 * k), int(3 * k), ink, 2)
-		_view.draw_line(base + Vector2(-10 * k, 0), tip, ink, 2.0)
-		_view.draw_line(base + Vector2(10 * k, 0), tip, ink, 2.0)
-		_view.draw_line(base + Vector2(-8 * k, 0), base + Vector2(8 * k, 0), Color.WHITE, 3.0)
+	MG.box(_view, rr, Color.WHITE, int(12 * k), int(3 * k), ink, 2)
 	_view.draw_string(font, rr.position + Vector2(12 * k, 17 * k), who, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * k), Color(0.45, 0.32, 0.12))
 	for i in lines.size():
 		_view.draw_string(font, rr.position + Vector2(14 * k, 20 * k + (i + 1) * fs * 1.25), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
@@ -5867,7 +5893,7 @@ func _kirja_solut(c: Dictionary, ed: Dictionary) -> Array:
 			osat.append("%s %d" % ["jatka" if matka_m > 0.0 else "lyhennä", int(roundf(absf(matka_m) / 5.0) * 5.0)])
 		korj = "\n".join(osat) if not osat.is_empty() else "–"
 	return [korj, "%d." % int(c.p), "1", suunta_text(c.s), "%d" % int(c.e), ks, ke, "ISKU" if int(c.n) == ISKU_N else "%d KE AM" % int(c.n),
-		"XVIII" if int(c.n) == ISKU_N else ROOMAN[clampi(int(c.n), 0, 5)]]
+		"IX" if int(c.n) == ISKU_N else ROOMAN[clampi(int(c.n), 0, 5)]]
 
 
 ## Tulikomentopöytäkirja A4-lomakkeena vaakaan ruudun keskellä: otsikko ja taulukko annetuista komennoista sekä
@@ -6428,34 +6454,37 @@ func _draw_sight(s: Vector2, k: float) -> void:
 ## (←→ sivun tasaus). Kumpikin tasataan erikseen keskelle — yksi pyöreä rasialibelli ei vastaa oikeaa suuntainta
 ## eikä opeta, kumpaa ruuvia käytetään. c = ryhmän keskipiste.
 func _draw_libellit(c: Vector2, k: float) -> void:
+	# Kupla pakenee kallistusta: putken korkeammassa päässä. Korotuskupla (pystyssä, ylhäällä putken suun puoli) kertoo
+	# putken poikkeaman suuntaimeen merkitystä korosta, sivukupla (vaakassa) heittimen sivuttaiskallistuksen.
+	_draw_libelli(c + Vector2(0, -50) * k, "KOROKUPLA  ↑↓", -(tube_e - sight_e) / 12.0, true, k)
+	_draw_libelli(c + Vector2(0, 46) * k, "SIVUKUPLA  ←→", tilt / 8.0, false, k)
+
+
+func _draw_libelli(keski: Vector2, nimi: String, arvo: float, pysty: bool, k: float) -> void:
 	var font := ThemeDB.fallback_font
-	var lev := 168.0 * k
+	var lev := (130.0 if pysty else 168.0) * k
 	var kork := 30.0 * k
-	var vali := 52.0 * k
-	# Kupla pakenee kallistusta: putken korkeammassa päässä. Korotuskupla kertoo putken poikkeaman suuntaimeen
-	# merkitystä korosta, sivukupla heittimen sivuttaiskallistuksen.
-	var libellit := [["KOROKUPLA  ↑↓", -(tube_e - sight_e) / 12.0], ["SIVUKUPLA  ←→", tilt / 8.0]]
-	for i in libellit.size():
-		var nimi: String = libellit[i][0]
-		var v: float = clampf(float(libellit[i][1]), -1.0, 1.0)
-		var r := Rect2(c.x - lev * 0.5, c.y - kork * 0.5 + (i - 0.5) * vali, lev, kork)
-		_view.draw_string(font, r.position + Vector2(0, -6 * k), nimi, HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * k), Color(0.92, 0.92, 0.86))
-		MG.box(_view, r.grow(3 * k), Color(0.12, 0.12, 0.1), int(kork * 0.6), 0)
-		MG.box(_view, r, Color(0.72, 0.9, 0.5, 0.95), int(kork * 0.5), 0)
-		var keski := r.get_center()
-		for sx: float in [-1.0, 1.0]:  # tasausviivat: kuplan pituus keskellä
-			var x := keski.x + sx * kork * 0.62
-			_view.draw_line(Vector2(x, r.position.y + 2 * k), Vector2(x, r.end.y - 2 * k), Color(0.25, 0.4, 0.2), 1.5)
-		var hyva := absf(v) < 0.2
-		var bp := keski + Vector2(v * (lev * 0.5 - kork * 0.55), 0.0)
-		# Kupla: soikea, putken korkuinen.
-		var kupla := PackedVector2Array()
-		for j in 25:
-			var a := TAU * j / 24.0
-			kupla.append(bp + Vector2(cos(a) * kork * 0.55, sin(a) * kork * 0.36))
-		_view.draw_colored_polygon(kupla, Color(0.35, 1.0, 0.45, 0.95) if hyva else Color(0.96, 0.98, 0.88, 0.95))
-		_view.draw_polyline(kupla, Color(0.2, 0.3, 0.15), 1.5)
-		_view.draw_circle(bp + Vector2(-kork * 0.18, -kork * 0.12), 3.0 * k, Color(1, 1, 1, 0.8))
+	var akseli := Vector2.DOWN if pysty else Vector2.RIGHT
+	var poikki := Vector2.RIGHT if pysty else Vector2.DOWN
+	var koko := akseli * lev + poikki * kork
+	var r := Rect2(keski - koko * 0.5, koko)
+	_view.draw_string(font, Vector2(keski.x - 84 * k, r.position.y - 6 * k), nimi, HORIZONTAL_ALIGNMENT_CENTER, 168 * k, int(12 * k), Color(0.92, 0.92, 0.86))
+	MG.box(_view, r.grow(3 * k), Color(0.12, 0.12, 0.1), int(kork * 0.6), 0)
+	MG.box(_view, r, Color(0.72, 0.9, 0.5, 0.95), int(kork * 0.5), 0)
+	for suunta: float in [-1.0, 1.0]:  # tasausviivat: kuplan pituus keskellä
+		var viiva := keski + akseli * (suunta * kork * 0.62)
+		var puoli := poikki * (kork * 0.5 - 2 * k)
+		_view.draw_line(viiva - puoli, viiva + puoli, Color(0.25, 0.4, 0.2), 1.5)
+	var v := clampf(arvo, -1.0, 1.0)
+	var bp := keski + akseli * (v * (lev * 0.5 - kork * 0.55))
+	# Kupla: soikea, putken suuntainen.
+	var kupla := PackedVector2Array()
+	for j in 25:
+		var a := TAU * j / 24.0
+		kupla.append(bp + akseli * (cos(a) * kork * 0.55) + poikki * (sin(a) * kork * 0.36))
+	_view.draw_colored_polygon(kupla, Color(0.35, 1.0, 0.45, 0.95) if absf(v) < 0.2 else Color(0.96, 0.98, 0.88, 0.95))
+	_view.draw_polyline(kupla, Color(0.2, 0.3, 0.15), 1.5)
+	_view.draw_circle(bp + Vector2(-kork * 0.18, -kork * 0.12), 3.0 * k, Color(1, 1, 1, 0.8))
 
 
 func _draw_drum(r: Rect2, v: float, want: float, vertical: bool, active: bool, title: String, k: float) -> void:
