@@ -19,6 +19,27 @@ maastopuvussa, joten järjestelmästä on jäljellä vain se osa, jota maastopuk
 Skriptejä 29 → 15, riviä noin 22 000 → 12 000, assetteja 100 MB+ → 14 MB (myös Quaterniuksen hahmomalli
 jäi pois: kypärän sovitukseen tarvitut luiden lepopaikat on laskettu kerran valmiiksi, `Mpfb.Q_ORIGINS`).
 
+## Realistinen ulkoasu
+
+Tavoite on simulaattori, joten pelkistetyt primitiivit on korvattu tekstuureilla ja oikeilla mitoilla.
+
+- **Tekstuurit** (`assets/maasto/`, WebP) ovat pelin omia: `tools/tekstuurit/tee_tekstuurit.py` piirtää neulaskarikkeen,
+  sammalen, kuusenoksan, puut, aluskasvit, kaarnan, kiven, kankaan laskokset ja pilvet. Sama siemen antaa samat kuvat.
+- **Maa** (`shaders/maasto.gdshader`): verteksiväri kertoo laikun ja tekstuuri pinnan. Karikkeen ja sammalen raja kulkee
+  tekstuurin korkeuden mukaan. Sama materiaali on maastolla, maavallilla ja kranaattikuopilla (`Korpi.materiaali`).
+- **Puut** (`shaders/kasvi.gdshader`): lähikuusissa havuoksat ovat kaartuvia tekstuuripintoja (`Korpi.oksisto`),
+  kaukopuut ja taimet ristikkäisiä levyjä ja vinoja lappeita (`Korpi.levypuu`). Leikkausraja seuraa mipmap-tasoa,
+  etteivät kaukaiset puut harvene. Lähimetsä on MultiMeshinä alueittain, joten vain näkyvä maalialue piirtyy.
+- **Viholliset** (`scripts/vihollinen.gd`): MPFB-miesrunko mantteleineen, paistettuna animaatioruuduiksi
+  (`tools/paista_vihollinen.tscn` -> `vihollinen.res`: seisoo, kävelee, juoksee, maassa, kuolee). Peli vaihtaa verkkoa,
+  joten sotilaalla ei ole luurankoa eikä asennonlaskentaa. Noin 3 700 kolmiota hahmoa kohden.
+- **Oma ryhmä**: komposiittikypärä maastokankaalla ja leukahihnalla, oliivinvihreät kuulosuojaimet, puvussa
+  haalistunut sävy, laskokset ja lahkeissa maata (`shaders/mpfb_cloth.gdshader`).
+- **Valo**: AgX-sävytys, pilvitaivas ja aurinko takaoikealta (`AURINKO`). Sen ja aseman välissä ei kasva puita, ettei
+  ryhmä jää metsän varjoon. Forward+-renderöijällä ja laadulla keski tai korkea lisäksi kontaktivarjot (SSAO), hehku ja
+  lähimetsän varjot 90 m:iin; selaimessa varjot ulottuvat 40 m:iin eikä puilla ole varjoja.
+- **Iskemä**: tuli näkyy alle 0,4 s, ja pääosassa ovat tumma multapatsas ja savu.
+
 ## Maastopuvun piirto
 
 Alkuperäinen M91-kuvio laskettiin varjostimessa joka kuvapisteelle: neljä fbm-kutsua eli 12 kohinanäytettä per
@@ -34,8 +55,7 @@ poistetaan luurangosta kokonaan sen sijaan, että ne piilotettaisiin.
 
 ## Lavastus
 
-- **Liikkumattomat ryhmät yhdistetään yhdeksi verkoksi** (`build.gd merge`, väri verteksivärinä): ammuslaatikot, laskijan tuliasemataso ja jokainen maalialueen vihollishahmo (18 kpl × noin 40 palaa, kolme verkkoa väriversioittain). Hahmo kaatuu
-  yhtenä kappaleena, joten yhdistäminen ei estä mitään. Solmuja 1 131 → 462, piirtokutsuja 471 → 425.
+- **Liikkumattomat ryhmät yhdistetään yhdeksi verkoksi** (`build.gd merge`, väri verteksivärinä): ammuslaatikot, laskijan tuliasemataso. Solmuja 1 131 → 462, piirtokutsuja 471 → 425.
 - **Pirstoutuvat osat jätetään erilleen** (tynnyrit, pressutaulun palat): kranaatti rikkoo
   niistä lähimmät.
 - Sekametsä (noin 1 900 puuta: mänty, kuusi ja koivu) on viisi MultiMeshiä ilman varjoja (yksi piirtokutsu per puulajin
@@ -67,8 +87,6 @@ miljoonaa (ennen 0,92), ruutuaika noin 8 ms (M4 Pro).
 Lavastus rakennetaan käynnistyksessä ja uuden harjoituksen alkaessa, joten sen hinta näkyy pelaajalle taukona:
 850 → 520 ms.
 
-- **Pahvimaalin verkko tehdään kolmena väriversiona** ja jaetaan kaikille 18 maalille (ennen jokainen rakennettiin
-  ja yhdistettiin erikseen): 236 → 40 ms. Verkot säilyvät myös seuraavaan harjoitukseen.
 - **Maasto on indeksoitu verkko:** ruudukon 16 600 kärkeä lasketaan kerran ja kolmiot viittaavat niihin. Ennen
   jokainen ruutu lisäsi kuusi omaa kärkeä SurfaceToolilla (98 000 kärkeä): 135 → 40 ms.
 - Loput ajasta on hahmojen luonti (MPFB-rungot, vaatteiden sovitus) ja maastokuvion paistaminen.
@@ -105,7 +123,7 @@ Käynnistyksen rakennusvaiheet saa näkyviin diagnostiikka-ajossa (`LATAUS`-rivi
 
 - Räjähdys (`_explosion`): välähdys, nouseva oranssi tulipallo ja tulipatsas tummine ytimineen, multapatsas,
   pölyrengas, kipinät, sirpaleet ja paksut tummanharmaat savupilvet, jotka ajautuvat tuulen (`_tuuli`) mukana.
-- Vihollishahmo (`_build_jokko`, ulkoasu ks. Maalialue): yhdistetty yhdeksi verkoksi (kolme versiota). Liike
+- Vihollishahmo (`_build_jokko`, ks. Realistinen ulkoasu). Liike
   `_step_viholliset`: kävely juoksuhaudan pätkää pitkin (`korpi.gd MAALIN_HAUDAT`), vain ammuttavan ja seuraavan maalin
   hahmot. Puut, pensaat ja kivet pidetään poissa haudoista.
 
@@ -134,9 +152,7 @@ gl_compatibility`):
 mallinukkea 10168 mukaillen: polviin ulottuva sarkamantteli, huopikkaat, kangasvyö patruunataskuineen, reppu,
 lamppu, ampujan lapaset ja pitkä kivääri M 1891/39 pistimineen. Päässä **piippalakki** (budjonovka): kartiomainen,
 kärkeen nouseva kangaslakki, jonka etuläppä on käännetty ylös ja otsassa on punainen tähti. Piippalakki on se
-tuntomerkki, josta maali tunnistetaan kiikarissa — teräskypärä ei siihen kelvannut. Hahmo on pelin oma tyylitelty
-malli umpinaisista paloista, ja sen n. 40 palaa yhdistetään yhdeksi verkoksi väriversioittain (kolme verkkoa,
-18 maalia).
+tuntomerkki, josta maali tunnistetaan kiikarissa — teräskypärä ei siihen kelvannut. Hahmon verkko: ks. Realistinen ulkoasu.
 
 **Ajoneuvot.** Maalialueen autot ovat Normipäivä-pelin ajoneuvomalleja (`scripts/vehicles.gd`). Malli ja sävy
 arvotaan maalialueittain (paketti-, kuorma-, maasto- ja henkilöauto), jotta kohteet eivät ole keskenään

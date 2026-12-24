@@ -30,6 +30,23 @@ static func make(parent: Node3D, look: Dictionary) -> Node3D:
 # --- Maastopuku ------------------------------------------------------------------------------------------------
 
 static var _camo_mat: ShaderMaterial
+static var _kypara_mat: StandardMaterial3D
+const RYPYT := "res://assets/maasto/kangas_normaali.webp"
+
+
+## Kypärän kangassuojus: sama kuvio kuin puvussa, kireämpi pinta.
+static func kypara_material() -> StandardMaterial3D:
+	if _kypara_mat == null:
+		_kypara_mat = StandardMaterial3D.new()
+		_kypara_mat.albedo_texture = camo_texture()
+		_kypara_mat.albedo_color = Color(0.70, 0.66, 0.60)
+		_kypara_mat.uv1_scale = Vector3(0.8, 0.9, 1)
+		_kypara_mat.normal_enabled = true
+		_kypara_mat.normal_texture = load(RYPYT)
+		_kypara_mat.normal_scale = 0.25
+		_kypara_mat.roughness = 0.9
+		_kypara_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return _kypara_mat
 static var _camo_tex: Texture2D
 const CAMO_PNG := "res://assets/characters/maastokuvio.png"  # valmiiksi paistettu (tools/tee_maastokuvio.gd)
 
@@ -42,9 +59,10 @@ static func camo_material() -> ShaderMaterial:
 		return _camo_mat
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/mpfb_cloth.gdshader")
-	m.set_shader_parameter("color", Color.WHITE)
+	m.set_shader_parameter("color", Color(0.72, 0.68, 0.62))  # pesty ja haalistunut puuvilla, ei neonvihreä
 	m.set_shader_parameter("rough", 0.9)
 	m.set_shader_parameter("tex", camo_texture())
+	m.set_shader_parameter("rypyt", load(RYPYT))
 	m.set_shader_parameter("tex_scale", 1.0)  # kuvio kerran kankaan UV-alueella (läiskän koko kuten M91:ssä)
 	_camo_mat = m
 	return m
@@ -61,7 +79,8 @@ static func huomiotakki_material() -> ShaderMaterial:
 		return _takki_mat
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/mpfb_cloth.gdshader")
-	m.set_shader_parameter("color", Color(0.95, 0.38, 0.05))
+	m.set_shader_parameter("rypyt", load(RYPYT))
+	m.set_shader_parameter("color", Color(0.90, 0.33, 0.05))
 	m.set_shader_parameter("stripe_color", Color(0.93, 0.94, 0.92))
 	m.set_shader_parameter("stripes", 1.0)  # heijastinnauha hihan ympäri
 	m.set_shader_parameter("triple", 0.0)  # yksi leveä nauha, ei kolmea kapeaa

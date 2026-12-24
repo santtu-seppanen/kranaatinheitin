@@ -8,6 +8,7 @@ extends RefCounted
 ## vain komennon, suuntauksen ja ammunnan aikana: iskemien jälkeen ryhmä makaa suojassa seuraavaan komentoon asti.
 
 const Korpi := preload("res://scripts/korpi.gd")
+const Vihollinen := preload("res://scripts/vihollinen.gd")
 
 const N := 3  # kranaattia sulussa
 const KRANAATTEJA := 15  # tulitehtävää kohden
@@ -309,10 +310,8 @@ func _liikuta(delta: float, juoksee: bool) -> void:
 	var irti := smoothstep(0.0, 6.0, kello)  # haudasta ryhmän muotoon
 	for i in ryhma.size():
 		var n: Node3D = ryhma[i][0]
-		var keho := n.get_child(0) as Node3D
-		if ryhma[i][1]:  # kaatunut: kehon oma kallistus pois, kaatuminen on solmun kierrossa (_topple)
-			keho.rotation.x = move_toward(keho.rotation.x, 0.0, delta * 4.0)
-			keho.position.y = 0.0
+		var keho := n.get_child(0) as MeshInstance3D
+		if ryhma[i][1]:
 			continue
 		var p: Vector2 = _paikat[i]
 		var w: Vector3 = peli._dir(sr.x) * sr.y + oikea * p.x + eteen * p.y
@@ -327,8 +326,7 @@ func _liikuta(delta: float, juoksee: bool) -> void:
 		n.position = nyt
 		n.rotation.y = lerp_angle(n.rotation.y, atan2((juuri.global_basis.inverse() * eteen).x,
 			(juuri.global_basis.inverse() * eteen).z), minf(1.0, delta * 6.0))
-		keho.rotation.x = move_toward(keho.rotation.x, 0.22 if juoksee else 1.4, delta * 5.0)  # etukeno tai maihin
-		keho.position.y = absf(sin(kello * 10.0 + i * 1.7)) * 0.12 if juoksee else move_toward(keho.position.y, 0.15, delta)
+		Vihollinen.aseta(keho, "juoksee" if juoksee else "maassa", kello + i * 0.13)
 
 
 func iskema(at: Vector3) -> void:

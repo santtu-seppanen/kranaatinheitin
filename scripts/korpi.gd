@@ -32,6 +32,51 @@ const REUNA := Color(0.27, 0.27, 0.16)  # metsänpohjan häivytys ympäröivää
 const MULTA := Color(0.14, 0.09, 0.06)
 
 
+const TEKSTUURIT := "res://assets/maasto/"  # pelin omat (tools/tekstuurit/tee_tekstuurit.py)
+static var _materiaalit := {}
+
+
+## Maaston, puiden ja kivien jaetut materiaalit nimellä: "maasto", kasvit ("kuusenoksa", "puu_kuusi", "puu_manty",
+## "puu_koivu", "kasvit"), "kuori" (verteksiväri x kaarna) ja "kivi" (verteksiväri x kivi, triplanaarinen).
+static func materiaali(nimi: String) -> Material:
+	if _materiaalit.has(nimi):
+		return _materiaalit[nimi]
+	var m: Material
+	if nimi == "maasto":
+		var s := ShaderMaterial.new()
+		s.shader = load("res://shaders/maasto.gdshader")
+		s.set_shader_parameter("karike", load(TEKSTUURIT + "karike.webp"))
+		s.set_shader_parameter("sammal", load(TEKSTUURIT + "sammal.webp"))
+		s.set_shader_parameter("normaalit", load(TEKSTUURIT + "maa_normaali.webp"))
+		m = s
+	elif nimi in ["kuori", "kivi"]:
+		var d := StandardMaterial3D.new()
+		d.vertex_color_use_as_albedo = true
+		d.vertex_color_is_srgb = true
+		d.albedo_color = Color(1.45, 1.45, 1.45) if nimi == "kuori" else Color(1.8, 1.8, 1.8)  # tekstuurin keskiarvo kumotaan
+		d.albedo_texture = load(TEKSTUURIT + nimi + ".webp")
+		d.normal_enabled = true
+		d.normal_texture = load(TEKSTUURIT + nimi + "_normaali.webp")
+		d.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		d.roughness = 0.92
+		d.metallic_specular = 0.25
+		if nimi == "kivi":
+			d.uv1_triplanar = true
+			d.uv1_world_triplanar = true
+			d.uv1_scale = Vector3.ONE * 0.8
+		m = d
+	else:
+		var s := ShaderMaterial.new()
+		s.shader = load("res://shaders/kasvi.gdshader")
+		s.set_shader_parameter("tex", load(TEKSTUURIT + nimi + ".webp"))
+		s.set_shader_parameter("huojunta", {"kuusenoksa": 0.10, "kasvit": 0.05}.get(nimi, 0.03))
+		if nimi == "puu_koivu":
+			s.set_shader_parameter("vaihtelu", 0.35)
+		m = s
+	_materiaalit[nimi] = m
+	return m
+
+
 static func _kohina(taajuus: float, siemen: int) -> FastNoiseLite:
 	var n := FastNoiseLite.new()
 	n.seed = siemen
@@ -208,7 +253,7 @@ static func maa(juuri: Node3D, korkeus: Callable, asema := false, kumpareet: Arr
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var mi := MeshInstance3D.new()
 	mi.mesh = am
-	mi.material_override = B.vcol_srgb_mat()
+	mi.material_override = materiaali("maasto")
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.set_meta("draped", true)
 	juuri.add_child(mi)
@@ -219,11 +264,12 @@ static func maa(juuri: Node3D, korkeus: Callable, asema := false, kumpareet: Arr
 static func runko(siemen: int) -> Mesh:
 	var r := RandomNumberGenerator.new()
 	r.seed = siemen
-	var sivuja := 8
+	var sivuja := 10
 	var renkaita := 9
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var cols := PackedColorArray()
+	var uvs := PackedVector2Array()
 	var idx := PackedInt32Array()
 	for j in renkaita:
 		var t := float(j) / (renkaita - 1)
@@ -233,6 +279,7 @@ static func runko(siemen: int) -> Mesh:
 			var nn := Vector3(cos(a), 0, sin(a))
 			verts.append(nn * sade + Vector3(0, t - 0.5, 0))
 			norms.append(nn)
+			uvs.append(Vector2(2.0 * i / sivuja, t * 9.0))
 			var col := Color(0.24, 0.20, 0.17).lerp(Color(0.34, 0.31, 0.27), r.randf())
 			if r.randf() < 0.22:
 				col = col.lerp(Color(0.45, 0.52, 0.40), r.randf_range(0.4, 0.9))  # jäkälä
@@ -248,27 +295,37 @@ static func runko(siemen: int) -> Mesh:
 	arr[Mesh.ARRAY_VERTEX] = verts
 	arr[Mesh.ARRAY_NORMAL] = norms
 	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_TEX_UV] = uvs
 	arr[Mesh.ARRAY_INDEX] = idx
 	var am := ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	return am
+	return _tangentit(am)
 
 
-## Kuusen oksisto, korkeus 1 (sama asento kuin rungolla): alhaalla kuivia karahkoja, ylhäällä harvaa riippuvaa havua.
-## Yksikkömitat: x ja z metreinä puun koolla 1, y osuutena pituudesta (oksien kaltevuus on sovitettu 13 m:n puuhun).
+## Normaalikartan tarvitsemat tangentit verkkoon.
+static func _tangentit(m: ArrayMesh) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.create_from(m, 0)
+	st.generate_tangents()
+	return st.commit()
+
+
+const KARAHKA_UV := Vector2(0.03, 0.97)  # kuusenoksa.webp: umpinainen valkoinen ruutu, väri verteksistä
+
+
+## Kuusen oksisto, korkeus 1 (sama asento kuin rungolla): alhaalla kuivia karahkoja, ylhäällä riippuvia havuoksia
+## (tekstuuri kuusenoksa). Yksikkömitat: x ja z metreinä puun koolla 1, y osuutena pituudesta (oksien kaltevuus on
+## sovitettu 13 m:n puuhun).
 static func oksisto(siemen: int) -> Mesh:
 	var r := RandomNumberGenerator.new()
 	r.seed = siemen
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var kolmio := func(a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
-		var nn := (c - a).cross(b - a).normalized()
-		if nn.y < 0.0:
-			nn = -nn
-		for v: Vector3 in [a, b, c]:
-			st.set_color(col)
-			st.set_normal(nn)
-			st.add_vertex(v)
+	var karki_ := func(p: Vector3, uv: Vector2, n: Vector3, col: Color) -> void:
+		st.set_color(col)
+		st.set_uv(uv)
+		st.set_normal(n)
+		st.add_vertex(p)
 	for i in 46:  # kuivat oksat
 		var y := r.randf_range(0.07, 0.62) - 0.5
 		var a := r.randf() * TAU
@@ -277,22 +334,143 @@ static func oksisto(siemen: int) -> Mesh:
 		var tyvi := suunta * 0.08 + Vector3(0, y, 0)
 		var karki := tyvi + suunta * pit + Vector3(0, -r.randf_range(0.0, 0.035), 0)
 		var sivulle := Vector3(-suunta.z, 0, suunta.x) * 0.018
-		var col := Color(0.30, 0.27, 0.23).lerp(Color(0.44, 0.45, 0.38), r.randf() * r.randf())
-		kolmio.call(tyvi - sivulle, tyvi + sivulle, karki, col)
-		kolmio.call(tyvi - Vector3(0, 0.0025, 0), tyvi + Vector3(0, 0.0025, 0), karki, col)
-	for i in 170:  # havuoksat: tasainen, kärjestään riippuva liuska
-		var t := r.randf_range(0.42, 1.0)
-		var y := t - 0.5
-		var a := r.randf() * TAU
+		var col := Color(0.060, 0.048, 0.036).lerp(Color(0.16, 0.165, 0.12), r.randf() * r.randf())
+		for kulmat: Array in [[tyvi - sivulle, tyvi + sivulle, karki], [tyvi - Vector3(0, 0.0025, 0), tyvi + Vector3(0, 0.0025, 0), karki]]:
+			for v: Vector3 in kulmat:
+				karki_.call(v, KARAHKA_UV, Vector3.UP, col)
+	for i in 84:  # havuoksat kiehkuroina: kolmessa osassa kaartuva pinta, kärki riippuu
+		var t := 0.40 + 0.585 * pow(float(i) / 83.0, 0.9) + r.randf_range(-0.006, 0.006)
+		var a := i * 2.4 + r.randf_range(-0.3, 0.3)
 		var suunta := Vector3(cos(a), 0, sin(a))
-		var sivu := Vector3(-suunta.z, 0, suunta.x)
-		var pit := lerpf(2.4, 0.3, smoothstep(0.42, 1.0, t)) * r.randf_range(0.6, 1.1)
-		var tyvi := Vector3(0, y, 0)
-		var keski := tyvi + suunta * pit * 0.55 + Vector3(0, -0.012, 0)
-		var karki := tyvi + suunta * pit + Vector3(0, -0.035 * r.randf_range(0.5, 1.4), 0)
-		var col := Color(0.16, 0.22, 0.12).lerp(Color(0.30, 0.36, 0.21), r.randf())
-		kolmio.call(tyvi, keski + sivu * pit * 0.19, karki, col)
-		kolmio.call(tyvi, karki, keski - sivu * pit * 0.19, col)
+		var pit := lerpf(2.5, 0.42, smoothstep(0.40, 1.0, t)) * r.randf_range(0.75, 1.15) * smoothstep(0.34, 0.5, t)
+		var lev := pit * r.randf_range(0.40, 0.50)
+		var sivu := Vector3(-suunta.z, r.randf_range(-0.012, 0.012), suunta.x)
+		var tyvi := Vector3(0, t - 0.5, 0)
+		var nousu := lerpf(-0.014, 0.02, smoothstep(0.45, 1.0, t))  # latvassa oksat osoittavat ylös
+		var pisteet: Array[Vector3] = []
+		for j in 4:
+			var f := j / 3.0
+			pisteet.append(tyvi + suunta * pit * f + Vector3(0, (nousu * f - 0.030 * f * f) * pit * 0.75, 0))
+		for j in 3:
+			var f0 := j / 3.0
+			var f1 := (j + 1) / 3.0
+			for q: Array in [[f0, -1.0, j], [f1, -1.0, j + 1], [f1, 1.0, j + 1], [f0, -1.0, j], [f1, 1.0, j + 1], [f0, 1.0, j]]:
+				var f: float = q[0]
+				var reuna := Vector3(0, -0.012 * pit * 0.5, 0)  # laidat riippuvat
+				var n := (Vector3.UP * 0.75 + suunta * (0.25 + 0.55 * f)).normalized()
+				var ao := lerpf(0.32, 1.0, f) * lerpf(0.72, 1.08, smoothstep(0.4, 1.0, t))
+				karki_.call(pisteet[q[2]] + sivu * lev * float(q[1]) + reuna, Vector2(0.5 + 0.5 * float(q[1]) * 0.86, 1.0 - f * 0.98), n, Color(ao, ao, ao))
+	return st.commit()
+
+
+## Kauko- ja taimipuun lehvistö: kolme ristikkäistä pystytasoa (koko puun tekstuuri) ja vinoja lapekerroksia, jotta puu ei
+## näytä ylhäältä ristiltä. Mitat -1..1 sivulle ja -0,5..0,5 korkeus. havu: kuusen kerrokset kapenevat latvaa kohti.
+static func levypuu(havu: bool) -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var nelio := func(kulmat: Array, uvt: Array, normaalit: Array, savyt: Array) -> void:
+		for i in [0, 1, 2, 0, 2, 3]:
+			st.set_color(Color.WHITE * float(savyt[i]))
+			st.set_uv(uvt[i])
+			st.set_normal((normaalit[i] as Vector3).normalized())
+			st.add_vertex(kulmat[i])
+	for k in 3:
+		var u := Vector3(cos(k * PI / 3.0), 0, sin(k * PI / 3.0))
+		var ylos := Vector3(0, 0.7, 0)
+		nelio.call([-u + Vector3(0, -0.5, 0), -u + Vector3(0, 0.5, 0), u + Vector3(0, 0.5, 0), u + Vector3(0, -0.5, 0)],
+			[Vector2(0, 1), Vector2(0, 0), Vector2(1, 0), Vector2(1, 1)], [-u + ylos, -u * 0.4 + ylos * 2.0, u * 0.4 + ylos * 2.0, u + ylos], [0.8, 1.05, 1.05, 0.8])
+	if havu:  # oksakiehkurat ylhäältä katsottuna: puun kuvan leveimmästä osasta leikatut lappeet
+		for k in 3:
+			var y := -0.36 + k * 0.22
+			var lev := 0.92 - k * 0.27
+			for j in 3:
+				var a := j * TAU / 3.0 + k * 0.7
+				var ulos := Vector3(cos(a), 0, sin(a))
+				var sivu := Vector3(-ulos.z, 0, ulos.x) * lev * 0.75
+				var karki := ulos * lev + Vector3(0, y - 0.05, 0)
+				var tyvi := Vector3(0, y + 0.02, 0)
+				nelio.call([tyvi - sivu * 0.35, karki - sivu, karki + sivu, tyvi + sivu * 0.35],
+					[Vector2(0.25, 0.62), Vector2(0.06, 0.95), Vector2(0.94, 0.95), Vector2(0.75, 0.62)], [Vector3.UP, ulos + Vector3.UP, ulos + Vector3.UP, Vector3.UP], [0.55, 1.0, 1.0, 0.55])
+	else:
+		for k in 2:
+			var y := 0.05 + k * 0.2
+			var u := Vector3(1, 0.10, 0.2) * (0.85 - k * 0.2)
+			var v := Vector3(-0.2, 0.12, 1) * (0.85 - k * 0.2)
+			var o := Vector3(0, y, 0)
+			nelio.call([o - u - v, o - u + v, o + u + v, o + u - v], [Vector2(0.1, 0.62), Vector2(0.1, 0.12), Vector2(0.9, 0.12), Vector2(0.9, 0.62)],
+				[Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP], [0.95, 0.95, 0.95, 0.95])
+	return st.commit()
+
+
+## Aluskasvi: kolme ristikkäistä levyä kasvit-tekstuurin ruudusta (0 heinä, 1 varpu, 2 kanerva, 3 saniainen), korkeus 1.
+static func levykasvi(ruutu: int, levyja := 3) -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in levyja:
+		var a := k * PI / levyja + 0.2
+		var u := Vector3(cos(a), 0, sin(a)) * 0.55
+		var o := Vector3(-sin(a), 0, cos(a)) * 0.10 * (k - 1)
+		var kulmat := [o - u + Vector3(0, -0.04, 0), o - u + Vector3(0, 0.96, 0), o + u + Vector3(0, 0.96, 0), o + u + Vector3(0, -0.04, 0)]
+		var uvt := [Vector2(0.01, 0.995), Vector2(0.01, 0.01), Vector2(0.99, 0.01), Vector2(0.99, 0.995)]
+		for i in [0, 1, 2, 0, 2, 3]:
+			st.set_color(Color.WHITE * (0.45 if i in [0, 3] else 1.0))
+			st.set_uv(Vector2((ruutu + (uvt[i] as Vector2).x) * 0.25, (uvt[i] as Vector2).y))
+			st.set_normal(Vector3.UP)
+			st.add_vertex(kulmat[i])
+	return st.commit()
+
+
+## Siirtolohkare: kohinalla muotoiltu pallo, harmaa graniitti ja päällä sammalta.
+static func lohkare(siemen: int) -> Mesh:
+	var n := _kohina(0.9, siemen)
+	var hieno := _kohina(2.6, siemen + 1)
+	var pallo := SphereMesh.new()
+	pallo.radius = 0.55
+	pallo.height = 1.1
+	pallo.radial_segments = 20
+	pallo.rings = 12
+	var arr := pallo.get_mesh_arrays()
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var cols := PackedColorArray()
+	for i in vs.size():
+		var d := vs[i].normalized()
+		var s := 0.55 * (1.0 + 0.40 * n.get_noise_3dv(d) + 0.10 * hieno.get_noise_3dv(d))
+		vs[i] = Vector3(d.x * s, d.y * s * 0.68 + 0.08, d.z * s * 0.85)
+		var sam := smoothstep(0.45, 0.85, d.y + hieno.get_noise_3dv(d * 2.0) * 0.6)
+		cols.append(Color(0.27, 0.27, 0.26).lerp(SAMMAL_VAALEA.darkened(0.3), sam * 0.85))
+	arr[Mesh.ARRAY_VERTEX] = vs
+	arr[Mesh.ARRAY_COLOR] = cols
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var st := SurfaceTool.new()
+	st.create_from(am, 0)
+	st.generate_normals()
+	st.generate_tangents()
+	return st.commit()
+
+
+## Vanha kranaattikuoppa: tumma multapohja, epätasainen harja ja heittele ulospäin.
+static func kuoppa() -> Mesh:
+	var n := _kohina(1.6, 77)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var prof := [[0.0, 0.015], [0.45, 0.02], [0.8, 0.09], [1.05, 0.22], [1.3, 0.16], [1.7, 0.05], [2.15, -0.12]]
+	var seg := 28
+	for r: Array in prof:
+		for i in seg + 1:
+			var a := TAU * (i % seg) / seg
+			var d := Vector2(cos(a), sin(a))
+			var kh := n.get_noise_2dv(d * (1.0 + float(r[0])))
+			var s: float = r[0] * (1.0 + 0.16 * kh)
+			st.set_color(MULTA.lerp(KARIKE, clampf(float(r[0]) / 2.0 + kh * 0.3, 0.0, 1.0)))
+			st.set_uv(d * s)
+			st.add_vertex(Vector3(d.x * s, float(r[1]) + (0.09 * kh if r[0] > 0.7 and r[0] < 2.0 else 0.0), d.y * s))
+	for j in prof.size() - 1:
+		for i in seg:
+			var k := j * (seg + 1) + i
+			for q in [k, k + seg + 1, k + 1, k + 1, k + seg + 1, k + seg + 2]:
+				st.add_index(q)
+	st.generate_normals()
 	return st.commit()
 
 

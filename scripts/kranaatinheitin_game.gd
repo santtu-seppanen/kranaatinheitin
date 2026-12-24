@@ -26,6 +26,7 @@ const Vehicles := preload("res://scripts/vehicles.gd")
 const B := preload("res://scripts/build.gd")
 const Korpi := preload("res://scripts/korpi.gd")
 const Asemaanajo := preload("res://scripts/asemaanajo.gd")
+const Vihollinen := preload("res://scripts/vihollinen.gd")
 const Sulku := preload("res://scripts/sulku.gd")
 const Pose := preload("res://scripts/pose.gd")
 const Looks := preload("res://scripts/looks.gd")
@@ -386,33 +387,59 @@ func _esilammita() -> void:
 ## Ampuma-alue: taivas, sumu, aurinko, maasto (tasainen kangas heitinasemalla, rinne 330 m:stä alkaen), sekametsä ja
 ## soratiet (puut eivät ampumasektorissa, jotta johtaja näkee rinteeseen), heitinkuoppa maavalleineen, kumpareet ja lähipuut
 ## ja maalit. Maan törmäyslaatta (Asento.solids) heitinaseman alla.
+const AURINKO := Vector2(40.0, 48.0)  # korkeus ja suunta (astetta, 0 = aseman takaa, + oikealta)
+
+
 func _build_world() -> void:
 	var env := Environment.new()
 	var sky := Sky.new()
 	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.36, 0.55, 0.82)
-	sm.sky_horizon_color = Color(0.74, 0.8, 0.86)
-	sm.ground_horizon_color = Color(0.6, 0.64, 0.6)
-	sm.ground_bottom_color = Color(0.25, 0.28, 0.22)
+	sm.sky_top_color = Color(0.20, 0.36, 0.62)
+	sm.sky_horizon_color = Color(0.66, 0.73, 0.80)
+	sm.sky_curve = 0.12
+	sm.sky_cover = load(Korpi.TEKSTUURIT + "pilvet.webp")
+	sm.sky_cover_modulate = Color(1, 1, 1, 1)
+	sm.ground_horizon_color = Color(0.52, 0.55, 0.52)
+	sm.ground_bottom_color = Color(0.16, 0.16, 0.12)
+	sm.sun_angle_max = 6.0
 	sky.sky_material = sm
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.75
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.ambient_light_energy = 2.3 if RenderingServer.get_current_rendering_method() == "forward_plus" else 1.7
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 1.45
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.72, 0.78, 0.84)
-	env.fog_density = 0.00035
+	env.fog_light_color = Color(0.62, 0.69, 0.76)
+	env.fog_density = 0.00045
+	env.fog_aerial_perspective = 0.4
 	env.fog_sky_affect = 0.0
+	env.fog_sun_scatter = 0.12
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.08
+	env.adjustment_contrast = 1.06
+	# Vain Forward+ (työpöytä): kontaktivarjot. Compatibility (selain) ohittaa ne.
+	var tarkka: bool = int(Settings.get_v("quality")) >= 2 and RenderingServer.get_current_rendering_method() == "forward_plus"
+	env.ssao_enabled = tarkka
+	env.ssao_radius = 0.7
+	env.ssao_intensity = 2.2
+	env.ssil_enabled = false
+	env.glow_enabled = tarkka
+	env.glow_intensity = 0.35
+	env.glow_bloom = 0.02
+	env.glow_hdr_threshold = 1.2
 	var we := WorldEnvironment.new()
 	we.environment = env
 	_stage.add_child(we)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-38, -35, 0)
-	sun.light_energy = 1.15
-	sun.light_color = Color(1.0, 0.95, 0.86)
+	sun.rotation_degrees = Vector3(-AURINKO.x, AURINKO.y, 0)  # takaoikealta, missä metsä on auki: asema on auringossa
+	sun.light_energy = 1.9
+	sun.light_color = Color(1.0, 0.91, 0.78)
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 40.0
+	sun.shadow_blur = 1.2
+	sun.directional_shadow_max_distance = 90.0 if tarkka else 40.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_split_1 = 0.16
 	_stage.add_child(sun)
 	_build_ground()
 	Korpi.maa(_stage, _h, true, KUMPAREET)
@@ -432,6 +459,9 @@ func _build_world() -> void:
 	_build_forest()  # maalien jälkeen: maalialueen puut väistävät ajoneuvoja
 	_aika("  metsä")
 	_build_yksityiskohdat()
+	if tarkka:
+		for mmi: GeometryInstance3D in _varjostavat:
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_kokoa_esteet()
 	_aika("  maalialueen yksityiskohdat")
 
@@ -651,11 +681,7 @@ func _build_ground() -> void:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	m.roughness = 0.95
-	mi.material_override = m
+	mi.material_override = Korpi.materiaali("maasto")
 	mi.set_meta("draped", true)  # maasto: läpimenotarkistus tunnistaa maan
 	_stage.add_child(mi)
 
@@ -740,7 +766,7 @@ func _rakenna_valli(juuri: Node3D = null, sade := VALLI_R) -> void:
 	st.generate_normals()
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
-	mi.material_override = B.vcol_srgb_mat()
+	mi.material_override = Korpi.materiaali("maasto")
 	(_stage if juuri == null else juuri).add_child(mi)
 
 
@@ -833,8 +859,7 @@ func _build_roads() -> void:
 ## Suomalainen sekametsä: mänty (pitkä runko, latvus ylhäällä), kuusi (tumma kartio maasta asti) ja koivu (valkoinen
 ## runko, vaalea latvus). Ei ampumasektorissa eikä teillä; heitinaseman reunoilla puita, mutta ei kameroiden,
 ## laskijan eikä suuntalaatan näkölinjalla. Jokainen puulaji on MultiMesh (yksi piirtokutsu per osa).
-const PUU_VARIT := {"manty_runko": Color(0.36, 0.25, 0.18), "manty_latva": Color(0.17, 0.27, 0.13), "kuusi": Color(0.1, 0.2, 0.11),
-	"koivu_runko": Color(0.86, 0.85, 0.8), "koivu_latva": Color(0.36, 0.5, 0.2)}
+const PUU_VARIT := {"manty_runko": Color(0.38, 0.25, 0.17), "koivu_runko": Color(0.74, 0.73, 0.69)}
 const MAALIN_PUITA := 150  # puita maalialuetta kohden
 var _puut: Array = []  # {"p", "laji", "h", "lev", "osat": [[avain, indeksi, asento]], "poikki"}
 var _latvat: Array = []  # katkenneiden puiden kaatuneet latvat (Node3D)
@@ -843,10 +868,11 @@ var _kasvit: Array = []  # heinä, kanerva ja pensaat: [MultiMesh, indeksi, asen
 
 
 func _build_forest() -> void:
-	var osat := {"manty_runko": [], "manty_latva": [], "kuusi": [], "koivu_runko": [], "koivu_latva": []}
-	for i in 3:
-		osat["honka%d_runko" % i] = []
-		osat["honka%d_oksat" % i] = []
+	var osat := {"manty_runko": [], "manty_oksat": [], "kuusi_oksat": [], "koivu_runko": [], "koivu_oksat": []}
+	for i in 3:  # lähimetsä alueittain (0 = asema, 1–3 maalit): vain näkyvä alue piirtyy ja varjostaa
+		for ala in TARGETS.size() + 1:
+			osat["honka%d_%d_runko" % [i, ala]] = []
+			osat["honka%d_%d_oksat" % [i, ala]] = []
 	var r := RandomNumberGenerator.new()
 	r.seed = 9171
 	var tries := 0
@@ -877,18 +903,34 @@ func _build_forest() -> void:
 	_maalien_puut(osat)
 	_maalien_metsa(osat)
 	var runko := B.cyl(0.11, 0.17, 1.0, 7)
-	var latva := B.sphere(1.0, 10)
-	var kartio := B.cyl(0.0, 1.0, 1.0, 9)
-	var havut := B.vcol_srgb_mat().duplicate() as StandardMaterial3D
-	havut.cull_mode = BaseMaterial3D.CULL_DISABLED  # oksat ovat litteitä: näkyvät molemmilta puolilta
-	for i in 3:
-		_puu_mm["honka%d_runko" % i] = _monista(Korpi.runko(100 + i), osat["honka%d_runko" % i], B.vcol_srgb_mat())
-		_puu_mm["honka%d_oksat" % i] = _monista(Korpi.oksisto(200 + i), osat["honka%d_oksat" % i], havut)
-		osat.erase("honka%d_runko" % i)
-		osat.erase("honka%d_oksat" % i)
+	var rungot: Array = range(3).map(func(i: int) -> Mesh: return Korpi.runko(100 + i))
+	var oksistot: Array = range(3).map(func(i: int) -> Mesh: return Korpi.oksisto(200 + i))
+	var avaimet: Array = osat.keys()
+	for avain: String in avaimet:
+		if not avain.begins_with("honka"):
+			continue
+		var i := avain.substr(5, 1).to_int()
+		var oksia := avain.ends_with("oksat")
+		_puu_mm[avain] = _monista(oksistot[i] if oksia else rungot[i], osat[avain], Korpi.materiaali("kuusenoksa" if oksia else "kuori"))
+		_varjostavat.append(_stage.get_child(-1))  # lähimetsä varjostaa asemaa ja maalialuetta
+		osat.erase(avain)
 	for avain: String in osat:
-		var m: Mesh = latva if avain.ends_with("latva") else (kartio if avain == "kuusi" else runko)
-		_puu_mm[avain] = _monista(m, osat[avain], B.mat(PUU_VARIT[avain]))
+		if avain.ends_with("oksat"):
+			_puu_mm[avain] = _monista(Korpi.levypuu(avain == "kuusi_oksat"), osat[avain], Korpi.materiaali("puu_" + avain.trim_suffix("_oksat")))
+		else:
+			_puu_mm[avain] = _monista(runko, osat[avain], _runkomat(PUU_VARIT[avain]))
+
+
+## Kauempien mäntyjen ja koivujen rungot: kaarnatekstuuri puulajin värillä.
+var _varjostavat: Array = []
+
+
+func _runkomat(vari: Color) -> StandardMaterial3D:
+	var m := Korpi.materiaali("kuori").duplicate() as StandardMaterial3D
+	m.vertex_color_use_as_albedo = false
+	m.albedo_color = Color(vari.r * 1.45, vari.g * 1.45, vari.b * 1.45)
+	m.uv1_scale = Vector3(3, 12, 1)
+	return m
 
 
 ## Saako kohtaan p (suunta a edestä) puun heitinaseman puolesta: sektori, kamerat, ruotu, laskija ja näkölinja vapaina.
@@ -904,6 +946,10 @@ func _puulle_tilaa(a: float, p: Vector3) -> bool:
 		var sivu_ok := d >= 10.0 and ang > 0.9 and ang < 2.3 and absf(p.x) >= 9.0  # aseman sivuilla
 		if not (taakse_ok or eteen_ok or sivu_ok):
 			return false
+	var au := deg_to_rad(AURINKO.y)
+	var auriin := p.x * sin(au) + p.z * cos(au)
+	if auriin > 0.0 and auriin < 26.0 and absf(p.x * cos(au) - p.z * sin(au)) < 7.0:
+		return false  # auringon ja aseman välissä: ryhmä jäisi metsän varjoon
 	if p.distance_to(Vector3(-5.5, 0, 3.0)) < 4.5:
 		return false  # laskijan ja harjoituksen johtajan paikka
 	if absf(p.x) < 6.0 and p.z > 3.0 and p.z < 11.0:
@@ -960,28 +1006,25 @@ func _lisaa_puu(osat: Dictionary, r: RandomNumberGenerator, laji: float, p: Vect
 		var h := r.randf_range(13.0, 19.0) * koko
 		puu.laji = "manty"
 		puu.h = h
-		var paks := r.randf_range(0.8, 1.1)
+		var paks := r.randf_range(0.8, 1.1) * minf(1.0, koko * 1.6)
 		lisaa.call("manty_runko", Basis().scaled(Vector3(paks, h, paks)), Vector3(0, h * 0.5, 0))
-		for k in 2:
-			var cw := r.randf_range(2.6, 3.6) * (1.0 - 0.25 * k) * koko
-			var basis := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(cw, cw * 0.62, cw * r.randf_range(0.8, 1.0)))
-			lisaa.call("manty_latva", basis, Vector3(r.randf_range(-0.6, 0.6) * koko, h + (k * 1.4 - 1.2) * koko, r.randf_range(-0.6, 0.6) * koko))
-	elif laji < 0.8:  # kuusi: kaksi kartiota päällekkäin
+		var cw := r.randf_range(2.3, 3.2) * koko
+		var ck := h * r.randf_range(0.42, 0.55)
+		lisaa.call("manty_oksat", Basis(Vector3.UP, r.randf() * TAU) * Basis().scaled(Vector3(cw, ck, cw * r.randf_range(0.85, 1.0))), Vector3(0, h * 1.04 - ck * 0.5, 0))
+	elif laji < 0.8:  # kuusi: runko on lehvistön kuvassa
 		var h := r.randf_range(10.0, 17.0) * koko
 		var lev := h * r.randf_range(0.2, 0.26)
 		puu.laji = "kuusi"
 		puu.h = h
 		puu.lev = lev
-		lisaa.call("kuusi", Basis().scaled(Vector3(lev, h * 0.7, lev)), Vector3(0, h * 0.38, 0))
-		lisaa.call("kuusi", Basis().scaled(Vector3(lev * 0.62, h * 0.45, lev * 0.62)), Vector3(0, h * 0.74, 0))
+		lisaa.call("kuusi_oksat", Basis(Vector3.UP, r.randf() * TAU) * Basis().scaled(Vector3(lev, h, lev)), Vector3(0, h * 0.49, 0))
 	else:  # koivu
 		var h := r.randf_range(9.0, 14.0) * koko
 		puu.h = h
-		lisaa.call("koivu_runko", Basis().scaled(Vector3(0.8, h, 0.8)), Vector3(0, h * 0.5, 0))
-		for k in 3:
-			var cw := r.randf_range(1.8, 2.6) * koko
-			var basis := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(cw, cw * 1.1, cw))
-			lisaa.call("koivu_latva", basis, Vector3(r.randf_range(-1.0, 1.0) * koko, h * 0.68 + k * 1.3 * koko, r.randf_range(-1.0, 1.0) * koko))
+		lisaa.call("koivu_runko", Basis().scaled(Vector3(0.7 * minf(1.0, koko * 1.6), h * 0.9, 0.7 * minf(1.0, koko * 1.6))), Vector3(0, h * 0.45, 0))
+		var cw := r.randf_range(2.0, 2.8) * koko
+		var ck := h * r.randf_range(0.72, 0.85)
+		lisaa.call("koivu_oksat", Basis(Vector3.UP, r.randf() * TAU) * Basis().scaled(Vector3(cw, ck, cw)), Vector3(0, h * 1.05 - ck * 0.5, 0))
 	_puut.append(puu)
 
 
@@ -1081,7 +1124,14 @@ func _lisaa_honka(osat: Dictionary, r: RandomNumberGenerator, p: Vector3, riuku:
 	var puu := {"p": p, "laji": "honka", "h": h, "lev": 0.0, "osat": [], "poikki": false}
 	var kaanto := Basis(Vector3.UP, r.randf() * TAU)
 	var versio := r.randi() % 3
-	for o: Array in [["honka%d_runko" % versio, paks], ["honka%d_oksat" % versio, 0.55 if riuku else 1.0]]:
+	var ala := 0
+	var lahin := Vector2(p.x, p.z).length()
+	for ti in TARGETS.size():
+		var d := p.distance_to(_dir(TARGETS[ti].s) * float(TARGETS[ti].r))
+		if d < lahin:
+			lahin = d
+			ala = ti + 1
+	for o: Array in [["honka%d_%d_runko" % [versio, ala], paks], ["honka%d_%d_oksat" % [versio, ala], 0.55 if riuku else 1.0]]:
 		var xf := Transform3D(kaanto.scaled_local(Vector3(o[1], h, o[1])), p + Vector3(0, h * 0.5 - 0.1, 0))
 		(puu.osat as Array).append([o[0], (osat[o[0]] as Array).size(), xf])
 		(osat[o[0]] as Array).append(xf)
@@ -1108,33 +1158,21 @@ func _maalissa_vapaa(ti: int, l: Vector3, vara: float) -> bool:
 
 ## Maalialueiden pienet yksityiskohdat: heinätuppaat, kanerva, pensaat, kivet, kannot, kaatuneet rungot, vanhat
 ## kranaattikuopat. Jokainen laji on yksi yhdistetty verkko ja yksi MultiMesh kaikille maaleille.
+const PIKKUKASVIT := ["heina", "risu", "varpu", "kanerva", "saniainen"]
+
+
 func _build_yksityiskohdat() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 2608
 	# laji: [verkko, määrä maalia kohden, säde ryhmän keskeltä, vara muihin, pienin ja suurin koko, kasvi (lakoaa osumasta)]
 	var lajit := {
-		"heina": [_yhdista(func(n: Node3D) -> void:
-			for k in 4:
-				var a := TAU * k / 4.0
-				B.mesh(n, B.cyl(0.0, 0.035, 0.5 + 0.08 * (k % 3), 3), Vector3(cos(a) * 0.09, 0.22, sin(a) * 0.09),
-					Color(0.48, 0.42, 0.25) if k % 2 == 0 else Color(0.30, 0.34, 0.17), Vector3(sin(a) * 18.0, 0, -cos(a) * 18.0))),
-			120, 36.0, 0.0, 0.5, 1.0, true],
+		"heina": [Korpi.levykasvi(0), 260, 36.0, 0.0, 0.28, 0.62, true],
+		"varpu": [Korpi.levykasvi(1), 620, 38.0, 0.0, 0.16, 0.34, true],
+		"saniainen": [Korpi.levykasvi(3), 40, 34.0, 0.3, 0.4, 0.75, true],
 		"risu": [Korpi.risu(), 90, 36.0, 0.3, 0.6, 1.4, true],
-		"kanerva": [_yhdista(func(n: Node3D) -> void:
-			for k in 3:
-				B.mesh(n, B.sphere(0.3, 6), Vector3(cos(k * 2.1) * 0.28, 0.04, sin(k * 2.1) * 0.28),
-					[Color(0.24, 0.29, 0.14), Color(0.19, 0.25, 0.12), Color(0.29, 0.24, 0.17)][k]).scale.y = 0.7),
-			70, 34.0, 0.0, 0.7, 1.5, true],
-		"pensas": [_yhdista(func(n: Node3D) -> void:
-			for k in 4:
-				B.mesh(n, B.sphere(0.36 - 0.04 * k, 8), Vector3(cos(k * 1.9) * 0.3, 0.28 + 0.13 * k, sin(k * 1.9) * 0.3),
-					Color(0.14, 0.2, 0.1).lightened(0.04 * k))),
-			7, 32.0, 0.6, 0.6, 1.0, true],
-		"kivi": [_yhdista(func(n: Node3D) -> void:
-			B.mesh(n, B.sphere(0.5, 7), Vector3(0, 0.1, 0), Color(0.46, 0.46, 0.44), Vector3(12, 0, 9)).scale = Vector3(1.0, 0.65, 0.8)
-			B.mesh(n, B.sphere(0.26, 6), Vector3(0.52, 0.04, 0.2), Color(0.38, 0.39, 0.37))
-			B.mesh(n, B.sphere(0.3, 6), Vector3(-0.08, 0.3, 0.04), Color(0.36, 0.41, 0.24)).scale.y = 0.45),  # sammal
-			22, 32.0, 0.6, 0.4, 1.7, false],
+		"kanerva": [Korpi.levykasvi(2), 260, 36.0, 0.0, 0.2, 0.42, true],
+		"kivi": [Korpi.lohkare(9), 16, 32.0, 0.6, 0.4, 1.7, false],
+		"kivi2": [Korpi.lohkare(23), 14, 32.0, 0.6, 0.3, 1.3, false],
 		"kanto": [_yhdista(func(n: Node3D) -> void:
 			B.mesh(n, B.cyl(0.19, 0.27, 0.5, 9), Vector3(0, 0.2, 0), Color(0.33, 0.24, 0.17))
 			B.mesh(n, B.cyl(0.175, 0.175, 0.02, 9), Vector3(0, 0.455, 0), Color(0.74, 0.6, 0.4))
@@ -1148,13 +1186,7 @@ func _build_yksityiskohdat() -> void:
 				B.mesh(n, B.cyl(0.012, 0.035, 0.7, 4), Vector3((k % 2 - 0.5) * 0.35, 0.36, 0.2 + k * 0.5), Color(0.36, 0.32, 0.27),
 					Vector3(0, 0, -45.0 if k % 2 == 1 else 45.0))),
 			3, 26.0, 2.6, 0.7, 1.1, false],
-		"kuoppa": [_yhdista(func(n: Node3D) -> void:  # tumma pohja ja multaharja
-			B.mesh(n, B.cyl(1.0, 1.15, 0.16, 14), Vector3.ZERO, Color(0.17, 0.13, 0.09))
-			for k in 12:
-				var a := TAU * k / 12.0
-				B.mesh(n, B.sphere(0.34 + 0.07 * (k % 3), 6), Vector3(cos(a) * 1.15, 0.03, sin(a) * 1.15),
-					Color(0.33, 0.25, 0.16).darkened(0.08 * (k % 3))).scale.y = 0.55),
-			5, 26.0, 1.4, 0.7, 1.3, false],
+		"kuoppa": [Korpi.kuoppa(), 5, 26.0, 1.4, 0.7, 1.3, false],
 	}
 	for laji: String in lajit:
 		var t: Array = lajit[laji]
@@ -1168,9 +1200,9 @@ func _build_yksityiskohdat() -> void:
 				var a := r.randf() * TAU
 				var l := Vector3(cos(a), 0, sin(a)) * float(t[2]) * sqrt(r.randf())
 				# Potero ja sen ympärys pidetään siistinä; vain heinää saa kasvaa vallin ulkopuolella.
-				if laji in ["pensas", "kivi"] and Korpi.tj_linjalla(Vector2(l.x, l.z)):
+				if laji in ["kivi", "kivi2"] and Korpi.tj_linjalla(Vector2(l.x, l.z)):
 					continue
-				if Korpi.maalin_etaisyys(Vector2(l.x, l.z)) < (1.3 if laji in ["heina", "risu"] else 2.6) or not _maalissa_vapaa(ti, l, t[3]):
+				if Korpi.maalin_etaisyys(Vector2(l.x, l.z)) < (1.3 if laji in PIKKUKASVIT else 2.6) or not _maalissa_vapaa(ti, l, t[3]):
 					continue
 				n += 1
 				var xf := _maahan(juuri.to_global(l), r.randf() * TAU, r.randf_range(t[4], t[5]))
@@ -1184,15 +1216,20 @@ func _build_yksityiskohdat() -> void:
 			var p := Vector3(cos(a), 0, sin(a)) * float(t[2]) * sqrt(r.randf())
 			var d := Vector2(p.x, p.z).length()
 			# Lähellä asemaa vain heinää ja risua vallin ulkopuolella; muu pysyy kauempana eikä näkölinjoilla.
-			if d < (5.5 if laji in ["heina", "risu"] else 13.0) or (absf(atan2(p.x, -p.z)) < 0.42 and laji != "heina") \
+			if d < (5.5 if laji in PIKKUKASVIT else 13.0) or (absf(atan2(p.x, -p.z)) < 0.42 and not laji in PIKKUKASVIT) \
 					or (absf(p.x) < 7.0 and p.z > 2.0 and p.z < 12.0) or p.distance_to(Vector3(-5.2, 0, 2.6)) < 2.0:
+				continue
+			if laji != "risu" and p.z < 0.0 and absf(atan2(p.x, -p.z)) < 0.14:  # suuntaimen näkölinja laattaan
 				continue
 			asemalle -= 1
 			var xf := _maahan(p, r.randf() * TAU, r.randf_range(t[4], t[5]))
 			xf.origin.y += Korpi.kohouma_asema(Vector2(p.x, p.z)) + 0.012
 			paikat.append(xf)
-		var mm := _monista(t[0], paikat, B.vcol_srgb_mat())
-		if laji in ["kivi", "kanto"]:
+		var mm := _monista(t[0], paikat, Korpi.materiaali("kasvit") if laji in ["heina", "varpu", "saniainen", "kanerva"]
+			else Korpi.materiaali("maasto") if laji == "kuoppa" else Korpi.materiaali("kivi") if laji != "risu" else B.vcol_srgb_mat())
+		if laji in ["kivi", "kivi2", "kanto", "maapuu"]:
+			_varjostavat.append(_stage.get_child(-1))
+		if laji in ["kivi", "kivi2", "kanto"]:
 			for xf: Transform3D in paikat:
 				_kiinteat.append([xf.origin, 0.6 * xf.basis.get_scale().x])
 		if t[6]:
@@ -1366,67 +1403,14 @@ func _lisaa_maalit(ti: int, maara := ISKU_LISAMAALIT) -> void:
 		group.append([j, false, off, rng.randf_range(0.0, 3.0), 0.0, 0.0])
 
 
-## Maalialueen vihollissotilas: talvisodan puna-armeijan jalkamies Säkylän talvi- ja jatkosotamuseon mallinukkea
-## 10168 mukaillen — polviin ulottuva mantteli, huopikkaat, kangasvyö patruunataskuineen, reppu, lamppu, ampujan
-## lapaset, pitkä kivääri M 1891/39 ja päässä **piippalakki** (budjonovka): kartiomainen, kärkeen nouseva kangaslakki,
-## jonka etuläppä on käännetty ylös ja otsassa on punainen tähti. Piippalakki on se tuntomerkki, josta maali
-## tunnistetaan kiikarissa; teräskypärä ei siihen kelvannut. Ei makaaberi: osumasta hahmo kaatuu taaksepäin.
-## Solmun origo maassa, +Z = hahmon etupuoli (kohti heitintä), pituus n. 1,9 m.
-## Valmiiksi yhdistetyt verkot väriversioittain (i % 3): maaleja on 18 ja ne ovat samanlaisia, joten verkko
-## rakennetaan kolme kertaa eikä kahdeksantoista.
-static var _jokko_mesh := {}
-
-
+## Maalialueen vihollissotilas: talvisodan puna-armeijan jalkamies Säkylän talvi- ja jatkosotamuseon mallinukkea 10168
+## mukaillen — sarkamantteli, huopikkaat, vyö patruunataskuineen, reppu, pitkä kivääri M 1891 pistimineen ja piippalakki
+## (budjonovka) punaisella tähdellä, josta maali tunnistetaan kiikarissa. Verkko ja animaatioruudut: vihollinen.gd.
+## Solmun origo maassa, +Z = hahmon etupuoli (kohti heitintä).
 func _build_jokko(parent: Node3D, i: int) -> Node3D:
 	var j := Node3D.new()
 	parent.add_child(j)
-	var body := Node3D.new()
-	body.scale = Vector3.ONE * 1.1  # hieman oikeaa isompi: näkyy kiikarissa
-	j.add_child(body)
-	var versio := i % 3
-	if _jokko_mesh.has(versio):
-		var valmis := MeshInstance3D.new()
-		valmis.mesh = _jokko_mesh[versio]
-		valmis.material_override = B.vcol_srgb_mat()
-		body.add_child(valmis)
-		return j
-	var manttelli := Color(0.44, 0.39, 0.27).darkened(0.05 * versio)  # harmaanruskea sarkamantteli
-	var tumma := manttelli.darkened(0.3)
-	var huopa := Color(0.55, 0.52, 0.46)  # huopikkaat
-	var nahka := Color(0.28, 0.18, 0.1)
-	var iho := Color(0.84, 0.66, 0.52)
-	var lakki := manttelli.darkened(0.12)  # piippalakki samaa sarkaa kuin mantteli
-	for sx in [-1.0, 1.0]:
-		B.mesh(body, B.cyl(0.085, 0.1, 0.42, 10), Vector3(sx * 0.1, 0.21, 0.0), huopa)  # huopikkaat polveen asti
-		B.tube(body, Vector3(sx * 0.235, 1.42, 0.0), Vector3(sx * 0.27, 1.18, 0.1), 0.055, manttelli)  # olkavarret
-		B.tube(body, Vector3(sx * 0.27, 1.18, 0.1), Vector3(sx * 0.1 if sx < 0.0 else -0.04, 1.28 if sx < 0.0 else 1.42, 0.28), 0.046, manttelli)
-		B.mesh(body, B.sphere(0.052, 8), Vector3(sx * 0.1 if sx < 0.0 else -0.04, 1.28 if sx < 0.0 else 1.42, 0.29), tumma)  # ampujan lapaset
-		B.mesh(body, B.sphere(0.075, 10), Vector3(sx * 0.24, 1.44, 0.0), manttelli)  # olkapäät
-	B.mesh(body, B.boxm(Vector3(0.42, 0.52, 0.24)), Vector3(0, 1.2, 0), manttelli)  # manttelin yläosa
-	B.mesh(body, B.cyl(0.22, 0.3, 0.62, 12), Vector3(0, 0.74, 0), manttelli)  # manttelin helma polvien alle
-	B.mesh(body, B.boxm(Vector3(0.2, 0.1, 0.02)), Vector3(0, 1.36, 0.125), tumma)  # kauluslaput
-	B.mesh(body, B.boxm(Vector3(0.44, 0.06, 0.26)), Vector3(0, 0.98, 0), nahka)  # kangasvyö
-	B.mesh(body, B.boxm(Vector3(0.05, 0.06, 0.03)), Vector3(0, 0.98, 0.135), Color(0.6, 0.55, 0.3))  # solki
-	B.mesh(body, B.boxm(Vector3(0.14, 0.11, 0.07)), Vector3(0.14, 1.0, 0.11), nahka)  # patruunatasku vyöllä
-	B.mesh(body, B.boxm(Vector3(0.26, 0.32, 0.14)), Vector3(0, 1.16, -0.19), manttelli.darkened(0.18))  # reppu
-	B.mesh(body, B.cyl(0.04, 0.045, 0.09, 8), Vector3(-0.17, 1.0, 0.1), Color(0.3, 0.32, 0.26))  # lamppu vyöllä
-	B.mesh(body, B.cyl(0.045, 0.05, 0.08, 8), Vector3(0, 1.49, 0.0), iho)  # kaula
-	B.mesh(body, B.sphere(0.105, 14), Vector3(0, 1.6, 0.01), iho)  # pää
-	# Piippalakki (budjonovka): kalotti pään päälle, siitä kartio kärkeen, etuläppä ylös käännettynä ja punainen tähti.
-	B.mesh(body, B.sphere(0.12, 14), Vector3(0, 1.63, 0.0), lakki).scale = Vector3(1.0, 0.8, 1.0)
-	B.mesh(body, B.cyl(0.015, 0.115, 0.17, 12), Vector3(0, 1.75, 0.0), lakki)  # kärki ylöspäin
-	B.mesh(body, B.boxm(Vector3(0.2, 0.1, 0.03)), Vector3(0, 1.655, 0.1), lakki.darkened(0.1))  # ylös käännetty etuläppä
-	for sx2 in [-1.0, 1.0]:  # korvaläpät kiinni lakin kyljissä
-		B.mesh(body, B.boxm(Vector3(0.03, 0.12, 0.14)), Vector3(sx2 * 0.115, 1.6, -0.01), lakki.darkened(0.1))
-	B.mesh(body, B.cyl(0.032, 0.032, 0.012, 5), Vector3(0, 1.7, 0.1), Color(0.65, 0.09, 0.08)).rotation = Vector3(PI / 2.0, 0, 0)  # punainen tähti
-	# Kivääri M 1891/39 rinnan yli: pitkä tukki, piippu ja pistin.
-	B.tube(body, Vector3(0.14, 1.04, 0.2), Vector3(-0.13, 1.54, 0.36), 0.022, Color(0.38, 0.24, 0.12))
-	B.tube(body, Vector3(-0.05, 1.42, 0.31), Vector3(-0.19, 1.76, 0.42), 0.013, Color(0.12, 0.12, 0.11))
-	B.tube(body, Vector3(-0.19, 1.76, 0.42), Vector3(-0.26, 1.93, 0.47), 0.007, Color(0.6, 0.6, 0.58))  # pistin
-	# Hahmo kaatuu yhtenä kappaleena, joten sen palat yhdistetään yhdeksi verkoksi: 18 maalia oli satoja solmuja
-	# ja piirtokutsuja, nyt 18.
-	B.merge(body)
-	_jokko_mesh[versio] = (body.get_child(0) as MeshInstance3D).mesh
+	Vihollinen.tee(j, i).scale = Vector3.ONE * 1.05  # hieman oikeaa isompi: näkyy kiikarissa
 	return j
 
 
@@ -1860,16 +1844,52 @@ func _idle_anim(r: String) -> String:
 
 ## Armeijan varusteet: kypärä ja kuulosuojaimet. Maastopuvun kangas tulee hahmon luonnissa jaettuna materiaalina
 ## (Looks.camo_material, _look "cloth_mat"), joten täällä ei enää kosketa vaatteisiin.
+## Komposiittikypärä maastokankaisella suojuksella: laki, loiva otsalippa ja korvien kohdalla alemmas ulottuva reuna.
+static var _kypara: Mesh
+
+
+static func _kyparan_verkko() -> Mesh:
+	if _kypara != null:
+		return _kypara
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var seg := 40
+	var renk := 14
+	for j in renk + 1:
+		var t := float(j) / renk
+		for i in seg + 1:
+			var a := TAU * i / seg
+			var kork := lerpf(0.118, -0.012 - 0.030 * pow(absf(sin(a)), 3.0) - 0.022 * maxf(0.0, -cos(a)), t * t)  # sin = sivu, cos = otsa
+			var s := pow(sin(minf(t * 1.06, 1.0) * PI * 0.5), 0.86)
+			var lippa := smoothstep(0.88, 1.0, t) * (0.010 + 0.016 * maxf(0.0, cos(a)))
+			st.set_uv(Vector2(float(i) / seg * 1.0, t * 0.42))
+			st.add_vertex(Vector3(sin(a) * (0.128 * s + lippa), kork, -cos(a) * (0.147 * s + lippa) + 0.004))
+	for j in renk:
+		for i in seg:
+			var k := j * (seg + 1) + i
+			for q in [k, k + 1, k + seg + 1, k + 1, k + seg + 2, k + seg + 1]:
+				st.add_index(q)
+	st.generate_normals()
+	st.generate_tangents()
+	_kypara = st.commit()
+	return _kypara
+
+
 func _dress(ch: Node3D, r: String) -> void:
 	var helmet := Node3D.new()
-	var shell := B.mesh(helmet, B.sphere(0.135, 18), Vector3.ZERO, OLIVE)
-	shell.scale = Vector3(1.0, 0.78, 1.1)
-	var rim := B.mesh(helmet, B.cyl(0.152, 0.152, 0.012, 22), Vector3(0, -0.035, 0.004), OLIVE.darkened(0.2))
-	rim.scale = Vector3(1.0, 1.0, 1.1)
+	var kuori := MeshInstance3D.new()
+	kuori.mesh = _kyparan_verkko()
+	kuori.material_override = Looks.kypara_material()
+	kuori.position.y = -0.035
+	helmet.add_child(kuori)
+	for sx: float in [-1.0, 1.0]:  # leukahihna
+		B.tube(helmet, Vector3(sx * 0.108, -0.045, -0.005), Vector3(sx * 0.082, -0.135, -0.045), 0.006, Color(0.09, 0.10, 0.07))
+		B.tube(helmet, Vector3(sx * 0.082, -0.135, -0.045), Vector3(sx * 0.02, -0.185, -0.085), 0.006, Color(0.09, 0.10, 0.07))
+	B.tube(helmet, Vector3(-0.02, -0.185, -0.085), Vector3(0.02, -0.185, -0.085), 0.007, Color(0.09, 0.10, 0.07))
 	Looks.attach_head(ch, helmet, Vector3(0, 0.155, 0.0))
 	var muffs := Node3D.new()
 	for sx in [-1.0, 1.0]:
-		var cup := B.mesh(muffs, B.cyl(0.045, 0.045, 0.04, 14), Vector3(sx * 0.093, 0, 0), Color(0.86, 0.78, 0.12))
+		var cup := B.mesh(muffs, B.cyl(0.045, 0.045, 0.04, 14), Vector3(sx * 0.093, 0, 0), Color(0.16, 0.19, 0.12))
 		cup.rotation.z = PI / 2.0
 		var pad := B.mesh(muffs, B.cyl(0.04, 0.04, 0.012, 14), Vector3(sx * 0.071, 0, 0), Color(0.06, 0.06, 0.06))
 		pad.rotation.z = PI / 2.0
@@ -3458,8 +3478,11 @@ func _step_viholliset(delta: float) -> void:
 			if jk[1]:
 				continue
 			var n: Node3D = jk[0]
+			var keho := n.get_child(0) as MeshInstance3D
 			if jk[3] > 0.0:
 				jk[3] -= delta
+				if String(keho.get_meta("asento")) != "seisoo":
+					Vihollinen.aseta(keho, "seisoo")
 				continue
 			var kohde: Vector3 = jk[2]
 			var ero := kohde - n.position
@@ -3482,7 +3505,7 @@ func _step_viholliset(delta: float) -> void:
 			var w: Vector3 = (n.get_parent() as Node3D).to_global(n.position)
 			n.position.y = _h(w.x, w.z) - (n.get_parent() as Node3D).position.y
 			n.rotation.y = atan2(ero.x, ero.z)
-			n.get_child(0).position.y = absf(sin(_t * 7.0 + float(n.get_instance_id() % 7))) * 0.04  # askeleen nousu
+			Vihollinen.aseta(keho, "juoksee" if jk[4] > 0.0 else "kavelee", _t + float(n.get_instance_id() % 7) * 0.17)
 
 
 func _perp(v: Vector3) -> Vector3:
@@ -4167,8 +4190,10 @@ func _topple(jk: Array, at: Vector3) -> void:
 	_debris_piece(up, Vector3(0.28, 0.14, 0.28), Color(0.25, 0.28, 0.22), away + Vector3(0, 9.0, 0), 3.5)
 	_debris_piece(up - Vector3(0, 0.5, 0), Vector3(0.3, 0.38, 0.14), Color(0.3, 0.32, 0.24), away * 0.7 + Vector3(0, 7.0, 0), 3.0)
 	_debris_piece(up - Vector3(0, 0.3, 0), Vector3(0.05, 0.05, 0.7), Color(0.4, 0.27, 0.13), away * 1.2 + Vector3(rng.randf_range(-2, 2), 8.0, rng.randf_range(-2, 2)), 3.0)
+	var keho := n.get_child(0) as MeshInstance3D
+	var alku := 0.45 if String(keho.get_meta("asento")) == "maassa" else 0.0  # maissa ollut ei nouse ensin pystyyn
 	var tw := n.create_tween()
-	tw.tween_property(n, "rotation:x", -1.42, 0.45).set_delay(0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_method(func(k: float) -> void: Vihollinen.aseta(keho, "kuolee", k), alku, 1.2, 1.2 - alku)
 
 
 ## Maamerkit: tynnyrit lentelevät säteellä rad (sirpaleesta pienemmällä), taulu repeää (palasia irtoaa ja jäljelle palaa jälkiä).
@@ -4313,23 +4338,9 @@ func _katkaise(puu: Dictionary, at: Vector3, osuus: float, palo := false) -> voi
 			oksat.material_override = (_puu_mm[o[0]] as MultiMesh).get_meta("mat")
 			oksat.transform = Transform3D(xf.basis, xf.origin - latva.position)
 			latva.add_child(oksat)
-		elif String(o[0]).ends_with("latva"):
-			var c := B.mesh(latva, B.sphere(1.0, 10), Vector3.ZERO, PUU_VARIT[o[0]])
-			c.transform = Transform3D(xf.basis, xf.origin - latva.position)
 	var sade_y := lerpf(0.17, 0.11, osuus) * paks
 	B.mesh(tynka, B.cyl(sade_y, 0.17 * paks, y, 7), Vector3(0, y * 0.5, 0), kuori)
-	if puu.laji == "kuusi":  # havukartiot poikki samasta kohdasta: alaosa tynkään, yläosa latvaan
-		var lev: float = puu.lev
-		var ala := h * 0.03
-		var yla := h * 0.73
-		var kr := lev * (yla - y) / (yla - ala)
-		var vari: Color = PUU_VARIT.kuusi
-		B.mesh(tynka, B.cyl(kr, lev, y - ala - 0.4, 9), Vector3(0, (y + ala - 0.4) * 0.5, 0), vari)
-		B.mesh(latva, B.cyl(0.0, kr, yla - y, 9), Vector3(0, (yla - y) * 0.5, 0), vari)
-		B.mesh(latva, B.cyl(0.0, lev * 0.62, h * 0.45, 9), Vector3(0, h * 0.74 - y, 0), vari)
-		B.mesh(latva, B.cyl(sade_y * 0.9, sade_y, 0.8, 7), Vector3(0, -0.2, 0), kuori)
-	else:
-		B.mesh(latva, B.cyl(0.11 * paks, sade_y, h - y, 7), Vector3(0, (h - y) * 0.5, 0), kuori)
+	B.mesh(latva, B.cyl(0.11 * paks, sade_y, h - y, 7), Vector3(0, (h - y) * 0.5, 0), kuori)
 	for k in 5:  # vaaleat sälöt katkeamiskohdassa
 		var a := TAU * k / 5.0
 		var ero := Vector3(cos(a), 0, sin(a)) * sade_y * 0.6
@@ -4612,29 +4623,29 @@ func _explosion(at: Vector3, kevyt := false) -> void:
 	_rajahdysvalo_tw = lt
 	lt.tween_property(lamp, "light_energy", 4.0, 0.08)
 	lt.parallel().tween_property(lamp, "light_color", Color(1.0, 0.45, 0.12), 0.25)
-	lt.tween_property(lamp, "light_energy", 0.0, 1.0).set_ease(Tween.EASE_OUT)
+	lt.tween_property(lamp, "light_energy", 0.0, 0.35).set_ease(Tween.EASE_OUT)
 	var wind := _savutuuli
 	# (1) Välähdys
 	_fx(at + Vector3(0, 0.8, 0), Color(1.0, 0.97, 0.85), Color(1.0, 0.8, 0.4), 2.6, 0.09, 4.0, Vector3.ZERO, true)
-	# (2) Tulipallo: kuumat ytimet laajenevat, nousevat patsaana ja jäähtyvät oranssista punaiseksi; tumma ydin sisällä.
-	for k in int(18 * osa):
+	# (2) Tuli: 81 mm:n kranaatissa vain hetken (alle 0,4 s) näkyvä oranssi ydin, jonka multa ja savu peittävät.
+	for k in int(10 * osa):
 		var dir := Vector3(rng.randf_range(-1, 1), rng.randf_range(0.4, 1.6), rng.randf_range(-1, 1)).normalized()
-		_fx(at + Vector3(0, 0.8, 0) + dir * 0.6, Color(1.0, 0.58, 0.16), Color(0.7, 0.14, 0.02), rng.randf_range(1.0, 1.6), rng.randf_range(0.5, 1.0),
-			rng.randf_range(3.0, 4.8), dir * rng.randf_range(5.0, 10.0) + Vector3(0, 3.0, 0), true, 3.0, true, 0.5)
-	for k in 6:  # tuli jää matalaksi ja leveäksi patsaan juureen, josta savupylväs nousee
+		_fx(at + Vector3(0, 0.8, 0) + dir * 0.6, Color(1.0, 0.58, 0.16), Color(0.7, 0.14, 0.02), rng.randf_range(0.7, 1.1), rng.randf_range(0.16, 0.34),
+			rng.randf_range(2.0, 3.2), dir * rng.randf_range(5.0, 10.0) + Vector3(0, 3.0, 0), true, 3.0, true, 0.5)
+	for k in 3:  # tuli jää matalaksi ja leveäksi patsaan juureen, josta savupylväs nousee
 		_fx(at + Vector3(rng.randf_range(-1.3, 1.3), 0.5 + k * 0.45, rng.randf_range(-1.3, 1.3)), Color(1.0, 0.5, 0.1), Color(0.55, 0.1, 0.02),
-			rng.randf_range(1.6, 2.4), rng.randf_range(0.7, 1.1), rng.randf_range(2.5, 3.5), Vector3(0, rng.randf_range(4.0, 7.0), 0), true, 2.0, true, 0.55)
-	for k in 5:  # tumma ydin tulen keskellä
+			rng.randf_range(1.0, 1.5), rng.randf_range(0.22, 0.4), rng.randf_range(1.6, 2.4), Vector3(0, rng.randf_range(4.0, 7.0), 0), true, 2.0, true, 0.5)
+	for k in int(9 * osa) + 2:  # tumma ydin tulen keskellä
 		_fx(at + Vector3(rng.randf_range(-1, 1), rng.randf_range(1.0, 3.0), rng.randf_range(-1, 1)), Color(0.12, 0.1, 0.09, 0.9), Color(0.25, 0.24, 0.23, 0.8),
 			rng.randf_range(1.0, 1.6), rng.randf_range(1.5, 2.2), rng.randf_range(3.0, 4.0), Vector3(0, rng.randf_range(4.0, 7.0), 0), false, 1.5, false)
 	# (3) Multapatsas: tumma maa nousee kapeana, lähes pystysuorana patsaana (ei leveänä kartiona) ja vaalenee
 	# noustessaan. Iskemän tuntomerkki on kapea korkea patsas, ei matala pölypilvi.
-	for k in int(16 * osa):
+	for k in int(24 * osa):
 		var a := rng.randf() * TAU
 		var lean := rng.randf_range(0.0, 0.16)
 		var dir := Vector3(cos(a) * lean, 1.0, sin(a) * lean).normalized()
-		var tone := rng.randf_range(0.14, 0.26)
-		_fx(at + Vector3(0, 0.3, 0), Color(tone * 1.1, tone * 0.9, tone * 0.7, 0.95), Color(0.5, 0.48, 0.45, 0.9), rng.randf_range(0.45, 0.8),
+		var tone := rng.randf_range(0.09, 0.19)
+		_fx(at + Vector3(0, 0.3, 0), Color(tone * 1.1, tone * 0.9, tone * 0.7, 0.95), Color(0.34, 0.31, 0.27, 0.9), rng.randf_range(0.45, 0.8),
 			rng.randf_range(2.8, 4.4), rng.randf_range(2.2, 3.2), dir * rng.randf_range(16.0, 28.0) + wind * 0.3, false, 1.5, false)
 	# (4) Paineaalto: pölyrengas maata pitkin (nopea alku, vastus hidastaa) ja painerengas.
 	for k in int(22 * osa):
@@ -4690,7 +4701,7 @@ func _explosion(at: Vector3, kevyt := false) -> void:
 		var leveys := 0.35 + k * 0.22  # pylväs kapenee alhaalla ja levenee ylöspäin
 		var a5 := rng.randf() * TAU
 		var sivu := Vector3(cos(a5), 0, sin(a5)) * rng.randf_range(0.0, leveys)
-		var tone := lerpf(0.3, 0.6, float(k) / 13.0)  # alaosa tummempi, nokka vaaleampi
+		var tone := lerpf(0.17, 0.42, float(k) / 13.0)  # alaosa tummempi, nokka vaaleampi
 		_fx(at + sivu + Vector3(0, korkeus, 0), Color(tone * 1.02, tone, tone * 0.98, 0.0), Color(0.62, 0.62, 0.61, 0.0),
 			rng.randf_range(1.1, 1.8) + k * 0.12, rng.randf_range(12.0, 18.0), rng.randf_range(4.0, 7.0),
 			wind * (0.4 + k * 0.08) + sivu * 0.25 + Vector3(0, rng.randf_range(7.0, 11.0) - k * 0.35, 0), false, 0.25, false, 0.9)

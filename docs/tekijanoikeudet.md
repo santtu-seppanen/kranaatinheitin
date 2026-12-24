@@ -22,3 +22,6 @@
 - Maalialueen vihollissotilaan asu ja varustus on mallinnettu Säkylän talvi- ja jatkosotamuseon mallinuken 10168
   ("Talvisodan venäläinen sotilas") julkisen kuvauksen mukaan: https://sakylantalvijajatkosotamuseo.fi/kuva/mallinuket/
   Hahmo on pelin oma tyylitelty malli, ei kopio.
+
+Maaston, puiden, kankaan ja taivaan tekstuurit (`assets/maasto/`) on tehty pelin omalla ohjelmalla
+(`tools/tekstuurit/tee_tekstuurit.py`), eikä niissä ole kolmannen osapuolen aineistoa.
