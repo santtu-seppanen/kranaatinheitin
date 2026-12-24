@@ -11,6 +11,8 @@ Peli on Godot 4.7 -projekti. Käynnistys:
 godot ./
 ```
 
+Ensimmäisellä kerralla ja aina kun pull tuo uusia kuvia tai ääniä, aja ensin `godot --headless --import` (muuten maasto näkyy valkoisena).
+
 - **Johtaja** antaa tulikomennot (panos, sivuttaissuunta, koro, lataus, tulta) ja korjaa tulta kiikarista.
 - **Suuntaaja** toistaa komennon ja suuntaa heittimen kollimaattorilla: ristikko, suuntalaatta ja apukeppi
   symmetriaan, kuplat keskelle.
