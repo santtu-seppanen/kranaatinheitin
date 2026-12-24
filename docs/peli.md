@@ -24,7 +24,7 @@
    tarkkuudellaan; NPC-suuntaaja suuntaa käsketyt arvot tarkasti, joten silloin ratkaisevat arvot. Johtaja näkee
    osumat kiikarissa (Välilyönti / KIIKARI); ruudulle niitä ei jätetä. Kiikari on johtajan ja laskijan käytössä koko
    tulitehtävän ajan, myös kranaatin lennon aikana — silloin kiikarinäkymä korvaa kranaatin seurantakameran.
-   Lennon aikana ei kuulu räjähdyksiä: sarja näytetään laukausten jälkeen maalialueella, jonne näkymä siirtyy.
+   Näkymä siirtyy maalialueelle juuri ennen ensimmäistä iskemää, ja iskemät nähdään niiden tapahtuessa.
    Jos pelaaja kuitenkin pitää kiikaria silmillä iskemän hetkellä, hän näkee ja kuulee räjähdyksen silloin — eikä
    sitä näytetä enää uudelleen maalialueella. Kranaatti räjähtää siis vain kerran. Tähystys kertoo vain havainnon ("Osumat
    osuivat 20 m oikealle ja 30 m pitkäksi") — korjauksen laskee johtaja itse pöytäkirjaan. Tulitehtävässä ammutaan aina kaikki 5 kranaattia: osuman jälkeen tehoammunta
@@ -66,8 +66,8 @@ kranaateilla vaan **isku**. Muuten ammutaan tavallinen tehoammunta. Rauhan
 aikana se on puolet oikeasta: 9 kranaattia putkea kohti (oikeasti 18), joukkueena kolmelta putkelta 27.
 Aikarajaa ei ole: 8 ensimmäistä ammutaan niin nopeasti kuin pystytään ja viimeinen yhteislaukauksena johtajan
 käskystä "TULTA".
-Ensimmäinen laukaus näytetään heitinasemalla, sitten kamera siirtyy maalialueelle, jossa loput iskemät näkyvät
-sitä mukaa kuin ne putoavat (ellei asetuksissa ole valittu, ettei maalialuetta näytetä). Isku ei kuulu tulitehtävän 5 kranaattiin, joten sen saa ampua,
+Isku näytetään kuten tavallinen sarja: ensin putken suu, sitten kranaatit taivaalla ja lopuksi iskemät
+maalialueella (ellei asetuksissa ole valittu, ettei maalialuetta näytetä). Isku ei kuulu tulitehtävän 5 kranaattiin, joten sen saa ampua,
 vaikka viimeinen haarukointikranaatti olisi ensimmäinen osuma. Tulitehtävä päättyy iskuun. Enter ohittaa ammunnan.
 Pöytäkirjassa ampumiskomennon voi johtajana vaihtaa iskuksi nostamalla lukua yli viiden. Iskun kesto ei kerrytä
 aikapisteiden vähennystä.
@@ -160,7 +160,7 @@ kuten muissakin koordinaattimenetelmän tehtävissä, ja joukkueena kaikki kolme
   (suuntaajalla VALMIIseen). Laskijalla se on tason vieressä: vihreä sektori on aika, jossa sulku ehtii ajoissa.
 - **Laukaus.** Sulku on 3 kranaattia, ja se ammutaan heti, kun pelaaja on valmis: miehistö ei odota. Ajoissa valmistunut
   sulku osuu ryhmään. Miehistön aika on vakio, joten peli kuljettaa ryhmän sen aikana sulkuun, vaikka pelaaja olisi
-  etuajassa. Kamera siirtyy ensimmäisen laukauksen jälkeen maalialueelle, ja iskemät nähdään niiden tapahtuessa.
+  etuajassa. Lentoaika lisätään TJ:n ennakkoon.
 - **Myöhästyminen.** Myöhästynyt sulku ammutaan silti, ja se putoaa myöhästymisen verran ryhmän taakse. TJ korjaa
   iskemistä uuteen sulkuun ja antaa 10 s pidemmän ennakon (enintään +30 s).
 - **Panos.** Alle noin 350 m:n panos 1 ei enää sovi, vaan on vaihdettava panokseen 0.
@@ -174,8 +174,16 @@ aikana. Vaikealla syöksyt ovat pidempiä. Sääsanomaa ei ole. Luvut ovat pelin
 ### Hyökkäyksen ajoneuvot ja maasto
 
 Iskussa ja sulussa jalkaväen mukana on kaksi panssarivaunua ja kuorma-auto (`scripts/vaunut.gd`). Iskussa ne ovat
-ryhmittyneinä maalialueella, sulussa ne ajavat hyökkäystietä jalkaväen perässä ja kiertävät tielle jääneet hylyt. Lähiosuma
+ryhmittyneinä maalialueella, sulussa panssarit ajavat hyökkäystietä ja jalkaväki etenee metsässä sen kummallakin puolella: toinen vaunu hieman
+edellä, toinen rinnalla sivustaa suojaamassa ja kuorma-auto perässä. Tielle jääneet hylyt kierretään. Lähiosuma
 tuhoaa ajoneuvon. Ajoneuvot eivät vaikuta pisteisiin eivätkä siihen, milloin hyökkäys on torjuttu.
+
+### Kranaatin lento
+
+Lentoaika lasketaan korosta ja etäisyydestä (paraabeli ilman ilmanvastusta, 600 m:ssä noin 16 s), joten koko sarja
+ehtii ilmaan ennen ensimmäistä iskemää. Lento näytetään kaukaa sivulta takaviistosta niin, että heitin ja maali ovat
+kuvassa; kaikkien heittimien kranaatit piirretään taivaalle suurennettuina. Juuri ennen ensimmäistä iskemää näkymä
+siirtyy maalialueelle. Aika ei kulu pelaajan suoritukseen silloin, kun kranaatit ovat ilmassa.
 
 ### Laskija
 

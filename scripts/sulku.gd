@@ -24,7 +24,10 @@ const ENNAKKO := {"laskija": {"tutustuminen": 45.0, "vaikea": 38.0}, "suuntaaja"
 const KOMENTOAIKA := 9.0  # laskijan komennosta VALMIIseen (s)
 const LOPPUKOMENTO := 6.0  # suuntaajan VALMIISTA laukaisuun (s)
 const LISAAIKA := 10.0  # myöhästymisen jälkeen TJ antaa pidemmän ennakon
-const VAUNUT := [["panssari", 15.0], ["panssari", 29.0], ["kuormuri", 46.0]]  # malli ja matka ryhmän keskustan perässä (m)
+# Panssarit pysyvät metsässä tiellä ja jalkaväki sen kummallakin puolella: toinen vaunu hieman edellä, toinen rinnalla
+# sivustaa suojaamassa, panssaroimaton kuorma-auto perässä. Malli ja paikka ryhmän keskustasta tietä pitkin (m, + edellä).
+const VAUNUT := [["panssari", 10.0], ["panssari", -6.0], ["kuormuri", -32.0]]
+const TIEVARA := 4.5  # jalkaväki pysyy näin kaukana tien keskeltä (m)
 const ARVIO_SIVU := 20.0  # ensimmäisen ilmoituksen suurin virhe: sivu (piirua) ja etäisyys (m)
 const ARVIO_MATKA := 40.0
 
@@ -35,7 +38,7 @@ var loppu := ""  # "torjuttu", "läpimurto" tai "ammukset loppu"
 var osumat: Array = []  # tämän sarjan iskemien etäisyydet ryhmän keskeltä iskemähetkellä (m)
 var kasketty := false  # tässä tehtävässä on annettu komento: seuraava on korjaus
 var ammuttu := false  # viimeisin komento ehdittiin ampua: korjataan iskemistä, muuten käsketystä pisteestä
-var _vaunut: Array = []  # hyökkäyksen ajoneuvot tiellä: [ajoneuvo (_props), matka ryhmän keskustan perässä (m), sivusiirtymä (m)]
+var _vaunut: Array = []  # hyökkäyksen ajoneuvot tiellä: [ajoneuvo (_props), paikka ryhmän keskustasta (m), sivusiirtymä (m)]
 var _rungot: Array = []  # puut ja kivet reitin varrella: [Vector2, säde]; jalkaväki kiertää ne
 var _tie: Array = []
 var _ajo := 0.0  # reitin sivusiirtymä (piirua) koko matkalla
@@ -81,10 +84,17 @@ func etaisyys() -> float:
 	return paikka(kello).y
 
 
+## Kranaatin lentoaika ryhmään, kun se on kellonaikana t.
+func _lento(t: float) -> float:
+	var r := paikka(t).y
+	var p: int = peli._panos_matkalle(r)
+	return peli.lentoaika(r, peli.e_for(r, p))
+
+
 ## Sarjan ensimmäinen lataus alkaa tästä, jotta keskimmäinen kranaatti putoaa hetkellä sulku_t.
 func lahtoaika() -> float:
 	var n: int = maxi(1, mini(N, peli.kranaatteja_jaljella()))
-	return sulku_t - (1.8 + peli.VALUU + peli.FLIGHT + (n - 1) * peli.LATAUS_VALI * 0.5)
+	return sulku_t - (1.8 + peli.VALUU + _lento(sulku_t) + (n - 1) * peli.LATAUS_VALI * 0.5)
 
 
 ## Miehistön vakioaika pelaajan suorituksen jälkeen (s).
@@ -128,7 +138,7 @@ func aloita() -> void:
 	myohassa = 0.0
 	_alku = 0.0
 	_lisa = 0.0
-	_ajo = float(peli.TIE_AJO[peli._maali_i()]) + rng.randf_range(-6.0, 6.0)  # hyökkäystietä pitkin
+	_ajo = float(peli.TIE_AJO[peli._maali_i()])  # ryhmän keskilinja on hyökkäystie
 	_arvio = Vector2(rng.randf_range(-ARVIO_SIVU, ARVIO_SIVU), rng.randf_range(-ARVIO_MATKA, ARVIO_MATKA))
 	peli._lisaa_maalit(peli.target_i, LISAMIEHET)
 	_lahto.clear()
@@ -178,10 +188,16 @@ func _kierra(w: Vector3) -> Vector3:
 		if absf(c.x - p.x) < raja and absf(c.y - p.y) < raja and c.distance_to(p) < raja:
 			var ero := p - c
 			p = c + (ero.normalized() if ero.length() > 0.01 else Vector2.RIGHT) * raja
+	for v: Array in _vaunut:  # keulassa palavaksi jäänyt hylky kierretään
+		if v[0].rikki:
+			var h: Vector3 = (v[0].n as Node3D).global_position
+			var ero := p - Vector2(h.x, h.z)
+			if ero.length() < 2.6:
+				p += (ero.normalized() if ero.length() > 0.01 else Vector2.RIGHT) * (2.6 - ero.length())
 	return Vector3(p.x, w.y, p.y)
 
 
-## Ajoneuvot ajavat tasaista vauhtia tietä pitkin ryhmän keskustan perässä ja kiertävät palavat hylyt tien laitaa.
+## Ajoneuvot ajavat tasaista vauhtia tietä pitkin jalkaväen tahdissa ja kiertävät palavat hylyt tien laitaa.
 func _aja_vaunut(delta: float) -> void:
 	var s: float = SYOKSY[peli.taso]
 	var edetty := JUOKSU * s / JAKSO * maxf(0.0, kello)
@@ -191,7 +207,7 @@ func _aja_vaunut(delta: float) -> void:
 		if aj.rikki:
 			continue
 		var n: Node3D = aj.n
-		var x := _tiella(alku + edetty - float(v[1]))
+		var x := _tiella(alku + edetty + float(v[1]))
 		var hylky := _vaunut.any(func(u: Array) -> bool:
 			return u[0].rikki and Vector2((u[0].n as Node3D).global_position.x, (u[0].n as Node3D).global_position.z).distance_to(x[0]) < 11.0)
 		v[2] = move_toward(v[2], 2.7 if hylky else 0.0, delta * 1.0)
@@ -210,11 +226,12 @@ func _tiella(m: float) -> Array:
 		var l := a.distance_to(b)
 		if jaljella <= l or i == _tie.size() - 2:
 			var u := minf(jaljella / l, 1.0)
+			var kohta := jaljella / l  # tien päästä keulavaunut jatkavat suoraan eivätkä kasaudu samaan pisteeseen
 			var su := (b - a).normalized()
 			var ed := (a - (_tie[i - 1] as Vector2)).normalized() if i > 0 else su
 			var se := ((_tie[i + 2] as Vector2) - b).normalized() if i + 2 < _tie.size() else su
 			var suunta := (ed + su).normalized().lerp(su, u * 2.0) if u < 0.5 else su.lerp((su + se).normalized(), u * 2.0 - 1.0)
-			return [a.lerp(b, u), suunta.normalized()]
+			return [a.lerp(b, kohta), suunta.normalized()]
 		jaljella -= l
 	return [_tie[-1], Vector2.UP]
 
@@ -257,7 +274,7 @@ func _sijoita_tj() -> void:
 
 ## Valitsee seuraavan sulun ennakkoajan päästä, kuitenkin ennen läpimurtorajaa.
 func _valitse() -> void:
-	var t: float = kello + ENNAKKO["laskija" if peli.laskija else "suuntaaja"][peli.taso] + _lisa
+	var t: float = kello + ENNAKKO["laskija" if peli.laskija else "suuntaaja"][peli.taso] + _lento(kello) + _lisa  # ennakko + lentoaika
 	while t > kello and paikka(t).y < RAJA + 12.0:
 		t -= 0.5
 	sulku_t = t
@@ -363,7 +380,7 @@ func askel(delta: float) -> void:
 		paata("läpimurto")
 
 
-## Elossa olevat kahteen harvaan riviin; harvennut ryhmä tiivistyy keskelle.
+## Elossa olevat kahteen harvaan riviin tien molemmin puolin; harvennut ryhmä tiivistyy tien viereen.
 func jarjesta() -> void:
 	var elossa: Array = []
 	var ryhma: Array = peli._jokot[peli.target_i]
@@ -373,7 +390,9 @@ func jarjesta() -> void:
 	_paikat.resize(ryhma.size())
 	var riviin := ceili(elossa.size() / 2.0)
 	for j in elossa.size():
-		_paikat[elossa[j]] = Vector2((j % riviin - (riviin - 1) * 0.5) * 5.5 + (j / riviin) * 2.5, 5.0 - (j / riviin) * 10.0 + sin(j * 2.4) * 1.2)
+		var x: float = (j % riviin - (riviin - 1) * 0.5) * 5.5 + (j / riviin) * 2.5
+		var puoli := signf(x) if x != 0.0 else 1.0
+		_paikat[elossa[j]] = Vector2(puoli * (TIEVARA + absf(x) * 0.7), 5.0 - (j / riviin) * 10.0 + sin(j * 2.4) * 1.2)
 
 
 func _liikuta(delta: float, juoksee: bool) -> void:

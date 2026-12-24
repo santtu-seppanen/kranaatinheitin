@@ -23,7 +23,7 @@ var kuvat := ""  # --kuvat=<kansio>: kuva jokaisesta vaiheesta ja mitalin kiinni
 var _kirja_katsottu := false
 var _pelattu := 0  # valmiiksi pelattuja harjoituksia (--uusi)
 var _nahdyt := {}  # vaiheet, joissa on käyty
-var _isku_maalissa := false  # kamera kävi iskun aikana maalialueella
+var _isku_kaari := false  # iskussa näytettiin kranaatin kaari
 var _t0 := 0.0
 
 
@@ -67,7 +67,7 @@ func _aja() -> void:
 			peli.set("_sormet", true)
 		_nahdyt[vaihe] = int(_nahdyt.get(vaihe, 0)) + 1
 		if vaihe == viimeksi:
-			jumi += 1
+			jumi = 0 if vaihe == "ammunta" and not (peli.get("_flying") as Array).is_empty() else jumi + 1  # pitkä lento ei ole jumi
 		else:
 			jumi = 0
 			viimeksi = vaihe
@@ -104,7 +104,7 @@ func _aja() -> void:
 				if peli.call("isku"):
 					if _lippu("katso"):
 						jumi = 0
-						_isku_maalissa = _isku_maalissa or peli.call("iskua_katsotaan")
+						_isku_kaari = _isku_kaari or peli.get("_cam_mode") == "lento"
 					else:
 						peli.call("ohita_isku")
 			"cutscene":
@@ -303,8 +303,8 @@ func _tarkista_iskemat(peli: Node) -> void:
 		print("TESTI iskuja %d" % iskuja)
 		if iskuja != iskuja_pitaa:
 			_vika("iskuja %d, piti olla %d" % [iskuja, iskuja_pitaa])
-		elif _lippu("katso") and not _isku_maalissa:
-			_vika("kamera ei siirtynyt iskun aikana maalialueelle")
+		elif _lippu("katso") and not _isku_kaari:
+			_vika("iskussa ei näytetty kranaatin kaarta")
 	print("TESTI iskemiä %d, omia laukauksia %d" % [iskemia, laukauksia])
 	if iskemia != odotettu:
 		_vika("iskemiä %d, piti olla %d" % [iskemia, odotettu])

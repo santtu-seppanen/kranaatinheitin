@@ -52,11 +52,10 @@ const MAX_SHOTS := 5  # kranaatteja tulitehtävää kohden (joukkueen isku ei ku
 ## 8 ammutaan niin nopeasti kuin pystytään ja viimeinen yhteislaukauksena johtajan käskystä.
 const ISKU_N := 9
 const LATAUS_VALI := 2.2  # sarjan laukausväli (s): koko latausliike normaalinopeudella, seuraava alkaa edellisen lähdettyä
-const ISKU_SIIRTO := 1.5  # ensimmäisestä laukauksesta kameran siirtoon maalialueelle (s); lentoaika on pidempi
+const PUTOAMISENNAKKO := 2.0  # kamera siirtyy maalialueelle näin paljon ennen ensimmäistä iskemää (s)
 const HAJONTA_MATKA := 8.0  # tehoammunnan (2+ kranaattia) satunnaishajonta: etäisyys (m) ja sivu (piirua), keskihajonta
 const HAJONTA_SIVU := 3.0
 var hajonta := 1.0  # satunnaishajonnan kerroin (testit: 0)
-const FLIGHT := 3.4  # lentoaika (s, pelin lyhennetty)
 ## Heitin (paikallinen, ennen suuntaa): kuulanivel vastimen keskellä, putki sen yläpuolella, tuen jalat edessä.
 const PIVOT := Vector3(0, 0.075, 0)
 const TUBE_L := 1.2
@@ -243,6 +242,8 @@ var _jokot: Array = []  # per maali: [solmu, kaatunut, kohde, odotus]
 var _series: Array = []  # tämän sarjan osumat [paikka, käsketty piste, maassa, näytetty, heitinryhmä]
 var _series_log: Array = []  # kaikki sarjat (testi ja tulos): {target, rounds, fallen, total, cmd_miss, acc}
 var _cut_t := 0.0
+var _lento_katse := Vector3.INF  # lentonäkymän pehmennetty katsepiste
+var _maalissa_nahty := false  # tässä sarjassa on jo siirrytty lentonäkymästä maalialueelle
 var _cut_stats := ""
 var _acc_now := 100.0  # viimeisimmän suuntauksen tarkkuus (%)
 var _cmd: Array = []  # annetut luokat tässä komennossa
@@ -521,6 +522,18 @@ static func range_of(e: float, p := 1) -> float:
 ## Pieni koro (putki pystyssä) lentää korkealta ja putoaa jyrkästi, suuri matalammalta.
 static func lakikorkeus(r: float, koro: float) -> float:
 	return r * tan((1500.0 - clampf(koro, E_MIN, E_MAX)) * MIL) / 4.0
+
+
+## Lentävän kranaatin (_flying) radan piste osuudella k = 0…1.
+static func _ratapiste(fl: Array, k: float) -> Vector3:
+	var a: Vector3 = fl[1]
+	var b: Vector3 = fl[2]
+	return a.lerp(b, k) + Vector3.UP * lakikorkeus(a.distance_to(b), fl[7]) * 4.0 * k * (1.0 - k)
+
+
+## Lentoaika (s) samalla paraabelilla ilman ilmanvastusta: nousu lakikorkeudelle ja pudotus, t = √(8h / g).
+static func lentoaika(r: float, koro: float) -> float:
+	return sqrt(8.0 * lakikorkeus(r, koro) / 9.81)
 
 
 ## Koro kantamalle (yläkulma): kulma = 90° - asin(r / suurin) / 2.
@@ -4034,7 +4047,7 @@ func _step_world(delta: float) -> void:
 		sight_e = dial_e  # korotuskupla on keskellä, kun putki on suuntaimeen asetetulla korolla
 		if phase == "suuntaus" and auto:
 			tilt *= exp(-2.0 * delta)  # heitin asettuu itsekseen (puoliintuu alle 0,4 s): kuplista ei tehdä numeroa
-	if phase in ["kasky", "suuntaus", "ammunta", "havainto"] and not (phase == "ammunta" and isku()):
+	if phase in ["kasky", "suuntaus", "ammunta", "havainto"] and not (phase == "ammunta" and (isku() or not _flying.is_empty())):  # lentoaika ei ole pelaajan aikaa
 		_tt += delta
 		if _saa_nakyvissa():
 			_saa_aika += delta
@@ -4073,12 +4086,10 @@ func _step_world(delta: float) -> void:
 		var fl: Array = _flying[i]
 		fl[3] += delta
 		var k := clampf(fl[3] / fl[4], 0.0, 1.0)
-		var a: Vector3 = fl[1]
 		var b: Vector3 = fl[2]
-		var apex := lakikorkeus(a.distance_to(b), fl[7])
-		var p := a.lerp(b, k) + Vector3.UP * apex * 4.0 * k * (1.0 - k)
+		var p := _ratapiste(fl, k)
 		var n: Node3D = fl[0]
-		var nxt := a.lerp(b, minf(1.0, k + 0.01)) + Vector3.UP * apex * 4.0 * minf(1.0, k + 0.01) * (1.0 - minf(1.0, k + 0.01))
+		var nxt := _ratapiste(fl, minf(1.0, k + 0.01))
 		n.global_position = p
 		if nxt.distance_to(p) > 0.001:
 			var fd := (nxt - p).normalized()  # kärki (+Y) lentosuuntaan
@@ -4087,6 +4098,11 @@ func _step_world(delta: float) -> void:
 			n.queue_free()
 			_flying.remove_at(i)
 			_impact(b)
+	# Kun ensimmäinen kranaatti on putoamassa, lentonäkymästä siirrytään maalialueelle.
+	if phase == "ammunta" and not _maalissa_nahty and not maalialue_piilossa() \
+			and _flying.any(func(fl: Array) -> bool: return fl[4] - fl[3] <= PUTOAMISENNAKKO):
+		_maalissa_nahty = true
+		_set_cam("maali")
 	_step_debris(delta)
 	if sulku():
 		_sulku.askel(delta)
@@ -4446,6 +4462,7 @@ func _try_fire() -> void:
 	_vanhat = true
 	_series.clear()
 	_sarja_id += 1
+	_maalissa_nahty = false
 	if isku():
 		_isku_alku = _shots
 		_set_cam("wide")
@@ -4477,9 +4494,9 @@ func _latausajat(n: int) -> Array:
 	return ajat
 
 
-## Näytetäänkö iskua maalialueella (kamera siirtyi sinne ensimmäisen laukauksen jälkeen).
+## Näytetäänkö ammuntaa maalialueella (kamera siirtyi sinne ensimmäisen kranaatin pudotessa).
 func iskua_katsotaan() -> bool:
-	return phase == "ammunta" and (isku() or sulku()) and _cam_mode == "maali"
+	return phase == "ammunta" and _cam_mode == "maali"
 
 
 ## Iskun ohitus: ampumatta olevat ja ilmassa olevat kranaatit merkitään saman tien maahan ja siirrytään iskemiin.
@@ -4541,7 +4558,7 @@ func _ryhma_ampuu(nro: int, id: int) -> void:
 	Sfx.play("krh_lahto", -10.0 if not _wear_muffs else -16.0, rng.randf_range(0.85, 0.95))
 	var to := _iskemapiste(ordered_s, range_of(ordered_e, ordered_p), paikka)
 	_series.append([to, _siirretty(ground_at(ordered_s, range_of(ordered_e, ordered_p)), paikka), false, false, nro])
-	_after(FLIGHT, _impact.bind(to))
+	_lennata(_muzzle() + paikka, to, ordered_s, range_of(ordered_e, ordered_p), ordered_e)
 	_diag("KRH ryhmä %d laukaus maali %d: suunta %.0f korotus %.0f panos %d -> paikka %s" % [nro, target_i + 1, ordered_s,
 		ordered_e, ordered_p, to.snapped(Vector3.ONE * 0.1)])
 
@@ -4647,33 +4664,29 @@ func _shoot(viimeinen := true) -> void:
 	var to := _iskemapiste(s_eff, r_eff)
 	_series.append([to, ground_at(ordered_s, range_of(ordered_e, ordered_p)), false, false, OMA_RYHMA])
 	_siirra_kaukometsa(to)
-	var rnd := _round()
-	_stage.add_child(rnd)
-	_flying.append([rnd, m, to, 0.0, FLIGHT, s_eff, r_eff, tube_e])
+	_lennata(m, to, s_eff, r_eff, tube_e)
 	_diag("KRH laukaus %d maali %d: suunta %.1f korotus %.1f panos %d kallistus %.1f -> osuma suunta %.1f, kantama %.1f m, paikka %s" % [
 		_shots, target_i + 1, tube_s, tube_e, ordered_p, tilt, s_eff, r_eff, to.snapped(Vector3.ONE * 0.1)])  # suunta ja kantama ennen hajontaa ja tuulta
-	if isku():  # ensimmäinen laukaus näytetään heittimellä, sitten kamera siirtyy maalialueelle
-		if _shots == _isku_alku + 1:
-			var id := _sarja_id
-			_after(ISKU_SIIRTO, func() -> void:
-				if id == _sarja_id and phase == "ammunta" and not maalialue_piilossa():
-					_set_cam("maali"))
-	elif sulku():  # ensimmäinen laukaus heittimellä, sitten maalialueelle katsomaan, kuinka ryhmä juoksee sulkuun
-		if not iskua_katsotaan() and _series.size() == 1:
+	# Putken suu (suuliekki ja savu), sitten lentonäkymä, josta siirrytään maalialueelle ensimmäisen pudotessa (_process).
+	# Iskussa putken suu näytetään vain kerran, ettei nopea sarja saa kuvaa hyppimään.
+	if not _maalissa_nahty:
+		if not isku() or _shots == _isku_alku + 1:
 			_set_cam("lataus")
-			var id := _sarja_id
-			_after(ISKU_SIIRTO, func() -> void:
-				if id == _sarja_id and phase == "ammunta" and not maalialue_piilossa():
-					_set_cam("maali"))
-	else:
-		_set_cam("lataus")  # pamaus putken suulta (suuliekki ja savu), sitten kranaatin perään
-	_after(0.45, func() -> void:
-		if phase == "ammunta" and not isku() and not sulku() and not _flying.is_empty():
-			_set_cam("lento"))
+		_after(0.45, func() -> void:
+			if phase == "ammunta" and not _maalissa_nahty and not _flying.is_empty():
+				_set_cam("lento"))
 	_after(1.3, func() -> void:
 		_people.suuntaaja.play(_idle_anim("suuntaaja"), 0.3)
 		if viimeinen:
 			_people.ammusmies.play("Crouch_Idle", 0.3))
+
+
+## Kranaatti ilmaan: _flying = [solmu, lähtö, iskemä, aika, lentoaika, suunta, kantama, koro].
+func _lennata(m: Vector3, to: Vector3, s_eff: float, r_eff: float, koro: float) -> void:
+	var rnd := _round()
+	_stage.add_child(rnd)
+	rnd.global_position = m
+	_flying.append([rnd, m, to, 0.0, lentoaika(Vector2(to.x - m.x, to.z - m.z).length(), koro), s_eff, r_eff, koro])
 
 
 ## Osuma: multa- ja savupilvi (harjoituskranaatti: pienempi), ääni viiveellä.
@@ -5641,7 +5654,7 @@ func _start_cutscene() -> void:
 	var ryhmia := _sarjan_iskemat() / maxi(1, _rounds)
 	var vali := 0.35 if isku() else 1.7  # iskun iskemät tiheänä ryöppynä
 	var porras := 0.11 if isku() else 0.35
-	if (isku() or sulku()) and _series.all(func(sr: Array) -> bool: return sr[3]):  # koko isku nähtiin jo: vain yhteenveto
+	if _series.all(func(sr: Array) -> bool: return sr[3]):  # koko sarja nähtiin jo: vain yhteenveto
 		vali = 0.0
 		porras = 0.0
 	var kesto := 0.9 + ceilf(float(_series.size()) / ryhmia) * vali
@@ -6251,6 +6264,8 @@ func _mitali_pos() -> Vector3:
 ## Kamerakulmat. Rajaus lasketaan projisoimalla: _fit hakee etäisyyden, jolla kohteen pisteet täyttävät halutun osan
 ## ruudusta (kohde keskellä). Kiikari: johtajan silmästä maaliin, kapea kuvakulma (piiruasteikko ruudun päällä).
 func _set_cam(mode: String) -> void:
+	if mode != _cam_mode:
+		_lento_katse = Vector3.INF
 	_cam_mode = mode
 	match mode:
 		"wide":  # koko heitinryhmä, maavalli ja ympäristöä; laskija tasonsa ääressä renkaan ulkopuolella kulmassa
@@ -6300,7 +6315,7 @@ func _set_cam(mode: String) -> void:
 				pts.append(n.global_position)
 				pts.append(n.global_position + Vector3(0, 2.2, 0))
 			for aj: Dictionary in _props[target_i].ajoneuvot:  # hyökkäyksen panssarit mukaan kuvaan
-				if aj.has("vaunu") and (aj.n as Node3D).global_position.distance_to(tp) < 32.0:
+				if aj.has("vaunu") and (aj.n as Node3D).global_position.distance_to(tp) < (55.0 if sulku() else 32.0):
 					pts.append((aj.n as Node3D).global_position)
 					pts.append((aj.n as Node3D).global_position + Vector3(0, 2.2, 0))
 			if sulku():
@@ -6390,6 +6405,57 @@ func _fit_tiukka(dir: Vector3, origo: Vector3, pts: Array, frac: float, fov: flo
 	_cam_look = origo + oikea * pa + yla * pb
 	_cam_eye = _cam_look - f * paras
 	return paras
+
+
+## Lentonäkymä: kaukaa sivulta takaviistosta niin, että heitin, maali ja radan laki mahtuvat kuvaan. Paikka lasketaan
+## käsketystä pisteestä (ei yksittäisen kranaatin hajonnasta), ja katse kääntyy pehmeästi uusimman kranaatin mukana.
+func _lentokamera() -> void:
+	var fl: Array = _flying[0]  # ensimmäisenä lähtenyt
+	var alku := _muzzle()
+	var maali := ground_at(ordered_s, range_of(ordered_e, ordered_p))
+	var laki := lakikorkeus(alku.distance_to(maali), fl[7])
+	var eteen := Vector3(maali.x - alku.x, 0, maali.z - alku.z).normalized()
+	var keski := (alku + maali) * 0.5
+	var suunta := eteen.cross(Vector3.UP) * cos(0.7) - eteen * sin(0.7) + Vector3.UP * 0.4
+	_fit(suunta, keski + Vector3.UP * laki * 0.4, [alku, maali, keski + Vector3.UP * laki], 0.72, 48.0, true, 60.0, 4000.0)
+	var n: Node3D = fl[0]
+	var tavoite := _cam_look.lerp(n.global_position, 0.2)
+	_lento_katse = tavoite if _lento_katse == Vector3.INF else _lento_katse.lerp(tavoite, 1.0 - exp(-4.0 * get_process_delta_time()))
+	_cam.look_at_from_position(_cam_eye, _lento_katse)
+	_ymparisto.fog_density = SUMU * 0.12  # korkealta ja kaukaa näkyy
+
+
+## Ilmassa olevat kranaatit (kaikkien heittimien) suurennettuina, koska oikeankokoinen ei erottuisi näin kaukaa.
+## Lentonäkymässä lisäksi heittimen ja maalin paikat.
+func _draw_lento(s: Vector2, k: float) -> void:
+	var mitta := s / Vector2(_vp.size)
+	for fl: Array in _flying:
+		var n: Node3D = fl[0]
+		if _cam.is_position_behind(n.global_position):
+			continue
+		var q := _cam.unproject_position(n.global_position) * mitta
+		if not Rect2(Vector2.ZERO, s).grow(40.0).has_point(q):  # kaukana ruudun ulkopuolella kuviota ei voi kolmioida
+			continue
+		var u := (_cam.unproject_position(n.global_position + n.global_basis.y * 6.0) * mitta - q).normalized()  # kärjen suunta
+		if u == Vector2.ZERO:
+			u = Vector2.UP
+		var v := u.orthogonal()
+		var muoto := PackedVector2Array()
+		for p: Vector2 in [Vector2(11, 0), Vector2(8, 3), Vector2(2, 4.5), Vector2(-5, 2), Vector2(-7, 2), Vector2(-11, 5),
+				Vector2(-11, -5), Vector2(-7, -2), Vector2(-5, -2), Vector2(2, -4.5), Vector2(8, -3)]:
+			muoto.append(q + (u * p.x + v * p.y) * k)
+		_view.draw_colored_polygon(muoto, Color(0.16, 0.18, 0.11))
+		muoto.append(muoto[0])
+		_view.draw_polyline(muoto, Color(1.0, 0.97, 0.85), 1.5 * k, true)
+	if _cam_mode != "lento":
+		return
+	for kohde: Array in [["HEITIN", _muzzle()], ["MAALI", ground_at(ordered_s, range_of(ordered_e, ordered_p))]]:
+		if _cam.is_position_behind(kohde[1]):
+			continue
+		var q := _cam.unproject_position(kohde[1]) * mitta
+		_view.draw_arc(q, 9.0 * k, 0.0, TAU, 24, Color(1.0, 0.95, 0.8), 2.0 * k, true)
+		_view.draw_string_outline(ThemeDB.fallback_font, q + Vector2(-60, 28) * k, kohde[0], HORIZONTAL_ALIGNMENT_CENTER, 120 * k, int(15 * k), int(5 * k), Color.BLACK)
+		_view.draw_string(ThemeDB.fallback_font, q + Vector2(-60, 28) * k, kohde[0], HORIZONTAL_ALIGNMENT_CENTER, 120 * k, int(15 * k), Color(1.0, 0.95, 0.8))
 
 
 ## Kamera suunnasta dir (katsepisteestä poispäin) etäisyydelle, jolla pts:n projisoitu korkeus tai leveys on frac ruudusta.
@@ -6592,17 +6658,7 @@ func _update_cam(delta: float) -> void:
 		_cam.look_at_from_position(silma, silma + katse.rotated(Vector3.UP, -_kiikari_sivu * MIL))
 		return
 	if _cam_mode == "lento" and not _flying.is_empty():
-		# Takaviistosta yläpuolelta: kranaatti lähellä ja alla maasto, jonka yli se lentää kohti maalia.
-		var n: Node3D = _flying[-1][0]
-		var p := n.global_position + n.global_basis.y * 0.2
-		var fd := n.global_basis.y
-		var hz := Vector3(fd.x, 0, fd.z)
-		hz = hz.normalized() if hz.length() > 0.01 else Vector3.FORWARD
-		var eye := p + hz.cross(Vector3.UP) * 1.7 - hz * 2.2 + Vector3(0, 1.35, 0)
-		eye.y = maxf(eye.y, _h(eye.x, eye.z) + 1.5)
-		_cam.fov = 48.0
-		_cam.look_at_from_position(eye, p + hz * 0.9 + Vector3(0, -0.35, 0))
-		_ymparisto.fog_density = SUMU * 0.3  # korkealta näkyy kauemmas
+		_lentokamera()
 		return
 	_ymparisto.fog_density = SUMU
 	var jolt := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * _shake * 0.03
@@ -6661,6 +6717,8 @@ func _draw_ui() -> void:
 	var k := s.y / 720.0
 	if _kiikari_hold:
 		_draw_binoculars(s, k)
+	elif phase == "ammunta" and _cam_mode in ["lento", "maali"]:
+		_draw_lento(s, k)
 	_bubble_rects.clear()
 	if _note_t > 0.0 and _note != "":  # kerrontalaatikko samoin mitoin kuin _draw_box piirtää sen
 		var nw := s.x - 280.0 * k - 280.0 * k

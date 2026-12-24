@@ -130,7 +130,7 @@ func key_name(code: int) -> String:
 		return "—"
 	if KEY_NAMES.has(code):
 		return KEY_NAMES[code]
-	if DisplayServer.get_name() == "headless":  # ei näppäimistöä: kutsu antaisi virheen joka ruudulla
+	if DisplayServer.get_name() in ["headless", "web"]:  # ei näppäimistöasettelua: kutsu antaisi virheen joka ruudulla
 		return OS.get_keycode_string(code)
 	return OS.get_keycode_string(DisplayServer.keyboard_get_keycode_from_physical(code))
 
