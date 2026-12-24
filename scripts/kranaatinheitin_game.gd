@@ -45,11 +45,10 @@ const HIT_R := 15.0  # maalialue (m): tätä lähempänä tehoammunta (hahmot ka
 ## laukaus rajataan pois, ettei ryhmä katoa pisteeksi.
 const MAALI_KAUKO := 150.0
 const MAX_SHOTS := 5  # kranaatteja tulitehtävää kohden (joukkueen isku ei kuulu tähän)
-## Joukkueen isku: rauhan aikana puolet oikeasta eli 9 kranaattia putkea kohti puolessa minuutissa (oikeasti 18
-## minuutissa). 8 ammutaan pikatulena ja viimeinen yhteislaukauksena johtajan käskystä.
+## Joukkueen isku: rauhan aikana puolet oikeasta eli 9 kranaattia putkea kohti (oikeasti 18). Aikarajaa ei ole:
+## 8 ammutaan niin nopeasti kuin pystytään ja viimeinen yhteislaukauksena johtajan käskystä.
 const ISKU_N := 9
-const ISKU_VALI := 3.0  # pikatulen laukausväli (s)
-const ISKU_VIIMEINEN := 27.0  # viimeisen kranaatin käsky (s iskun alusta)
+const LATAUS_VALI := 2.2  # sarjan laukausväli (s): koko latausliike normaalinopeudella, seuraava alkaa edellisen lähdettyä
 const ISKU_SIIRTO := 1.5  # ensimmäisestä laukauksesta kameran siirtoon maalialueelle (s); lentoaika on pidempi
 const HAJONTA_MATKA := 8.0  # tehoammunnan (2+ kranaattia) satunnaishajonta: etäisyys (m) ja sivu (piirua), keskihajonta
 const HAJONTA_SIVU := 3.0
@@ -84,6 +83,8 @@ const PANOS_ORD := ["nollannella", "ensimmäisellä", "toisella", "kolmannella",
 ## Vihollisryhmän kokohahmomaalit maalin ympärillä (maalin avaruus: +Z kohti heitintä, +X sivulle) ja kaatosäde (m).
 const JOKOT := [Vector3(-6.0, 0, 1.0), Vector3(-3.0, 0, -2.5), Vector3(0.5, 0, 2.0), Vector3(3.5, 0, -1.5), Vector3(6.5, 0, 1.5), Vector3(1.5, 0, -5.0)]
 const JOKKO_R := 8.0
+const ISKU_TN := 0.5  # joukkueen tulitehtävä on iskutehtävä tällä todennäköisyydellä
+const ISKU_LISAMAALIT := 18  # iskutehtävässä maalialueelle arvotaan näin monta hahmomaalia lisää
 ## Johtajan komento-osat: id, teksti, luokka. Järjestys alkukomennossa: ORDER. Lataus = sarjan koko (1–3 kranaattia).
 const PARTS := [
 	["varoitus", "TULIKOMENTOJA!", "varoitus"],
@@ -253,6 +254,8 @@ var _teho := false
 var _haarukka := 0  # laukauksia ennen ensimmäistä osumaa (pisteytys: tehoammunnan kranaatit eivät ole virhe)
 var _hit := false  # maali haarukassa
 var _shots := 0
+var _isku_tehtava := false  # arvotaan tulitehtävän alussa (joukkue): osuman jälkeen isku eikä tehoammunta
+var isku_pakotus: Array = []  # testit: per tulitehtävä true/false arvonnan sijaan
 var _isku_alku := -1  # laukaukset ennen iskua (-1 = tässä tehtävässä ei ole ammuttu iskua)
 var _sarja_id := 0  # ohitettu sarja: sen ajastetut laukaukset eivät enää tapahdu
 var _tt := 0.0  # aika maalilla
@@ -1305,6 +1308,26 @@ func _build_targets() -> void:
 		root = parent
 
 
+## Iskutehtävän lisämaalit: arvotut paikat poterossa, ei esteiden eikä toistensa päällä.
+func _lisaa_maalit(ti: int) -> void:
+	var group: Array = _jokot[ti]
+	if group.size() > JOKOT.size():
+		return
+	var root := _maalijuuri(ti)
+	for i in ISKU_LISAMAALIT:
+		var off := Vector3.ZERO
+		for yritys in 60:  # ahtaassa poterossa viimeinen arvaus kelpaa: hahmot liikkuvat heti erilleen
+			var a := rng.randf() * TAU
+			off = Vector3(cos(a), 0, sin(a)) * sqrt(rng.randf()) * POTERO_SISA
+			if not _este_kohdalla(ti, off, HAHMO_R + 0.2) and not group.any(func(jk: Array) -> bool: return (jk[0] as Node3D).position.distance_to(off) < 1.2):
+				break
+		var j := _build_jokko(root, i)
+		var w := root.to_global(off)
+		j.position = off + Vector3(0, _h(w.x, w.z) - root.position.y, 0)
+		j.rotation.y = rng.randf_range(-0.4, 0.4)
+		group.append([j, false, off, rng.randf_range(0.0, 3.0), 0.0, 0.0])
+
+
 ## Maalialueen vihollissotilas: talvisodan puna-armeijan jalkamies Säkylän talvi- ja jatkosotamuseon mallinukkea
 ## 10168 mukaillen — polviin ulottuva mantteli, huopikkaat, kangasvyö patruunataskuineen, reppu, lamppu, ampujan
 ## lapaset, pitkä kivääri M 1891/39 ja päässä **piippalakki** (budjonovka): kartiomainen, kärkeen nouseva kangaslakki,
@@ -2294,6 +2317,9 @@ func _start_target() -> void:
 	_impacts.clear()
 	_shots = 0
 	_isku_alku = -1
+	_isku_tehtava = joukkue() and (bool(isku_pakotus[target_i]) if target_i < isku_pakotus.size() else rng.randf() < ISKU_TN)
+	if _isku_tehtava:
+		_lisaa_maalit(target_i)
 	_rounds = 1
 	_tt = 0.0
 	_order_err = 0
@@ -2319,7 +2345,8 @@ func _start_target() -> void:
 	if not _wear_muffs:  # ensimmäinen maali: vääpeli komentaa suojaimet päähän koko ryhmälle
 		_say("valvoja", "Kovapanosammunta alkaa, suojatkaa kuulonne!", 4.0)
 		muffs_on()
-	_narrate("Maali %d/3: %s. Kartalta suunta n. %s, etäisyys n. %d m (panos %d riittää)." % [target_i + 1, t.desc, suunta_text(_est_s), int(_est_r), int(t.p)], 99.0)
+	_narrate("Maali %d/3: %s. Kartalta suunta n. %s, etäisyys n. %d m (panos %d riittää)." % [target_i + 1, t.desc, suunta_text(_est_s), int(_est_r), int(t.p)]
+		+ (" ISKUTEHTÄVÄ: vihollista on paljon." if _isku_tehtava else ""), 99.0)
 	_set_cam("wide")
 	if role == "suuntaaja":
 		_say("johtaja", "Maali näkyy. Kohta tulee komento, ole valmiina.", 3.0)
@@ -2395,12 +2422,12 @@ func isku() -> bool:
 func _kaskyn_koko(teho: int) -> int:
 	if not _hit:
 		return 1
-	return ISKU_N if joukkue() else mini(teho, kranaatteja_jaljella())
+	return ISKU_N if _isku_tehtava else mini(teho, kranaatteja_jaljella())
 
 
 ## Ampumiskomento sallituissa rajoissa: 1–5 jäljellä olevien mukaan, joukkueella myös isku.
 func _rajaa_n(n: int) -> int:
-	if joukkue() and (n >= ISKU_N or kranaatteja_jaljella() == 0):
+	if _isku_tehtava and (n >= ISKU_N or kranaatteja_jaljella() == 0):
 		return ISKU_N
 	return clampi(n, 1, maxi(1, kranaatteja_jaljella()))
 
@@ -2447,7 +2474,7 @@ func _kirja_input(delta: float) -> void:
 			var suurin := mini(5, maxi(1, kranaatteja_jaljella()))
 			if val_n == ISKU_N:
 				val_n = suurin if ax < 0 and kranaatteja_jaljella() > 0 else ISKU_N
-			elif ax > 0 and val_n >= suurin and joukkue():
+			elif ax > 0 and val_n >= suurin and _isku_tehtava:
 				val_n = ISKU_N
 			else:
 				val_n = _rajaa_n(val_n + ax)
@@ -3430,19 +3457,20 @@ func _try_fire() -> void:
 	if isku():
 		_isku_alku = _shots
 		_set_cam("wide")
-		_narrate("ISKU: %d kranaattia putkea kohti puolessa minuutissa, joukkueelta %d. %s ohittaa." % [ISKU_N, _sarjan_iskemat(),
+		_narrate("ISKU: %d kranaattia putkea kohti niin nopeasti kuin pystytään, joukkueelta %d. %s ohittaa." % [ISKU_N, _sarjan_iskemat(),
 			Settings.cap("interact")], 8.0)
 		_say("johtaja", "ISKU, AM!", 3.0)
 		for n in ISKU_N - 1:
-			_after(n * ISKU_VALI, _load_and_fire.bind(false, _sarja_id))
+			_after(n * LATAUS_VALI, _load_and_fire.bind(false, _sarja_id))
 		var id := _sarja_id
-		_after(ISKU_VIIMEINEN, func() -> void:
+		var viimeinen := (ISKU_N - 1) * LATAUS_VALI
+		_after(viimeinen, func() -> void:
 			if id == _sarja_id:
 				_say("johtaja", "TULTA!", 3.0))
-		_after(ISKU_VIIMEINEN, _load_and_fire.bind(true, _sarja_id))
+		_after(viimeinen, _load_and_fire.bind(true, _sarja_id))
 		return
 	for n in _rounds:
-		_after(n * 2.2, _load_and_fire.bind(n == _rounds - 1, _sarja_id))
+		_after(n * LATAUS_VALI, _load_and_fire.bind(n == _rounds - 1, _sarja_id))
 
 
 ## Näytetäänkö iskua maalialueella (kamera siirtyi sinne ensimmäisen laukauksen jälkeen).
@@ -3546,7 +3574,7 @@ func _load_and_fire(viimeinen: bool, id: int) -> void:
 	if _done or id != _sarja_id:
 		return
 	var am: Node3D = _people.ammusmies
-	am.play("Interact", 0.15)
+	am.restart("Interact", 0.15)
 	Sfx.play("sot_kolahdus", -6.0, rng.randf_range(0.95, 1.05))  # panostaja ojentaa kranaatin
 	var lt: Node3D = _people.lataaja
 	if joukkue():
@@ -3580,7 +3608,7 @@ func _load_and_fire(viimeinen: bool, id: int) -> void:
 		if _held != null:
 			_held.queue_free()
 			_held = null
-		_shoot())
+		_shoot(viimeinen))
 
 
 func _muzzle() -> Vector3:
@@ -3589,7 +3617,7 @@ func _muzzle() -> Vector3:
 
 ## Laukaus: suuliekki ja valo, savu putken suulta, kameran tärähdys ja pamaus (kuulosuojaimet vaimentavat). Osuman paikka
 ## suunnasta ja korotuksesta: s_eff = suunta + kallistus (sivukuplan virhe), kantama range_of(korotus).
-func _shoot() -> void:
+func _shoot(viimeinen := true) -> void:
 	_shots += 1
 	var d := _heitin.global_basis * _tube_dir()
 	var m := _muzzle()
@@ -3607,8 +3635,9 @@ func _shoot() -> void:
 	_puff(m + d * 0.15, Color(1.0, 0.78, 0.35), 0.15, 0.5, 0.12, Vector3.ZERO, true)
 	for i in 6:
 		_puff(m + d * (0.2 + i * 0.12), Color(0.78, 0.78, 0.75), 0.08, 1.1 + i * 0.15, 0.7, d * 1.0 + Vector3(rng.randf_range(-0.3, 0.3), 0.3, rng.randf_range(-0.3, 0.3)))
-	for r: String in ["suuntaaja", "ammusmies"]:
-		_people[r].play("Crouch_Idle", 0.12)
+	_people.suuntaaja.play("Crouch_Idle", 0.12)
+	if viimeinen:  # sarjan aikana panostaja ojentaa jo seuraavaa: liikettä ei katkaista
+		_people.ammusmies.play("Crouch_Idle", 0.12)
 	var s_eff := tube_s + tilt * 0.9
 	var r_eff := range_of(tube_e, ordered_p)
 	var to := _iskemapiste(s_eff, r_eff)
@@ -3631,7 +3660,8 @@ func _shoot() -> void:
 			_set_cam("lento"))
 	_after(1.3, func() -> void:
 		_people.suuntaaja.play(_idle_anim("suuntaaja"), 0.3)
-		_people.ammusmies.play("Crouch_Idle", 0.3))
+		if viimeinen:
+			_people.ammusmies.play("Crouch_Idle", 0.3))
 
 
 ## Osuma: multa- ja savupilvi (harjoituskranaatti: pienempi), ääni viiveellä.
@@ -4686,7 +4716,7 @@ func _cut_summary() -> void:
 			omat += 1
 	miss /= maxf(1.0, omat)
 	var acc := _acc_now if role == "suuntaaja" else 100.0
-	var entry := {"target": target_i, "rounds": _series.size(), "fallen": total - before, "total": total, "of": JOKOT.size(),
+	var entry := {"target": target_i, "rounds": _series.size(), "fallen": total - before, "total": total, "of": _jokot[target_i].size(),
 		"nearest": nearest, "cmd_miss": miss, "acc": acc}
 	_series_log.append(entry)
 	_tahysta()
@@ -4696,9 +4726,9 @@ func _cut_summary() -> void:
 		l.pts = clampf(0.7 * float(l.lay_pts) + 30.0 * hitq, 0.0, 100.0)
 		l["hitq"] = hitq
 	_cut_stats = "%s: %d %s. Kaatui %d, maalissa kaatuneita yhteensä %d/%d. Lähin osuma %d m ryhmän keskeltä.\nSuuntaus: tarkkuus %d %%, osumat keskimäärin %.1f m käskyn mukaisesta pisteestä." % [
-		"Joukkueen sarja" if joukkue() else "Sarja", _series.size(), "laukaus" if _series.size() == 1 else "laukausta", total - before, total, JOKOT.size(), int(nearest), int(acc), miss]
+		"Joukkueen sarja" if joukkue() else "Sarja", _series.size(), "laukaus" if _series.size() == 1 else "laukausta", total - before, total, _jokot[target_i].size(), int(nearest), int(acc), miss]
 	_diag("KRH sarja maali %d: laukauksia %d, kaatui %d (yht. %d/%d), lähin %.1f m, käskystä %.1f m, tarkkuus %.0f %%" % [
-		target_i + 1, _series.size(), total - before, total, JOKOT.size(), nearest, miss, acc])
+		target_i + 1, _series.size(), total - before, total, _jokot[target_i].size(), nearest, miss, acc])
 
 
 func _end_cutscene() -> void:
@@ -4727,7 +4757,7 @@ func _after_impacts() -> void:
 		_hit = true
 		_haarukka = _isku_alku + 1 if isku() else _shots  # haarukointiin menneet laukaukset (pisteytys)
 	# Tehtävä päättyy iskuun tai kun 5 kranaattia on ammuttu; joukkue, joka on maalissa, saa silti ampua iskun.
-	if isku() or (_shots >= MAX_SHOTS and not (joukkue() and _hit)):
+	if isku() or (_shots >= MAX_SHOTS and not (_isku_tehtava and _hit)):
 		_after(1.5, func() -> void:
 			_say("johtaja" if role == "suuntaaja" else "valvoja", "TULI SEIS, TEHTÄVÄ PÄÄTTYI." + (
 				" Maali on tuhottu." if _hit else " Maali on pelästytetty, jos ei muuta."), 3.5)
@@ -4736,7 +4766,7 @@ func _after_impacts() -> void:
 	# Kranaatteja on jäljellä: osumasta tehoammuntaan, muuten johtaja korjaa ja ampuu uudestaan.
 	_after(1.4 if not maalissa else 1.2, func() -> void:
 		if maalissa:
-			if joukkue():
+			if _isku_tehtava:
 				_say("valvoja" if role == "johtaja" else "johtaja", "Maalissa! Nyt isku!", 3.0)
 			else:
 				_say("valvoja" if role == "johtaja" else "johtaja", ("Maalissa! Nyt tehoammunta: loput kranaatit maaliin." if _teho == false else
@@ -4749,12 +4779,12 @@ func _end_target(out: bool) -> void:
 	var t: Dictionary = TARGETS[target_i]
 	if role == "johtaja":
 		var adj := _haarukka if _hit else mini(_shots, MAX_SHOTS)  # haarukointiin käytetyt laukaukset (tehoammunta ei ole virhe)
-		var fallen := float(fallen_count(target_i)) / JOKOT.size()
+		var fallen: float = float(fallen_count(target_i)) / _jokot[target_i].size()
 		var pts := 100.0 - 15.0 * maxf(0.0, adj - 2.0) - 6.0 * _order_err - 0.4 * maxf(0.0, _tt - t.par) - (25.0 if out else 0.0) \
 			- 20.0 * maxf(0.0, 0.6 - fallen)
-		_results.append({"shots": _shots, "time": _tt, "pts": clampf(pts, 0.0, 100.0), "out": out, "fallen": fallen_count(target_i)})
+		_results.append({"shots": _shots, "time": _tt, "pts": clampf(pts, 0.0, 100.0), "out": out, "fallen": fallen_count(target_i), "of": _jokot[target_i].size()})
 	else:
-		_results.append({"shots": _shots, "time": _tt, "pts": 0.0, "out": out, "fallen": fallen_count(target_i)})
+		_results.append({"shots": _shots, "time": _tt, "pts": 0.0, "out": out, "fallen": fallen_count(target_i), "of": _jokot[target_i].size()})
 	_diag("KRH maali %d valmis: laukauksia %d, aika %.0f s, järjestysvirheitä %d%s" % [target_i + 1, _shots, _tt, _order_err, ", ammukset loppu" if out else ""])
 	target_i += 1
 	if target_i >= TARGETS.size():
@@ -4948,11 +4978,11 @@ func _start_ruotu() -> void:
 	var kaatui := int(res.get("fallen", 0))
 	var line := ""
 	if pts >= 75.0:
-		line = "Tulitehtävä %d suoritettu. Kaatui %d/%d. Noin se tehdään, pojat." % [target_i, kaatui, JOKOT.size()]
+		line = "Tulitehtävä %d suoritettu. Kaatui %d/%d. Noin se tehdään, pojat." % [target_i, kaatui, int(res.get("of", JOKOT.size()))]
 	elif pts >= 45.0:
-		line = "Tulitehtävä %d suoritettu. Kaatui %d/%d. Menee, mutta ei kehuta vielä." % [target_i, kaatui, JOKOT.size()]
+		line = "Tulitehtävä %d suoritettu. Kaatui %d/%d. Menee, mutta ei kehuta vielä." % [target_i, kaatui, int(res.get("of", JOKOT.size()))]
 	else:
-		line = "Tulitehtävä %d... kaatui %d/%d. Ryhdistäytykää, tämä ei ole kalastusretki!" % [target_i, kaatui, JOKOT.size()]
+		line = "Tulitehtävä %d... kaatui %d/%d. Ryhdistäytykää, tämä ei ole kalastusretki!" % [target_i, kaatui, int(res.get("of", JOKOT.size()))]
 	_say("valvoja", line, 99.0)
 	var id := _ruotu_id
 	_after(5.0, func() -> void:
@@ -5483,7 +5513,7 @@ func oikeat_arvot(p: int) -> Vector2:
 func vihje_teksti() -> String:
 	if _shots == 0:
 		return "VIHJE: ammu ensin, korjaa iskemästä"
-	if _shots >= MAX_SHOTS and not (joukkue() and _hit):
+	if _shots >= MAX_SHOTS and not (_isku_tehtava and _hit):
 		return "VIHJE: kranaatit on ammuttu"
 	var p := _mittari_panos if laskija else val_p
 	var a := oikeat_arvot(p)
@@ -5663,7 +5693,7 @@ func _draw_cutscene(s: Vector2, k: float) -> void:
 	MG.kentta(_view, r, k)
 	_view.draw_string(font, r.position + Vector2(0, 28 * k), head, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(19 * k), Color(1.0, 0.88, 0.5))
 	_view.draw_string(font, r.position + Vector2(0, 52 * k), "Laukaus %d / %d   ·   kaatuneita %d / %d" % [_cut_shown, _series.size(),
-		fallen_count(target_i), JOKOT.size()], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(17 * k), Color(0.95, 0.94, 0.88))
+		fallen_count(target_i), _jokot[target_i].size()], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(17 * k), Color(0.95, 0.94, 0.88))
 	if joukkue():  # heitinryhmän numero iskemän kohdalla
 		for i in (mini(_cut_shown, 3) if isku() else _cut_shown):  # iskussa 27 numeroa peittäisi kaiken
 			var at: Vector3 = _series[i][0]
@@ -6688,7 +6718,7 @@ func _draw_result(s: Vector2, k: float) -> void:
 	var y := r.position.y + 132 * k
 	for i in _results.size():
 		var res: Dictionary = _results[i]
-		var line := "Maali %d (%s): %d laukausta, kaatui %d/%d, %d s%s" % [i + 1, TARGETS[i].id, res.shots, int(res.get("fallen", 0)), JOKOT.size(),
+		var line := "Maali %d (%s): %d laukausta, kaatui %d/%d, %d s%s" % [i + 1, TARGETS[i].id, res.shots, int(res.get("fallen", 0)), int(res.get("of", JOKOT.size())),
 			int(res.time), ", ammukset loppu" if res.out else ""]
 		if role == "johtaja":
 			line += ", %d p" % int(res.pts)

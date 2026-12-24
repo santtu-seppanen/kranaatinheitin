@@ -49,9 +49,12 @@
 
 ## Joukkueen isku
 
-Joukkueena pelattaessa osuman jälkeen ei ammuta tehoammuntaa jäljellä olevilla kranaateilla vaan **isku**. Rauhan
-aikana se on puolet oikeasta: 9 kranaattia putkea kohti puolessa minuutissa, kolmelta putkelta 27 (oikeasti 18
-minuutissa). 8 ensimmäistä ammutaan pikatulena ja viimeinen yhteislaukauksena johtajan käskystä "TULTA".
+Joukkueena pelattaessa jokaisen tulitehtävän alussa arvotaan (puoliksi), onko se iskutehtävä. Iskutehtävässä
+maalialueelle tulee 18 hahmomaalia lisää (yhteensä 24), ja osuman jälkeen ei ammuta tehoammuntaa jäljellä olevilla
+kranaateilla vaan **isku**. Muuten ammutaan tavallinen tehoammunta. Rauhan
+aikana se on puolet oikeasta: 9 kranaattia putkea kohti, kolmelta putkelta 27 (oikeasti 18 putkea kohti).
+Aikarajaa ei ole: 8 ensimmäistä ammutaan niin nopeasti kuin pystytään ja viimeinen yhteislaukauksena johtajan
+käskystä "TULTA".
 Ensimmäinen laukaus näytetään heitinasemalla, sitten kamera siirtyy maalialueelle, jossa loput iskemät näkyvät
 sitä mukaa kuin ne putoavat (ellei asetuksissa ole valittu, ettei maalialuetta näytetä). Isku ei kuulu tulitehtävän 5 kranaattiin, joten sen saa ampua,
 vaikka viimeinen haarukointikranaatti olisi ensimmäinen osuma. Tulitehtävä päättyy iskuun. Enter ohittaa ammunnan.
@@ -267,5 +270,5 @@ ampumataulukoita:
   harrastajalähteistä: [LDD Kyllikki, epäsuora tuli](https://kyllikki.fi/?p=tactics_ofp_epasuoratuli) (81 krh:
   18 kranaattia / putki / 60 s, 17 pikatulena) ja
   [maanpuolustus.net, Kranaatinheittimistö](https://maanpuolustus.net/threads/kranaatinheittimist%C3%B6.3673/page-109)
-  (kesto minuutti, viimeinen yhteislaukauksena). Pelin rauhan ajan isku on näistä puolet.
+  (kesto minuutti, viimeinen yhteislaukauksena). Pelin rauhan ajan isku on kranaattimäärältään puolet, eikä sillä ole aikarajaa.
 - 81 KRH 71: kantama noin 100–5 800 m ([Wikipedia](https://en.wikipedia.org/wiki/81_KRH_71_Y)).

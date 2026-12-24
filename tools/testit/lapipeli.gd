@@ -78,6 +78,7 @@ func _aja() -> void:
 			"menetelma":
 				peli.call("valitse_menetelma", "joukkue" if _lippu("joukkue") else "koord" if rooli == "laskija" or "--koord" in OS.get_cmdline_user_args() else "suora")
 			"rooli":
+				peli.set("isku_pakotus", [true, false, true])  # molemmat: iskutehtävä ja tavallinen tehoammunta
 				peli.call("choose", rooli)
 			"kasky", "havainto":
 				if not peli.get("_wear_muffs"):
@@ -86,7 +87,7 @@ func _aja() -> void:
 				await _komenna(peli)
 			"pystytys":
 				jumi = 0  # asemaanajo katsotaan loppuun (noin 30 s)
-			"ammunta":  # joukkueen isku kestää puoli minuuttia: katsotaan --katso-ajossa, muuten ohitetaan
+			"ammunta":  # joukkueen isku kestää hetken: katsotaan --katso-ajossa, muuten ohitetaan
 				if peli.call("isku"):
 					if _lippu("katso"):
 						jumi = 0
@@ -109,8 +110,9 @@ func _aja() -> void:
 				if jumi > 60:
 					peli.call("advance")
 			"tulos":
-				print("TESTI tulos: arvosana %s, pisteet %.0f, mitali '%s', kaatuneita %d/18" % [peli.call("grade"),
-					peli.call("score"), peli.get("_mitali"), _kaatuneet(peli)])
+				print("TESTI tulos: arvosana %s, pisteet %.0f, mitali '%s', kaatuneita %d/%d" % [peli.call("grade"),
+					peli.call("score"), peli.get("_mitali"), _kaatuneet(peli),
+					(peli.get("_results") as Array).reduce(func(n: int, r: Dictionary) -> int: return n + int(r.of), 0)])
 				_tarkista_iskemat(peli)
 				_pelattu += 1
 				if _lippu("uusi") and _pelattu < 2:  # tulosruudusta uuteen harjoitukseen
@@ -219,8 +221,8 @@ func _tarkista_iskemat(peli: Node) -> void:
 	var iskuja := (peli.get("_series_log") as Array).filter(func(e: Dictionary) -> bool: return int(e.rounds) == 3 * G.ISKU_N).size()
 	if _lippu("joukkue"):
 		print("TESTI iskuja %d" % iskuja)
-		if iskuja == 0:
-			_vika("joukkue ei ampunut yhtään iskua")
+		if iskuja != 2:
+			_vika("iskuja %d, piti olla 2" % iskuja)
 		elif _lippu("katso") and not _isku_maalissa:
 			_vika("kamera ei siirtynyt iskun aikana maalialueelle")
 	print("TESTI iskemiä %d, omia laukauksia %d" % [iskemia, laukauksia])
