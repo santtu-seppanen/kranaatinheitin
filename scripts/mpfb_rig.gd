@@ -8,6 +8,8 @@ const DIR := "res://assets/characters/mpfb/"
 const ANIM_FILE := "res://assets/characters/ual_kaytossa.scn"  # UAL-paketista riisuttu (tools/riisu_animaatiot.gd)
 const KINDS := ["m_norm", "m_heavy"]  # harjoituksen hahmot: tavallinen ja tukeva miesrunko
 const TEX := DIR + "tex/"
+const VALMIIT_ANIMAATIOT := DIR + "%s_animaatiot.res"
+static var paistaa := false
 ## Runkojen pituudet (m, luo_hahmot.py:n loki); look.height skaalaa niistä.
 const HEIGHT := {"m_norm": 1.793, "m_heavy": 1.781}
 ## Jalkapohjan nosto (m, mallin mittakaava) animaatioryhmittäin, mitattu `mpfb_hahmot.tscn maa` (alin jalan/kengän piste y = 0:n alla).
@@ -94,6 +96,9 @@ static func _add_leaf(sk: Skeleton3D, parent: String, leaf: String, length: floa
 ## UAL-animaatiot sovitettuna tämän tyypin luurankoon (kerran per tyyppi).
 static func library(kind: String, model: Node3D, sk: Skeleton3D, base: AnimationLibrary) -> AnimationLibrary:
 	if Lukko.on(_libs, kind):
+		return Lukko.hae(_libs, kind)
+	if not paistaa and ResourceLoader.exists(VALMIIT_ANIMAATIOT % kind):  # sovitettu valmiiksi (tools/paista_maailma.gd)
+		Lukko.aseta(_libs, kind, load(VALMIIT_ANIMAATIOT % kind))
 		return Lukko.hae(_libs, kind)
 	_load_source()
 	var skpath := str(model.get_path_to(sk))

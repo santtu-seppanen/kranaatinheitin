@@ -150,11 +150,13 @@ def maa():
     sammal = pohja2 * (1 - k[..., 3:]) + k[..., :3] * k[..., 3:]
     kork2 = mattaat * 0.8 + cv2.GaussianBlur(sammal.mean(2), (0, 0), 0.8)
     # Alfassa korkeus: laikkujen raja kulkee neulasten ja mättäiden mukaan (maasto.gdshader).
-    tallenna("karike.webp", np.dstack([karike, cv2.normalize(kork, None, 0.02, 1, cv2.NORM_MINMAX)]))
-    tallenna("sammal.webp", np.dstack([sammal, cv2.normalize(kork2, None, 0.02, 1, cv2.NORM_MINMAX)]))
+    # Puolitetaan 512 pikseliin: suurten kuvien purku oli kolmannes maaston latausajasta.
+    puoleen = lambda k: cv2.resize(k.astype(np.float32), (n // 2, n // 2), interpolation=cv2.INTER_AREA)
+    tallenna("karike.webp", puoleen(np.dstack([karike, cv2.normalize(kork, None, 0.02, 1, cv2.NORM_MINMAX)])))
+    tallenna("sammal.webp", puoleen(np.dstack([sammal, cv2.normalize(kork2, None, 0.02, 1, cv2.NORM_MINMAX)])))
     # Kaksi normaalikarttaa samaan kuvaan: RG karike, BA sammal.
     a, b = normaali(kork, 3.2), normaali(kork2, 3.0)
-    tallenna("maa_normaali.webp", np.dstack([a[..., 0], a[..., 1], b[..., 0], np.maximum(b[..., 1], 0.01)]))
+    tallenna("maa_normaali.webp", puoleen(np.dstack([a[..., 0], a[..., 1], b[..., 0], np.maximum(b[..., 1], 0.01)])))
 
 
 # --- Puut ------------------------------------------------------------------------------------------------------
@@ -376,7 +378,7 @@ def pilvet():
     kumpu = np.clip((nayte(n1, 0.055) - 0.50) * 3.2, 0, 1)
     varjo = np.clip((nayte(n1, 0.0565) - 0.55) * 3.0, 0, 1)
     ohut = np.clip((nayte(n2, 0.03) - 0.35) * 1.1, 0, 1) * 0.35
-    a = np.clip(kumpu + ohut, 0, 1) * np.clip(np.sin(np.maximum(la, 0)) * 9, 0, 1)
+    a = np.clip(kumpu + ohut, 0, 1) * np.clip((np.sin(np.maximum(la, 0)) - 0.055) * 8, 0, 1)
     vari = 0.93 - 0.34 * varjo * kumpu
     tallenna("pilvet.webp", np.dstack([vari * 0.98, vari * 0.99, vari, a * 0.92]))
 

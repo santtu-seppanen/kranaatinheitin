@@ -330,7 +330,7 @@ func _ready() -> void:
 	_build_people()
 	_aika("hahmot")
 	_cam = Camera3D.new()
-	_cam.far = 2600.0
+	_cam.far = 7500.0
 	_stage.add_child(_cam)
 	_cam.current = true
 	_set_cam("wide")
@@ -399,8 +399,9 @@ func _build_world() -> void:
 	sm.sky_curve = 0.12
 	sm.sky_cover = load(Korpi.TEKSTUURIT + "pilvet.webp")
 	sm.sky_cover_modulate = Color(1, 1, 1, 1)
-	sm.ground_horizon_color = Color(0.52, 0.55, 0.52)
-	sm.ground_bottom_color = Color(0.16, 0.16, 0.12)
+	sm.ground_horizon_color = sm.sky_horizon_color  # kaukomaan reuna sulautuu utuun
+	sm.ground_bottom_color = Color(0.30, 0.32, 0.30)
+	sm.ground_curve = 0.10
 	sm.sun_angle_max = 6.0
 	sky.sky_material = sm
 	env.background_mode = Environment.BG_SKY
@@ -441,8 +442,14 @@ func _build_world() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_split_1 = 0.16
 	_stage.add_child(sun)
-	_build_ground()
-	Korpi.maa(_stage, _h, true, KUMPAREET)
+	for nimi: String in ["maa", "kaukomaa"]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _haettu(nimi, _maan_verkko if nimi == "maa" else _kaukomaan_verkko)
+		mi.material_override = Korpi.materiaali("maasto")
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.set_meta("draped", true)  # maasto: läpimenotarkistus tunnistaa maan
+		_stage.add_child(mi)
+	Korpi.maa(_stage, _haettu("korpi_0", Korpi.maan_verkko.bind(_stage, _h, true, KUMPAREET)))
 	_aika("  maasto")
 	var floor_body := StaticBody3D.new()  # heitinaseman maa (läpimenotarkistus: jalat ja polvet)
 	floor_body.collision_layer = GROUND_LAYER
@@ -462,7 +469,6 @@ func _build_world() -> void:
 	if tarkka:
 		for mmi: GeometryInstance3D in _varjostavat:
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	_kokoa_esteet()
 	_aika("  maalialueen yksityiskohdat")
 
 
@@ -613,7 +619,7 @@ static func _korpien_keskukset() -> Array:
 
 ## Maasto yhtenä indeksoituna verkkona: ruudukon kärjet lasketaan kerran (129 x 129) ja kolmiot viittaavat niihin.
 ## Ennen jokainen ruutu lisäsi kuusi omaa kärkeä SurfaceToolilla (98 000 kärkeä, 135 ms); nyt 16 600 kärkeä ja 40 ms.
-func _build_ground() -> void:
+func _maan_verkko() -> Mesh:
 	var n := 64
 	var xs: Array[float] = []
 	var zs: Array[float] = []
@@ -679,11 +685,94 @@ func _build_ground() -> void:
 	arr[Mesh.ARRAY_INDEX] = idx
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = Korpi.materiaali("maasto")
-	mi.set_meta("draped", true)  # maasto: läpimenotarkistus tunnistaa maan
-	_stage.add_child(mi)
+	return mesh
+
+
+## Kaukomaa: karkea verkko maaston reunan (noin 1,5 km) ulkopuolelle niin kauas kuin suurimmalla panoksella voi ampua
+## (5,8 km). Varsinaisen maaston alla se on painettuna alas. Värit: metsää, aukkoja ja suota.
+const KAUKO := Rect2(-3750, -7000, 7500, 9500)  # x, z
+const KAUKO_RUUTU := 125.0
+
+
+func _kaukomaan_verkko() -> Mesh:
+	var noise := FastNoiseLite.new()
+	noise.frequency = 0.0021
+	var w := int(KAUKO.size.x / KAUKO_RUUTU) + 1
+	var h := int(KAUKO.size.y / KAUKO_RUUTU) + 1
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in h:
+		for i in w:
+			var p := KAUKO.position + Vector2(i, j) * KAUKO_RUUTU
+			var g := noise.get_noise_2dv(p) + 0.5 * noise.get_noise_2dv(p * 3.7)
+			var col := Color(0.17, 0.165, 0.10).lerp(Color(0.18, 0.205, 0.11), clampf(0.5 + g, 0.0, 1.0))
+			col = col.lerp(Color(0.34, 0.31, 0.19), smoothstep(0.32, 0.45, g))  # hakkuuaukot ja suo
+			var sisalla := absf(p.x) < 1200.0 and p.y > -1400.0 and p.y < 300.0
+			st.set_color(col)
+			st.add_vertex(Vector3(p.x, _h(p.x, p.y) - (6.0 if sisalla else 0.25), p.y))
+	for j in h - 1:
+		for i in w - 1:
+			var k := j * w + i
+			for q in [k, k + 1, k + w + 1, k, k + w + 1, k + w]:
+				st.add_index(q)
+	st.generate_normals()
+	return st.commit()
+
+
+# --- Valmiiksi laskettu maailma ----------------------------------------------------------------------------------
+# Maasto, metsä ja aluskasvit ovat aina samat, joten ne luetaan valmiina tiedostosta (tools/paista_maailma.gd) eikä niitä
+# lasketa käynnistyksessä. Jos tiedostoa ei ole, sama koodi laskee ne. Ajoneuvot arvotaan, joten niiden kohdalle osuvat
+# puut ja kasvit piilotetaan latauksen jälkeen (_vaista_ajoneuvoja).
+const MAAILMA := "res://assets/maasto/maailma.res"
+static var paistaa := false  # työkalu: laske kaikki uudelleen
+static var maailma := {}
+
+
+func _haettu(nimi: String, tee: Callable) -> Variant:
+	if maailma.is_empty() and not paistaa and ResourceLoader.exists(MAAILMA):
+		maailma = load(MAAILMA).get_meta("maailma")
+	if not maailma.has(nimi):
+		maailma[nimi] = tee.call()
+	return maailma[nimi]
+
+
+## MultiMeshin puskuri (3 x 4 lukua esiintymää kohden) asennoista.
+static func _puskuri(paikat: Array) -> PackedFloat32Array:
+	var b := PackedFloat32Array()
+	b.resize(paikat.size() * 12)
+	for i in paikat.size():
+		var x: Transform3D = paikat[i]
+		for j in 3:
+			b[i * 12 + j * 4] = x.basis.x[j]
+			b[i * 12 + j * 4 + 1] = x.basis.y[j]
+			b[i * 12 + j * 4 + 2] = x.basis.z[j]
+			b[i * 12 + j * 4 + 3] = x.origin[j]
+	return b
+
+
+static func _puskurista(b: PackedFloat32Array, i: int) -> Transform3D:
+	var k := i * 12
+	return Transform3D(Vector3(b[k], b[k + 4], b[k + 8]), Vector3(b[k + 1], b[k + 5], b[k + 9]), Vector3(b[k + 2], b[k + 6], b[k + 10]),
+		Vector3(b[k + 3], b[k + 7], b[k + 11]))
+
+
+## Kopio puskurista, josta ajoneuvojen kohdalle osuvat esiintymät on kutistettu näkymättömiin.
+func _vaista_ajoneuvoja(b: PackedFloat32Array, vara: float) -> PackedFloat32Array:
+	var ulos := b.duplicate()
+	if paistaa:
+		return ulos
+	for ti in _props.size():
+		for aj: Dictionary in _props[ti].ajoneuvot:
+			var n := aj.n as Node3D
+			var o := n.global_position
+			var sade: float = (aj.laatikko as AABB).size.length() * 0.5 + (aj.laatikko as AABB).get_center().length() + vara
+			for k in range(0, b.size(), 12):
+				if absf(b[k + 3] - o.x) < sade and absf(b[k + 11] - o.z) < sade \
+						and _ajoneuvon_etaisyys(aj, Vector3(b[k + 3], o.y, b[k + 11])) < vara:
+					for q in [0, 1, 2, 4, 5, 6, 8, 9, 10]:
+						ulos[k + q] *= 0.001
+	return ulos
+
 
 
 ## Heitinkuoppa: matala hiekkapohja, maavalli renkaana (takana kulkuaukko) ja ammuslaatikot.
@@ -861,13 +950,55 @@ func _build_roads() -> void:
 ## laskijan eikä suuntalaatan näkölinjalla. Jokainen puulaji on MultiMesh (yksi piirtokutsu per osa).
 const PUU_VARIT := {"manty_runko": Color(0.38, 0.25, 0.17), "koivu_runko": Color(0.74, 0.73, 0.69)}
 const MAALIN_PUITA := 150  # puita maalialuetta kohden
-var _puut: Array = []  # {"p", "laji", "h", "lev", "osat": [[avain, indeksi, asento]], "poikki"}
+# _puut: {"p", "laji", "h", "lev", "osat": [[avain, indeksi, asento]], "poikki"}
 var _latvat: Array = []  # katkenneiden puiden kaatuneet latvat (Node3D)
 var _puu_mm := {}  # avain -> MultiMesh
-var _kasvit: Array = []  # heinä, kanerva ja pensaat: [MultiMesh, indeksi, asento]
+var _kasvit: Array = []  # heinä, varvut ja risut: [MultiMesh, puskuri]
 
 
 func _build_forest() -> void:
+	for ti in TARGETS.size():
+		var juuri := _maalijuuri(ti)
+		Korpi.maa(juuri, _haettu("korpi_%d" % (ti + 1), Korpi.maan_verkko.bind(juuri, _h)))
+	_metsa = _haettu("metsa", _laske_metsa)
+	for avain: String in _metsa.puskurit:
+		var mat: Material
+		if avain.begins_with("honka"):
+			mat = Korpi.materiaali("kuusenoksa" if avain.ends_with("oksat") else "kuori")
+		elif avain.ends_with("oksat"):
+			mat = Korpi.materiaali("puu_" + avain.trim_suffix("_oksat"))
+		else:
+			mat = _runkomat(PUU_VARIT[avain])
+		var b: PackedFloat32Array = _metsa.puskurit[avain]
+		if avain.begins_with("honka") and avain.substr(7, 1) != "0":
+			b = _vaista_ajoneuvoja(b, 1.7)
+		_puu_mm[avain] = _monista(_metsa.verkot[avain], b, mat)
+		if avain.begins_with("honka"):
+			_varjostavat.append(_stage.get_child(-1))  # lähimetsä varjostaa asemaa ja maalialuetta
+	_rakenna_kaukometsa()
+
+
+## Puut (kranaatti voi katkaista ne) puretaan tiiviistä muodosta vasta, kun niitä kysytään: käynnistys ei odota sitä.
+var _metsa := {}
+var _puut: Array = []:
+	get:
+		if _puut.is_empty() and _metsa.has("puut"):
+			var lajit := ["manty", "kuusi", "koivu", "honka"]
+			var avaimet: Array = _metsa.puskurit.keys()
+			var luvut: PackedFloat32Array = _metsa.puut
+			for k in range(0, luvut.size(), 10):
+				var osat: Array = []
+				for q in [6, 8]:
+					if luvut[k + q] >= 0.0:
+						var avain: String = avaimet[int(luvut[k + q])]
+						osat.append([avain, int(luvut[k + q + 1]), _puskurista(_metsa.puskurit[avain], int(luvut[k + q + 1]))])
+				_puut.append({"p": Vector3(luvut[k], luvut[k + 1], luvut[k + 2]), "laji": lajit[int(luvut[k + 3])], "h": luvut[k + 4],
+					"lev": luvut[k + 5], "osat": osat, "poikki": false})
+		return _puut
+var _lasketut_puut: Array = []
+
+
+func _laske_metsa() -> Dictionary:
 	var osat := {"manty_runko": [], "manty_oksat": [], "kuusi_oksat": [], "koivu_runko": [], "koivu_oksat": []}
 	for i in 3:  # lähimetsä alueittain (0 = asema, 1–3 maalit): vain näkyvä alue piirtyy ja varjostaa
 		for ala in TARGETS.size() + 1:
@@ -902,23 +1033,80 @@ func _build_forest() -> void:
 	_aseman_puut(osat)
 	_maalien_puut(osat)
 	_maalien_metsa(osat)
-	var runko := B.cyl(0.11, 0.17, 1.0, 7)
+	var runko := ArrayMesh.new()
+	runko.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, B.cyl(0.11, 0.17, 1.0, 7).get_mesh_arrays())
 	var rungot: Array = range(3).map(func(i: int) -> Mesh: return Korpi.runko(100 + i))
 	var oksistot: Array = range(3).map(func(i: int) -> Mesh: return Korpi.oksisto(200 + i))
-	var avaimet: Array = osat.keys()
-	for avain: String in avaimet:
-		if not avain.begins_with("honka"):
-			continue
-		var i := avain.substr(5, 1).to_int()
-		var oksia := avain.ends_with("oksat")
-		_puu_mm[avain] = _monista(oksistot[i] if oksia else rungot[i], osat[avain], Korpi.materiaali("kuusenoksa" if oksia else "kuori"))
-		_varjostavat.append(_stage.get_child(-1))  # lähimetsä varjostaa asemaa ja maalialuetta
-		osat.erase(avain)
+	var puskurit := {}
+	var verkot := {}
 	for avain: String in osat:
-		if avain.ends_with("oksat"):
-			_puu_mm[avain] = _monista(Korpi.levypuu(avain == "kuusi_oksat"), osat[avain], Korpi.materiaali("puu_" + avain.trim_suffix("_oksat")))
+		puskurit[avain] = _puskuri(osat[avain])
+		if avain.begins_with("honka"):
+			verkot[avain] = (oksistot if avain.ends_with("oksat") else rungot)[avain.substr(5, 1).to_int()]
 		else:
-			_puu_mm[avain] = _monista(runko, osat[avain], _runkomat(PUU_VARIT[avain]))
+			verkot[avain] = Korpi.levypuu(avain == "kuusi_oksat") if avain.ends_with("oksat") else runko
+	var avaimet: Array = osat.keys()
+	var luvut := PackedFloat32Array()  # puuta kohden: x, y, z, laji, korkeus, leveys, 2 x (osan avain, indeksi)
+	for puu: Dictionary in _lasketut_puut:
+		luvut.append_array([puu.p.x, puu.p.y, puu.p.z, ["manty", "kuusi", "koivu", "honka"].find(puu.laji), puu.h, puu.lev])
+		for q in 2:
+			var o: Array = puu.osat[q] if q < (puu.osat as Array).size() else []
+			luvut.append_array([avaimet.find(o[0]), o[1]] if not o.is_empty() else [-1.0, -1.0])
+	_lasketut_puut.clear()
+	return {"puskurit": puskurit, "verkot": verkot, "puut": luvut}
+
+
+# --- Kaukometsä: iskemän ympäristö sektorin takana ---------------------------------------------------------------
+# Metsää ei rakenneta kilometrien päähän valmiiksi. Kun kranaatti lähtee yli KAUKOMETSA_ALKU:n päähän, iskemän ympärille
+# siirretään lentoajan aikana samat puut ja kasvit. Paikka arpoo aina saman metsikön.
+const KAUKOMETSA_ALKU := 1080.0
+const KAUKO_LAHI := 130  # tarkkoja kuusia
+const KAUKO_LEVY := 1500  # levypuita
+const KAUKO_KASVI := 420
+var _kauko: Array = []  # MultiMeshit: rungot, oksat, levykuuset, kasvit
+var _kauko_paikka := Vector3.INF
+
+
+func _rakenna_kaukometsa() -> void:
+	var tyhja := PackedFloat32Array()
+	for q: Array in [["honka0_0_runko", "kuori"], ["honka0_0_oksat", "kuusenoksa"], ["kuusi_oksat", "puu_kuusi"], ["", "kasvit"]]:
+		_kauko.append(_monista(_metsa.verkot[q[0]] if q[0] != "" else _haettu("verkko_heina", Korpi.levykasvi.bind(0)), tyhja, Korpi.materiaali(q[1])))
+
+
+func _siirra_kaukometsa(at: Vector3) -> void:
+	if Vector2(at.x, at.z).length() < KAUKOMETSA_ALKU or at.distance_to(_kauko_paikka) < 45.0:
+		return
+	_kauko_paikka = at
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(Vector2i(roundi(at.x / 50.0), roundi(at.z / 50.0)))
+	var kamera := atan2(-at.x, -at.z) + 0.55  # maalikameran suunta (_set_cam "maali") jää auki
+	var listat: Array = [[], [], [], []]
+	for laji in 3:  # lähikuuset, levykuuset, kasvit
+		var n: int = [KAUKO_LAHI, KAUKO_LEVY, KAUKO_KASVI][laji]
+		while n > 0:
+			n -= 1
+			var a := r.randf() * TAU
+			var d := sqrt(lerpf([14.0, 60.0, 1.5][laji] ** 2.0, [64.0, 250.0, 34.0][laji] ** 2.0, r.randf()))
+			if laji < 2 and d < 75.0 and absf(angle_difference(a, kamera)) < 0.75:
+				continue
+			var p := Vector3(at.x + sin(a) * d, 0, at.z + cos(a) * d)
+			p.y = _h(p.x, p.z)
+			var kaanto := Basis(Vector3.UP, r.randf() * TAU)
+			if laji == 0:
+				var h := r.randf_range(9.0, 17.0)
+				var paks := r.randf_range(0.7, 1.4)
+				listat[0].append(Transform3D(kaanto.scaled_local(Vector3(paks, h, paks)), p + Vector3(0, h * 0.5 - 0.1, 0)))
+				listat[1].append(Transform3D(kaanto.scaled_local(Vector3(1, h, 1)), p + Vector3(0, h * 0.5 - 0.1, 0)))
+			elif laji == 1:
+				var h := r.randf_range(9.0, 18.0)
+				listat[2].append(Transform3D(kaanto.scaled_local(Vector3(h * 0.23, h, h * 0.23)), p + Vector3(0, h * 0.49, 0)))
+			else:
+				listat[3].append(Transform3D(kaanto.scaled_local(Vector3.ONE * r.randf_range(0.3, 0.65)), p))
+	for i in 4:
+		var mm: MultiMesh = _kauko[i]
+		mm.instance_count = 0
+		mm.instance_count = listat[i].size()
+		mm.buffer = _puskuri(listat[i])
 
 
 ## Kauempien mäntyjen ja koivujen rungot: kaarnatekstuuri puulajin värillä.
@@ -978,13 +1166,13 @@ func _aseman_puut(osat: Dictionary) -> void:
 
 
 ## Sama verkko monessa paikassa yhtenä piirtokutsuna (MultiMesh), lavastukseen lisättynä.
-func _monista(m: Mesh, paikat: Array, mat: Material) -> MultiMesh:
+func _monista(m: Mesh, puskuri: PackedFloat32Array, mat: Material) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = m
-	mm.instance_count = paikat.size()
-	for i in paikat.size():
-		mm.set_instance_transform(i, paikat[i])
+	mm.instance_count = puskuri.size() / 12
+	if not puskuri.is_empty():
+		mm.buffer = puskuri
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = mat
@@ -1025,7 +1213,7 @@ func _lisaa_puu(osat: Dictionary, r: RandomNumberGenerator, laji: float, p: Vect
 		var cw := r.randf_range(2.0, 2.8) * koko
 		var ck := h * r.randf_range(0.72, 0.85)
 		lisaa.call("koivu_oksat", Basis(Vector3.UP, r.randf() * TAU) * Basis().scaled(Vector3(cw, ck, cw)), Vector3(0, h * 1.05 - ck * 0.5, 0))
-	_puut.append(puu)
+	_lasketut_puut.append(puu)
 
 
 ## Maalialueiden korpikuusikko (korpi.gd): maa ja paljasrunkoiset kuuset. Tiheintä takana ja sivuilla; poterossa ei ole
@@ -1035,7 +1223,6 @@ func _maalien_puut(osat: Dictionary) -> void:
 	r.seed = 4417
 	for ti in TARGETS.size():
 		var juuri := _maalijuuri(ti)
-		Korpi.maa(juuri, _h)
 		var paikat: Array = []
 		for yritys in 1500:
 			if paikat.size() >= MAALIN_PUITA:
@@ -1091,7 +1278,7 @@ func _maalien_metsa(osat: Dictionary) -> void:
 		p.y = _h(p.x, p.z)
 		_lisaa_puu(osat, r, 0.6 if r.randf() < 0.85 else 0.2, p, koko)
 		if koko < 0.2:  # taimi on pelkkää koristetta: metrin vesa ei katkea eikä kaadu
-			_puut.pop_back()
+			_lasketut_puut.pop_back()
 	for juuri: Node3D in juuret:
 		for i in METSA_PUITA:
 			var a := r.randf() * TAU
@@ -1107,7 +1294,7 @@ func _maalien_metsa(osat: Dictionary) -> void:
 			continue
 		p.y = _h(p.x, p.z)
 		_lisaa_puu(osat, r, 0.6, p, r.randf_range(0.05, 0.1))
-		_puut.pop_back()
+		_lasketut_puut.pop_back()
 	for i in TAUSTA_PUITA:
 		var a := r.randf_range(-0.5, 0.5)
 		var d := r.randf_range(840.0, 1150.0)
@@ -1135,23 +1322,20 @@ func _lisaa_honka(osat: Dictionary, r: RandomNumberGenerator, p: Vector3, riuku:
 		var xf := Transform3D(kaanto.scaled_local(Vector3(o[1], h, o[1])), p + Vector3(0, h * 0.5 - 0.1, 0))
 		(puu.osat as Array).append([o[0], (osat[o[0]] as Array).size(), xf])
 		(osat[o[0]] as Array).append(xf)
-	_puut.append(puu)
+	_lasketut_puut.append(puu)
 
 
 func _maalijuuri(ti: int) -> Node3D:
 	return (_jokot[ti][0][0] as Node3D).get_parent() as Node3D
 
 
-## Onko maalialueen kohta l (ryhmän keskeltä) vapaa: ei maamerkin, hahmojen lähtöpaikkojen eikä ajoneuvon päällä.
+## Onko maalialueen kohta l (ryhmän keskeltä) vapaa: ei maamerkin eikä hahmojen lähtöpaikkojen päällä.
+## Arvottuja ajoneuvoja väistetään vasta latauksen jälkeen (_vaista_ajoneuvoja).
 func _maalissa_vapaa(ti: int, l: Vector3, vara: float) -> bool:
 	if absf(l.x) < 3.2 + vara and absf(l.z - MAAMERKKI_Z) < 2.0 + vara:
 		return false
 	for j: Vector3 in JOKOT:
 		if j.distance_to(l) < 0.8 + vara:
-			return false
-	var w := _maalijuuri(ti).to_global(l)
-	for aj: Dictionary in _props[ti].ajoneuvot:
-		if _ajoneuvon_etaisyys(aj, Vector3(w.x, (aj.n as Node3D).global_position.y, w.z)) < vara + 0.5:
 			return false
 	return true
 
@@ -1162,6 +1346,20 @@ const PIKKUKASVIT := ["heina", "risu", "varpu", "kanerva", "saniainen"]
 
 
 func _build_yksityiskohdat() -> void:
+	var kasvit: Dictionary = _haettu("kasvit", _laske_yksityiskohdat)
+	for laji: String in kasvit:
+		var t: Array = kasvit[laji]  # [verkko, puskuri, vara, lakoaa]
+		var b := _vaista_ajoneuvoja(t[1], float(t[2]) + 0.5)
+		var mm := _monista(t[0], b, Korpi.materiaali("kasvit") if laji in ["heina", "varpu", "saniainen", "kanerva"]
+			else Korpi.materiaali("maasto") if laji == "kuoppa" else Korpi.materiaali("kivi") if laji != "risu" else B.vcol_srgb_mat())
+		if laji in ["kivi", "kivi2", "kanto", "maapuu"]:
+			_varjostavat.append(_stage.get_child(-1))
+		if t[3]:
+			_kasvit.append([mm, b])
+
+
+func _laske_yksityiskohdat() -> Dictionary:
+	var ulos := {}
 	var r := RandomNumberGenerator.new()
 	r.seed = 2608
 	# laji: [verkko, määrä maalia kohden, säde ryhmän keskeltä, vara muihin, pienin ja suurin koko, kasvi (lakoaa osumasta)]
@@ -1225,21 +1423,12 @@ func _build_yksityiskohdat() -> void:
 			var xf := _maahan(p, r.randf() * TAU, r.randf_range(t[4], t[5]))
 			xf.origin.y += Korpi.kohouma_asema(Vector2(p.x, p.z)) + 0.012
 			paikat.append(xf)
-		var mm := _monista(t[0], paikat, Korpi.materiaali("kasvit") if laji in ["heina", "varpu", "saniainen", "kanerva"]
-			else Korpi.materiaali("maasto") if laji == "kuoppa" else Korpi.materiaali("kivi") if laji != "risu" else B.vcol_srgb_mat())
-		if laji in ["kivi", "kivi2", "kanto", "maapuu"]:
-			_varjostavat.append(_stage.get_child(-1))
-		if laji in ["kivi", "kivi2", "kanto"]:
-			for xf: Transform3D in paikat:
-				_kiinteat.append([xf.origin, 0.6 * xf.basis.get_scale().x])
-		if t[6]:
-			for i in paikat.size():
-				_kasvit.append([mm, i, paikat[i]])
+		ulos[laji] = [t[0], _puskuri(paikat), t[3], t[6]]
+	return ulos
 
 
 ## Maalialueen esteet: puut, kivet, kannot, maamerkki ja ajoneuvo (ympyröinä korin matkalla). Juoksuhaudat pidetään
 ## niistä vapaina (testi).
-var _kiinteat: Array = []  # [paikka, säde]
 var _esteet: Array = []  # maaleittain: [Vector2 (ryhmän koordinaateissa x, z), säde]
 
 
@@ -1248,7 +1437,12 @@ func _kokoa_esteet() -> void:
 		var juuri := _maalijuuri(ti)
 		var lista: Array = [[Vector2(-1.5, MAAMERKKI_Z), 1.4], [Vector2(0, MAAMERKKI_Z), 1.6], [Vector2(1.5, MAAMERKKI_Z), 1.4],
 			[Vector2(-9.5, -2.85), 0.7], [Vector2(9.5, -2.85), 0.7]]  # maamerkki ja ammuslaatikot
-		var ehdokkaat: Array = _kiinteat.duplicate()
+		var ehdokkaat: Array = []
+		for laji: String in ["kivi", "kivi2", "kanto"]:
+			var b: PackedFloat32Array = maailma.kasvit[laji][1]
+			for k in b.size() / 12:
+				var xf := _puskurista(b, k)
+				ehdokkaat.append([xf.origin, 0.6 * xf.basis.get_scale().x])
 		for puu: Dictionary in _puut:
 			ehdokkaat.append([puu.p, 0.9 if puu.laji == "kuusi" else 0.3])
 		for aj: Dictionary in _props[ti].ajoneuvot:
@@ -1265,6 +1459,8 @@ func _kokoa_esteet() -> void:
 
 
 func _este_kohdalla(ti: int, l: Vector3, vara: float) -> bool:
+	if _esteet.is_empty():
+		_kokoa_esteet()
 	for e: Array in _esteet[ti]:
 		if Vector2(l.x, l.z).distance_to(e[0]) < float(e[1]) + vara:
 			return true
@@ -3968,6 +4164,7 @@ func _shoot(viimeinen := true) -> void:
 	var r_eff := range_of(tube_e, ordered_p)
 	var to := _iskemapiste(s_eff, r_eff)
 	_series.append([to, ground_at(ordered_s, range_of(ordered_e, ordered_p)), false, false, OMA_RYHMA])
+	_siirra_kaukometsa(to)
 	var rnd := _round()
 	_stage.add_child(rnd)
 	_flying.append([rnd, m, to, 0.0, FLIGHT, s_eff, r_eff])
@@ -4298,10 +4495,14 @@ func _rajayta_ajoneuvo(aj: Dictionary, at: Vector3) -> void:
 ## Kranaatti tai bensaroihu katkaisee säteellä olevat puut: runko poikki keskivaiheilta, latvaosa kaatuu iskemästä
 ## poispäin ja tynkä jää pystyyn sälöisenä. Lähimmät katkeavat alempaa. Myös heinät ja pensaat iskemän kohdalta häviävät.
 func _katko_puut(at: Vector3, sade: float, palo := false) -> void:
+	var r2 := sade * sade * 0.2
 	for kv: Array in _kasvit:
-		var xf: Transform3D = kv[2]
-		if xf.origin.distance_squared_to(at) < sade * sade * 0.2:
-			(kv[0] as MultiMesh).set_instance_transform(kv[1], Transform3D(Basis().scaled(Vector3.ONE * 0.001), xf.origin))
+		var b: PackedFloat32Array = kv[1]
+		for k in range(0, b.size(), 12):
+			var dx := b[k + 3] - at.x
+			var dz := b[k + 11] - at.z
+			if dx * dx + dz * dz < r2:
+				(kv[0] as MultiMesh).set_instance_transform(k / 12, Transform3D(Basis().scaled(Vector3.ONE * 0.001), Vector3(b[k + 3], b[k + 7], b[k + 11])))
 	var aani := false
 	for puu: Dictionary in _puut:
 		var p: Vector3 = puu.p
@@ -5605,6 +5806,13 @@ func _set_cam(mode: String) -> void:
 				pts.append(n.global_position + Vector3(0, 2.2, 0))
 			if sulku():
 				pts.append(tp)
+			var osumat := _series.map(func(sr: Array) -> Vector3: return sr[0])
+			if not osumat.is_empty() and osumat.all(func(p: Vector3) -> bool: return Vector2(p.x - tp.x, p.z - tp.z).length() >= MAALI_KAUKO):
+				# Koko sarja meni hakoteille: katsotaan sinne, minne se putosi, eikä tyhjää maalialuetta.
+				pts.clear()
+				for sivu: Vector3 in [Vector3(-14, 0, 0), Vector3(14, 0, 0), Vector3(0, 0, -14), Vector3(0, 9, 14)]:
+					pts.append(osumat[0] + sivu)
+				tp = osumat[0]
 			var look := tp + Vector3(0, 1.0, 0)
 			# Kaikki sarjan osumat mukaan rajaukseen (ennen vain alle 45 m päässä olevat, jolloin kauas mennyt
 			# sarja jäi kokonaan kuvan ulkopuolelle). Yli MAALI_KAUKO:n osumat jätetään pois, ettei ryhmä kutistu

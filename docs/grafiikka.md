@@ -82,6 +82,19 @@ ruodussa, laskijan luona ja kameroiden linjoilla se on tasaista ja avointa. Maav
 funktiosta kuin ympäröivän maan (`Korpi.vari`). Koko näkymässä kolmioita on aseman metsän jälkeen noin 1,56
 miljoonaa (ennen 0,92), ruutuaika noin 8 ms (M4 Pro).
 
+## Paistettu maailma ja kaukomaa
+
+**Lataus.** Maasto, metsä, aluskasvit ja animaatioiden sovitus ovat joka kerta samat, joten ne lasketaan etukäteen
+(`tools/paista_maailma.tscn` -> `assets/maasto/maailma.res`, `mpfb/*_animaatiot.res`) ja luetaan käynnistyksessä suoraan
+verkoiksi ja MultiMesh-puskureiksi (`_haettu`). Ajoneuvot arvotaan, joten niiden kohdalle osuvat puut ja kasvit
+piilotetaan latauksessa. Puulista katkaisua varten puretaan vasta ensimmäisellä käyttökerralla. Maan tekstuurit ovat
+512 px. Mitattuna (kahden ytimen kone ilman näytönohjainta) rakennusvaiheet 2,1–2,6 s → 0,4–0,65 s.
+
+**Kaukomaa.** Suurimmalla panoksella kranaatti lentää 5,8 km. Maaston ulkopuolella on karkea verkko (`_kaukomaan_verkko`,
+125 m:n ruutu) 7 km:iin. Metsää ei rakenneta sinne: kun kranaatti lähtee yli 1 080 m:n päähän, samat noin 1 600 puuta ja
+kasvit siirretään iskemän ympärille lennon aikana (`_siirra_kaukometsa`, noin 7 ms). Jos koko sarja menee yli 150 m ohi
+maalista, välinäytös näyttää paikan, johon se putosi.
+
 ## Lavastuksen rakennus
 
 Lavastus rakennetaan käynnistyksessä ja uuden harjoituksen alkaessa, joten sen hinta näkyy pelaajalle taukona:

@@ -207,7 +207,7 @@ static func vari(p: Vector2, nousu: float, asema: bool) -> Color:
 
 
 ## Maalialueen maa yhtenä verkkona juuren koordinaateissa. korkeus: maaston korkeus maailman pisteessä (x, z).
-static func maa(juuri: Node3D, korkeus: Callable, asema := false, kumpareet: Array = []) -> MeshInstance3D:
+static func maan_verkko(juuri: Node3D, korkeus: Callable, asema := false, kumpareet: Array = []) -> Mesh:
 	var n := int(SADE * 2.0 / RUUTU) + 1
 	var verts := PackedVector3Array()
 	var cols := PackedColorArray()
@@ -251,13 +251,16 @@ static func maa(juuri: Node3D, korkeus: Callable, asema := false, kumpareet: Arr
 	arr[Mesh.ARRAY_INDEX] = idx
 	var am := ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return am
+
+
+static func maa(juuri: Node3D, verkko: Mesh) -> void:
 	var mi := MeshInstance3D.new()
-	mi.mesh = am
+	mi.mesh = verkko
 	mi.material_override = materiaali("maasto")
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.set_meta("draped", true)
 	juuri.add_child(mi)
-	return mi
 
 
 ## Kuusen runko, korkeus 1 (skaalataan puun pituudeksi): harmaanruskea, tyvessä sammalta ja kyljissä jäkälää.

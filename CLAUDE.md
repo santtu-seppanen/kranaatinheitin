@@ -21,6 +21,9 @@ tai muita hahmojärjestelmän osia, jotka on karsittu (ks. `docs/grafiikka.md`),
 - **Liikkumaton ryhmä yhdistetään** (`B.merge`), ellei sen palojen tarvitse liikkua tai pirstoutua erikseen.
 - **Mittaa ennen ja jälkeen.** `godot ./ -- --mittaa=5` tulostaa ruutuajan, piirtokutsut, solmut ja hahmojen
   asennonlaskennan. Älä sano optimointia optimoinniksi mittaamatta.
+- **Maailma on paistettu.** Maasto, metsä ja kasvit luetaan tiedostosta `assets/maasto/maailma.res`. Kun muutat niitä
+  (`korpi.gd`, `_laske_metsa`, `_laske_yksityiskohdat`, `_h`...) tai hahmojen animaatioita, aja
+  `godot --headless res://tools/paista_maailma.tscn`; `tarkista.sh` hylkää vanhentuneen tiedoston.
 - **Katso kuva.** `godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30` ja katso kuva ennen kuin työ on
   valmis.
 

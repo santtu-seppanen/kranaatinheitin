@@ -69,6 +69,7 @@ func _animaatiot() -> void:
 		lib.add_animation(nimi, a)
 	scene.free()
 	Mpfb._libs.erase("m_norm")
+	Mpfb.paistaa = true
 	var sovitettu := Mpfb.library("m_norm", c.model, c.skeleton, lib)
 	c.anim.remove_animation_library("")
 	c.anim.add_animation_library("", sovitettu)

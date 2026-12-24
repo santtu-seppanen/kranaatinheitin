@@ -34,6 +34,7 @@ xargs -P "$peleja" -I{} sh -c 'godot --headless ./ -- {} > "$LOKIT/$(echo "{}" |
 --nopeus=3 --lapipeli=laskija --joukkue --korjaa --katso
 --nopeus=3 --lapipeli=johtaja
 --nopeus=3 --lapipeli=johtaja --vaikea
+--nopeus=3 --lapipeli=johtaja --kauas
 --nopeus=3 --lapipeli=johtaja --kiikari
 --nopeus=3 --lapipeli=johtaja --kiikari --vaikea
 --nopeus=3 --lapipeli=laskija
@@ -54,6 +55,7 @@ xargs -P "$peleja" -I{} sh -c 'godot --headless ./ -- {} > "$LOKIT/$(echo "{}" |
 --taukotesti
 --kosketustesti
 EOF
+godot --headless res://tools/paista_maailma.tscn -- --tarkista > "$LOKIT/paistettu_maailma.loki" 2>&1  # vastaako tiedosto koodia
 for f in "$LOKIT"/*.loki; do
 	nimi=$(basename "$f" .loki)
 	if grep -q "TESTI OK" "$f" && ! grep -qE "SCRIPT ERROR|Invalid polygon" "$f"; then

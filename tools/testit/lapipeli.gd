@@ -6,6 +6,7 @@ extends Node
 ## Muunnelmat: `--kiikari` pitää kiikaria silmillä koko ajan, `--huti` ampuu aina ohi, `--katso` katsoo välinäytökset loppuun,
 ## `--sulku` pelaa sulkuammunnan (`--huti`: kukaan ei ammu ja vihollinen pääsee läpi,
 ## `--myohassa`: ensimmäinen sulku 20 s myöhässä),
+## `--kauas` ampuu suurimmalla panoksella kilometrien päähän,
 ## `--nopeus=3` nopeuttaa peliaikaa, `--rike` komentaa turvakulman ulkopuolelle (odotettu lopputulos on rike) ja `--uusi` pelaa heti perään toisen harjoituksen.
 ##
 ## Testi ei pelaa hyvin: johtaja antaa komennot oikeassa järjestyksessä mutta ei korjaa tulta, joten maali
@@ -205,6 +206,8 @@ func _komenna(peli: Node) -> void:
 		peli.set("val_s", 2600.0 if _lippu("rike") else (float(maali.s) + (100.0 if _lippu("huti") else 0.0)))
 		peli.set("val_p", int(maali.p))  # vaikealla lomake alkaa peruslukemista
 		peli.set("val_e", roundf(G.e_for(float(maali.r), int(peli.get("val_p"))) / 10.0) * 10.0)
+		if _lippu("kauas"):  # väärä panos: kranaatti lentää kilometrien päähän
+			peli.set("val_p", G.PANOS_MAX)
 		peli.call("anna_komento")
 	else:
 		peli.call("johtaja_enter")
@@ -235,6 +238,8 @@ func _tarkista_iskemat(peli: Node) -> void:
 			var eka: Array = peli.get("_sulku").sulut[0]
 			if float(eka[0]) < 15.0 or float(eka[1]) < 12.0:
 				_vika("myöhästynyt sulku ei pudonnut ryhmän taakse")
+	if _lippu("kauas") and (peli.get("_kauko_paikka") as Vector3).length() < G.KAUKOMETSA_ALKU:
+		_vika("kaukometsä ei siirtynyt iskemän ympärille")
 	var laukauksia := 0
 	for res: Dictionary in peli.get("_results"):
 		laukauksia += int(res.shots)
