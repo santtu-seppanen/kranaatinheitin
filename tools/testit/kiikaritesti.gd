@@ -319,6 +319,7 @@ func _saa(peli: Node) -> void:
 	peli.set("target_i", 0)
 	peli.call("_start_target")
 	_ok((peli.get("_saa") as Dictionary).is_empty(), "ensimmäisessä tehtävässä ei sääsanomaa")
+	(peli.get("rng") as RandomNumberGenerator).seed = 4  # sama sää joka ajossa: tyyni sää ei riitä mittaamaan korjausta
 	var pahin := 0.0
 	var ilman := 0.0
 	for i in 20:
