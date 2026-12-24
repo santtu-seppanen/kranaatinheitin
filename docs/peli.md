@@ -147,11 +147,14 @@ suuntaaja ja laskija, ja komennot kulkevat kuten koordinaattimenetelmässä. Ero
 
 - **Ennakko.** TJ johtaa tulen reitin pisteeseen, johon ryhmä ehtii ennakkoajan kuluttua (laskijalla 45 s, vaikealla 38 s;
   suuntaajalla 60 ja 52 s). Ensin tulevat sulun koordinaatit, sitten korjaukset (TUKOM) edellisen sulun iskemistä
-  seuraavaan ennakkopisteeseen. Tilanneruutu ja tason tietolaatikko näyttävät ryhmän etäisyyden ja jäljellä olevan ajan.
-- **Laukaus.** Sulku on 3 kranaattia. Heitin odottaa valmiina ja ampuu niin, että keskimmäinen kranaatti putoaa ryhmän
-  saapuessa pisteeseen. Kamera siirtyy ensimmäisen laukauksen jälkeen maalialueelle, ja iskemät nähdään niiden tapahtuessa.
-- **Myöhästyminen.** Jos komento tai VALMIS ei ehdi, ei ammuta: TJ antaa uuden sulun lähempää ja 10 s pidemmän ennakon
-  (enintään +30 s). Laskijan neula ja korjausneliö säilyvät, kun TJ päivittää korjausta kesken työn.
+  seuraavaan ennakkopisteeseen. Tilanneruutu näyttää ryhmän etäisyyden ja jäljellä olevan ajan.
+- **Sekuntikello.** Vain pelaajan aika ratkaisee. Kello lähtee TJ:n ilmoituksesta ja pysähtyy laskijan komentoon
+  (suuntaajalla VALMIIseen). Laskijalla se on tason vieressä: vihreä sektori on aika, jossa sulku ehtii ajoissa.
+- **Laukaus.** Sulku on 3 kranaattia, ja se ammutaan heti, kun pelaaja on valmis: miehistö ei odota. Ajoissa valmistunut
+  sulku osuu ryhmään. Miehistön aika on vakio, joten peli kuljettaa ryhmän sen aikana sulkuun, vaikka pelaaja olisi
+  etuajassa. Kamera siirtyy ensimmäisen laukauksen jälkeen maalialueelle, ja iskemät nähdään niiden tapahtuessa.
+- **Myöhästyminen.** Myöhästynyt sulku ammutaan silti, ja se putoaa myöhästymisen verran ryhmän taakse. TJ korjaa
+  iskemistä uuteen sulkuun ja antaa 10 s pidemmän ennakon (enintään +30 s).
 - **Panos.** Alle noin 350 m:n panos 1 ei enää sovi, vaan on vaihdettava panokseen 0.
 - **Loppu.** Hyökkäys on torjuttu, kun 75 % ryhmästä on kaatunut. Tehtävä epäonnistuu, jos ryhmä pääsee 200 m:n päähän
   (läpimurto) tai 15 kranaattia loppuu. Laskija saa torjutusta 70–100 pistettä sen mukaan, kuinka kauas hyökkäys pysähtyi,

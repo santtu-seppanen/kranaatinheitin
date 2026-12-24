@@ -4,7 +4,8 @@ extends Node
 ## `--lapipeli=laskija --korjaa`: laskija aloittaa TJ:n ilmoituksesta ja korjaa TJ:n käskyjen mukaan.
 ##
 ## Muunnelmat: `--kiikari` pitää kiikaria silmillä koko ajan, `--huti` ampuu aina ohi, `--katso` katsoo välinäytökset loppuun,
-## `--sulku` pelaa sulkuammunnan (`--huti`: kukaan ei ammu ja vihollinen pääsee läpi),
+## `--sulku` pelaa sulkuammunnan (`--huti`: kukaan ei ammu ja vihollinen pääsee läpi,
+## `--myohassa`: ensimmäinen sulku 20 s myöhässä),
 ## `--nopeus=3` nopeuttaa peliaikaa, `--rike` komentaa turvakulman ulkopuolelle (odotettu lopputulos on rike) ja `--uusi` pelaa heti perään toisen harjoituksen.
 ##
 ## Testi ei pelaa hyvin: johtaja antaa komennot oikeassa järjestyksessä mutta ei korjaa tulta, joten maali
@@ -89,6 +90,10 @@ func _aja() -> void:
 					jumi = 0
 					if _lippu("huti"):  # kukaan ei ammu: vihollisen on päästävä läpi
 						continue
+					var sulku: RefCounted = peli.get("_sulku")
+					if _lippu("myohassa") and (sulku.sulut as Array).is_empty() and not peli.get("_annettu") \
+							and float(sulku.pelaajan_aika()) < float(sulku.aikaraja()) + 20.0:
+						continue  # ensimmäinen komento 20 s myöhässä
 				await _komenna(peli)
 			"pystytys":
 				jumi = 0  # asemaanajo katsotaan loppuun (noin 30 s)
@@ -224,6 +229,12 @@ func _tarkista_iskemat(peli: Node) -> void:
 		print("TESTI sulut: %s" % ", ".join(loput))
 		if _lippu("huti") != ("läpimurto" in loput) or (not _lippu("huti") and not "torjuttu" in loput):
 			_vika("sulkujen lopputulos väärä: " + ", ".join(loput))
+		for s: Array in peli.get("_sulku").sulut:
+			print("TESTI sulku: myöhässä %.1f s, lähin iskemä %.0f m" % s)
+		if _lippu("myohassa"):
+			var eka: Array = peli.get("_sulku").sulut[0]
+			if float(eka[0]) < 15.0 or float(eka[1]) < 12.0:
+				_vika("myöhästynyt sulku ei pudonnut ryhmän taakse")
 	var laukauksia := 0
 	for res: Dictionary in peli.get("_results"):
 		laukauksia += int(res.shots)

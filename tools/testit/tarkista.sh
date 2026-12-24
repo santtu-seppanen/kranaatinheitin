@@ -46,6 +46,7 @@ xargs -P "$peleja" -I{} sh -c 'godot --headless ./ -- {} > "$LOKIT/$(echo "{}" |
 --nopeus=3 --lapipeli=suuntaaja --koord --vaikea
 --nopeus=3 --lapipeli=laskija --sulku --korjaa
 --nopeus=3 --lapipeli=laskija --sulku --vaikea
+--nopeus=3 --lapipeli=laskija --sulku --myohassa
 --nopeus=8 --lapipeli=laskija --sulku --huti
 --nopeus=3 --lapipeli=suuntaaja --sulku
 --tuhotesti

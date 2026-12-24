@@ -1,8 +1,10 @@
 extends RefCounted
 ## Sulkuammunta (pelimuoto "sulku"): vihollisryhmä nousee juoksuhaudoista ja juoksee syöksyin kohti heitintä.
 ## Tulenjohto laskee ryhmälle ennakon: se valitsee juoksureitiltä pisteen (sulun), johon ryhmä ehtii ennakkoajan
-## kuluttua, ja korjaa tulen viime iskemistä siihen. Heitin ampuu sulun, kun kranaatit putoavat yhtä aikaa ryhmän
-## saapumisen kanssa. Myöhästynyt komento ei lähde, vaan TJ antaa uuden sulun lähempää. Tehtävä päättyy, kun riittävän
+## kuluttua, ja korjaa tulen viime iskemistä siihen. Vain pelaajan aika ratkaisee: sekuntikello käy tason vieressä, ja kun
+## laskijan komento (suuntaajan VALMIS) on annettu, ammutaan heti. Ajoissa annettu sulku osuu ryhmään, myöhästynyt putoaa
+## myöhästymisen verran sen taakse. Miehistön vakioajan kello kuljetetaan lähtöhetkeen (askel), joten kukaan ei odota,
+## eikä miehistön nopeus vaikuta osumiseen. Tehtävä päättyy, kun riittävän
 ## moni on kaatunut (torjuttu), ryhmä pääsee RAJA-etäisyydelle (läpimurto) tai kranaatit loppuvat.
 ## Ryhmän paikka on kellon (kello) funktio, joten TJ:n ennakko ja iskemän hetki lasketaan samasta reitistä. Kello käy
 ## vain komennon, suuntauksen ja ammunnan aikana: iskemien jälkeen ryhmä makaa suojassa seuraavaan komentoon asti.
@@ -21,7 +23,6 @@ const SYOKSY := {"tutustuminen": 3.0, "vaikea": 4.5}  # juoksun osuus jaksosta (
 const ENNAKKO := {"laskija": {"tutustuminen": 45.0, "vaikea": 38.0}, "suuntaaja": {"tutustuminen": 60.0, "vaikea": 52.0}}
 const KOMENTOAIKA := 9.0  # laskijan komennosta VALMIIseen (s)
 const LOPPUKOMENTO := 6.0  # suuntaajan VALMIISTA laukaisuun (s)
-const MYOHASSA := 4.0  # näin paljon myöhässä sulku vielä ammutaan (s)
 const LISAAIKA := 10.0  # myöhästymisen jälkeen TJ antaa pidemmän ennakon
 const ARVIO_SIVU := 20.0  # ensimmäisen ilmoituksen suurin virhe: sivu (piirua) ja etäisyys (m)
 const ARVIO_MATKA := 40.0
@@ -39,7 +40,12 @@ var _arvio := Vector2.ZERO
 var _perusta := Vector2.ZERO  # tason piste, josta TJ korjaa
 var _lahto: Array = []  # lähtöpaikat haudoissa (maalin koordinaatit)
 var _paikat: Array = []  # hahmojen paikat ryhmässä: x sivulle, y kohti heitintä (m)
-var _odotus_sanottu := false
+var myohassa := 0.0  # pelaajan myöhästyminen tässä sulussa (s): iskemät tulevat näin paljon ryhmän jälkeen
+var sulut: Array = []  # ammutut sulut: [myöhästyminen (s), lähin iskemä ryhmän keskeltä (m)] (testi)
+var _alku := 0.0  # kellonaika, jolloin pelaajan aika alkoi
+var _pelaajan_aika := 0.0  # sekuntikellon lukema, kun pelaaja oli valmis
+var _pelaaja_valmis := false
+var _miehisto := 0.0  # miehistön vakioaikaa jäljellä (s)
 
 
 func _init(p) -> void:
@@ -77,21 +83,26 @@ func lahtoaika() -> float:
 	return sulku_t - (1.8 + peli.VALUU + peli.FLIGHT + (n - 1) * peli.LATAUS_VALI * 0.5)
 
 
-## Sekunteja jäljellä: laskijalla komennon antamiseen, suuntaajalla VALMIIseen, komennon jälkeen laukaukseen.
-func aikaa() -> int:
-	var t := lahtoaika() - kello
-	if peli.laskija and not peli._annettu:
-		t -= KOMENTOAIKA
-	elif not peli.laskija and not peli._valmis:
-		t -= LOPPUKOMENTO
-	return maxi(0, ceili(t))
+## Miehistön vakioaika pelaajan suorituksen jälkeen (s).
+func _miehiston_aika() -> float:
+	return KOMENTOAIKA if peli.laskija else LOPPUKOMENTO
+
+
+## Aika, jossa pelaajan on oltava valmis (s sekuntikellon alusta).
+func aikaraja() -> float:
+	return lahtoaika() - _miehiston_aika() - _alku
+
+
+## Sekuntikellon lukema: pysähtyy, kun pelaaja on valmis.
+func pelaajan_aika() -> float:
+	return _pelaajan_aika if _pelaaja_valmis else kello - _alku
 
 
 func tilanne() -> String:
-	if peli.phase == "ammunta":
-		return "Sulku ammutaan"
-	var mihin := "Laukaukseen" if peli._valmis else ("Komentoon aikaa" if peli.laskija and not peli._annettu else "Aikaa")
-	return "%s: %d s" % [mihin, aikaa()]
+	if _pelaaja_valmis or peli.phase == "ammunta":
+		return "Sulku ajallaan" if myohassa <= 0.0 else "Sulku myöhässä %d s" % ceili(myohassa)
+	var t := aikaraja() - pelaajan_aika()
+	return "Aikaa: %d s" % ceili(t) if t > 0.0 else "Myöhässä: %d s" % ceili(-t)
 
 
 func kaatuneita() -> int:
@@ -109,6 +120,9 @@ func aloita() -> void:
 	loppu = ""
 	kasketty = false
 	ammuttu = false
+	_pelaaja_valmis = false
+	myohassa = 0.0
+	_alku = 0.0
 	_lisa = 0.0
 	_ajo = rng.randf_range(20.0, 50.0) * (1.0 if rng.randf() < 0.5 else -1.0)
 	_arvio = Vector2(rng.randf_range(-ARVIO_SIVU, ARVIO_SIVU), rng.randf_range(-ARVIO_MATKA, ARVIO_MATKA))
@@ -165,10 +179,8 @@ func _valitse() -> void:
 
 
 ## TJ:n ilmoitus: tehtävän alussa sulun koordinaatit, komennon jälkeen korjaus (TUKOM) viime iskemistä uuteen sulkuun.
-## paivitys: laskija on kesken tasotyön, joten korjausneliön suunnastus ja neula säilyvät.
-func ilmoita(paivitys := false) -> void:
+func ilmoita() -> void:
 	_valitse()
-	_odotus_sanottu = false
 	var sr := sulku_sr()
 	var sulku: Vector2 = peli.taso_piste(sr.x, sr.y)
 	Sfx.play("sot_radio", -8.0)
@@ -182,10 +194,9 @@ func ilmoita(paivitys := false) -> void:
 		peli._on_korjaus = false
 		peli._taso_vaihe = peli.NEULA
 		return
-	if not paivitys:
-		peli._neula = peli.taso_piste(peli.ordered_s, peli.range_of(peli.ordered_e, peli.ordered_p))
-		peli._vanha_neula = peli._neula
-		_perusta = _iskemien_keskus() if ammuttu else peli._neula
+	peli._neula = peli.taso_piste(peli.ordered_s, peli.range_of(peli.ordered_e, peli.ordered_p))
+	peli._vanha_neula = peli._neula
+	_perusta = _iskemien_keskus() if ammuttu else peli._neula
 	_suuntaa(sulku)
 	peli._tahystys = peli.koord_ruutuun(sulku)
 	var u: Vector2 = (sulku - peli._tj).normalized()
@@ -193,11 +204,8 @@ func ilmoita(paivitys := false) -> void:
 	peli._korjaus = Vector2(snappedf(ero.dot(Vector2(u.y, -u.x)) / (peli._ot_matka * peli.MIL), 10.0), snappedf(ero.dot(u), 10.0))
 	peli._kohde = peli._tj_siirto(peli._vanha_neula, peli._korjaus.x, peli._korjaus.y)
 	peli._on_korjaus = true
-	if not paivitys:
-		peli._ympyra = snappedf(peli.taso_sivu_matka(peli._vanha_neula - peli._tj).x, 100.0)
-		peli._taso_vaihe = peli.YMPYRA
-	elif peli._taso_vaihe == peli.MITTARI:
-		peli._taso_vaihe = peli.NEULA
+	peli._ympyra = snappedf(peli.taso_sivu_matka(peli._vanha_neula - peli._tj).x, 100.0)
+	peli._taso_vaihe = peli.YMPYRA
 
 
 func _suuntaa(kohde: Vector2) -> void:
@@ -214,75 +222,60 @@ func _iskemien_keskus() -> Vector2:
 	return keski / maxf(1.0, peli._series.size())
 
 
-## Komento alkaa: ryhmä järjestyy uudelleen ja TJ korjaa, jos tehtävässä on jo käsketty.
+## Komento alkaa: ryhmä järjestyy uudelleen, TJ korjaa, jos tehtävässä on jo käsketty, ja sekuntikello lähtee nollasta.
 func komento_alkaa() -> void:
 	jarjesta()
+	_pelaaja_valmis = false
+	myohassa = 0.0
+	_alku = kello
 	if kasketty:
 		ilmoita()
 
 
-## Komento annettu. Ampumatta jääneestä sulusta korjataan käskettyyn pisteeseen nähden.
+## Komento annettu: laskijan osuus on valmis.
 func komento_annettu() -> void:
 	kasketty = true
 	ammuttu = false
+	if peli.laskija:
+		pelaaja_valmis()
 
 
-## Saako sulun ampua nyt. Etuajassa odotetaan (askel kutsuu uudestaan), liian myöhässä TJ antaa uuden sulun.
-func saa_ampua() -> bool:
-	var ero := kello - lahtoaika()
-	if ero > MYOHASSA:
-		myohassa()
-		return false
-	if ero < 0.0:
-		if not _odotus_sanottu:
-			_odotus_sanottu = true
-			peli._say("johtaja", "Valmiina! Odotetaan, että juoksevat sulkuun.", 3.0)
-		return false
+## Laskijan komento tai suuntaajan VALMIS: sekuntikello pysähtyy, ja loppu on miehistön vakioaikaa.
+func pelaaja_valmis() -> void:
+	_pelaajan_aika = kello - _alku
+	myohassa = maxf(0.0, _pelaajan_aika - aikaraja())
+	_pelaaja_valmis = true
+	_miehisto = _miehiston_aika()
+	if myohassa > 0.0:
+		_lisa = minf(30.0, _lisa + LISAAIKA)
+
+
+## Laukaus lähtee heti: ryhmä on siinä, missä sen kuuluu tällä pelaajan ajalla olla.
+func laukaisu() -> void:
+	kello = lahtoaika() + myohassa
+	_liikuta(1000.0, false)
 	ammuttu = true
 	osumat.clear()
 	peli._say("johtaja", "TULTA!", 2.0)
-	return true
-
-
-func myohassa() -> void:
-	_lisa = minf(30.0, _lisa + LISAAIKA)
-	peli._valmis = false
-	peli._fire_wanted = false
-	peli._laying = false
-	peli._queue.clear()
-	peli._queue_tail.clear()
-	peli._pending = []
-	peli._cmd_new = false
-	peli._begin_command()
-	peli._narrate("TJ: Vihollinen ohitti sulun, ei ammuta! Uusi sulku lähempää.", 5.0)
 
 
 func askel(delta: float) -> void:
 	if not peli.phase in ["havainto_info", "kasky", "suuntaus", "ammunta", "cutscene", "havainto"] or peli.target_i >= peli.TARGETS.size():
 		return
 	var kay: bool = peli.phase in ["kasky", "suuntaus", "ammunta"]
-	if kay:
+	var kelaa: bool = _pelaaja_valmis and peli.phase != "ammunta"
+	if kelaa:  # miehistön vakioaika: kello lähtöhetkeen tasaisesti, kesti komennon sanominen kuinka kauan tahansa
+		var maali := lahtoaika() + myohassa
+		kello += maxf(0.0, maali - kello) * minf(1.0, delta / maxf(delta, _miehisto))
+		_miehisto -= delta
+	elif kay:
 		kello += delta
 	if kello > 0.0:
-		_liikuta(delta, kay and fmod(kello, JAKSO) < float(SYOKSY[peli.taso]))
+		_liikuta(delta * (5.0 if kelaa else 1.0), kay and fmod(kello, JAKSO) < float(SYOKSY[peli.taso]))
 	if not peli.phase in ["kasky", "suuntaus"]:
 		return
 	if etaisyys() <= RAJA:
 		paata("läpimurto")
-	elif peli.phase == "kasky" and peli._valmis and peli._fire_wanted:
-		if kello >= lahtoaika():
-			peli._try_fire()
-	elif peli.laskija and not peli._annettu:
-		if kello > lahtoaika() - KOMENTOAIKA:  # komento ei enää ehdi: uusi sulku, jos reitillä on vielä tilaa
-			var vanha := sulku_t
-			_valitse()
-			if sulku_t > vanha + 5.0:
-				_lisa = minf(30.0, _lisa + LISAAIKA)
-				ilmoita(true)
-			else:
-				sulku_t = vanha
-	elif peli.phase == "suuntaus" and kello > lahtoaika() - LOPPUKOMENTO + MYOHASSA:
-		myohassa()
 
 
 ## Elossa olevat kahteen harvaan riviin; harvennut ryhmä tiivistyy keskelle.
@@ -337,6 +330,7 @@ func iskema(at: Vector3) -> void:
 
 ## Iskemien jälkeen: torjuttu, läpimurto, ammukset loppu tai seuraava korjaus.
 func iskemien_jalkeen() -> void:
+	sulut.append([myohassa, float(osumat.min()) if not osumat.is_empty() else INF])
 	if not osumat.is_empty() and float(osumat.min()) <= peli.HIT_R:
 		peli._hit = true
 	if kaatuneita() >= _tarvitaan():
@@ -355,6 +349,7 @@ func iskemien_jalkeen() -> void:
 func paata(miten: String) -> void:
 	loppu = miten
 	peli.phase = "havainto"
+	_pelaaja_valmis = false
 	peli._valmis = false
 	peli._fire_wanted = false
 	peli._laying = false

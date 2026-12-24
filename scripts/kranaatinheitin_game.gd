@@ -3747,6 +3747,8 @@ func report_ready() -> void:
 	_say("suuntaaja", "VALMIS!", 2.0)
 	phase = "kasky"
 	_valmis = true
+	if sulku():
+		_sulku.pelaaja_valmis()
 	if not _queue_tail.is_empty():  # nyt vasta johtaja sanoo lopun: lataa ja huomio, tulta
 		_queue = _queue_tail.duplicate()
 		_queue_tail = []
@@ -3758,8 +3760,8 @@ func report_ready() -> void:
 func _try_fire() -> void:
 	if _done or not _valmis or not _fire_wanted or phase == "ammunta":
 		return
-	if sulku() and not _sulku.saa_ampua():
-		return
+	if sulku():
+		_sulku.laukaisu()
 	phase = "ammunta"
 	_fire_wanted = false
 	_valmis = false
@@ -6491,13 +6493,44 @@ func tietolaatikon_rivit() -> Array:
 		"TJ  %s" % koord_teksti(_tj),
 		"Tähystys  %s, %d m" % [suunta_text(_tahystyssuunta), int(_ot_matka)],
 		"Maali  %s" % koord_teksti(_tahystys),
-		"Vihollinen  %d m, %s" % [int(_sulku.etaisyys()), _sulku.tilanne().to_lower()] if sulku() else "Sääkorjaus  %s" % ("–" if _saa.is_empty() or _taso_vaihe == SAA else saakorj_teksti(_saakorj)),
+		"Vihollinen  %d m" % int(_sulku.etaisyys()) if sulku() else "Sääkorjaus  %s" % ("–" if _saa.is_empty() or _taso_vaihe == SAA else saakorj_teksti(_saakorj)),
 		"Kranaatit: ammuttu %d, jäljellä %d" % [_shots, kranaatteja_jaljella()],
 	]
 
 
 ## Laatikko rasian viereen oikealle, ettei se peitä karttaa eikä sen koordinaatteja.
 const TIETO_LEVEYS := 228.0  # (px, 720p)
+
+
+## Sekuntikello tietolaatikon alla (sulku): osoitin mittaa laskijan aikaa, vihreä sektori on aika, jossa sulku ehtii
+## ajoissa, ja punainen myöhästyminen. Taulu on 60 s kierros.
+func _draw_sekuntikello(c: Vector2, sade: float, k: float) -> void:
+	var font := ThemeDB.fallback_font
+	var aika: float = _sulku.pelaajan_aika()
+	var raja: float = _sulku.aikaraja()
+	var kulma := func(s: float) -> float: return -PI * 0.5 + TAU * s / 60.0
+	var musta := Color(0.1, 0.1, 0.1)
+	_view.draw_rect(Rect2(c + Vector2(-5 * k, -sade - 15 * k), Vector2(10, 12) * k), Color(0.55, 0.55, 0.52))  # nuppi
+	_view.draw_circle(c, sade + 5 * k, Color(0.62, 0.62, 0.59))
+	_view.draw_circle(c, sade, Color(0.97, 0.97, 0.94))
+	var kaari := func(a: float, b: float, vari: Color) -> void:
+		if b - a > 0.05:
+			_view.draw_arc(c, sade * 0.60, kulma.call(a), kulma.call(b), 48, vari, sade * 0.16)
+	kaari.call(0.0, clampf(raja, 0.0, 60.0), Color(0.30, 0.62, 0.30, 0.55))
+	kaari.call(clampf(raja, 0.0, 60.0), clampf(aika, 0.0, 60.0), Color(0.85, 0.15, 0.1, 0.75))
+	for i in 60:
+		var u := Vector2.from_angle(kulma.call(float(i)))
+		_view.draw_line(c + u * sade * 0.96, c + u * sade * (0.84 if i % 5 == 0 else 0.91), musta, (1.6 if i % 5 == 0 else 1.0) * k)
+		if i % 15 == 0:
+			_view.draw_string(font, c + u * sade * 0.74 + Vector2(-10, 4) * k, str(i if i > 0 else 60), HORIZONTAL_ALIGNMENT_CENTER, 20 * k, int(11 * k), musta)
+	_view.draw_string(font, c + Vector2(-sade, sade * 0.40), "%d s" % int(aika), HORIZONTAL_ALIGNMENT_CENTER, sade * 2.0, int(14 * k), musta)
+	var o := Vector2.from_angle(kulma.call(aika))
+	_view.draw_line(c - o * sade * 0.15, c + o * sade * 0.86, Color(0.75, 0.08, 0.05), 2.2 * k, true)
+	_view.draw_circle(c, 3.5 * k, musta)
+	var teksti: String = _sulku.tilanne()
+	var r := Rect2(c + Vector2(-70 * k, sade + 12 * k), Vector2(140, 22) * k)
+	_view.draw_rect(r, Color(1, 1, 1, 0.94) if aika <= raja else Color(0.85, 0.15, 0.1))
+	_view.draw_string(font, r.position + Vector2(0, 16 * k), teksti, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(14 * k), musta if aika <= raja else Color.WHITE)
 
 
 func _draw_tietolaatikko(paperi: Rect2, k: float) -> void:
@@ -6509,6 +6542,8 @@ func _draw_tietolaatikko(paperi: Rect2, k: float) -> void:
 	for i in rivit.size():
 		_view.draw_string(font, r.position + Vector2(8, 18 + i * 16) * k, rivit[i], HORIZONTAL_ALIGNMENT_LEFT, -1,
 			_mahtuva(rivit[i], int(12 * k), r.size.x - 16 * k), Color(0.1, 0.1, 0.1))
+	if sulku():
+		_draw_sekuntikello(Vector2(r.position.x + r.size.x * 0.5, r.end.y + 82 * k), 54 * k, k)
 
 
 ## Tuliasemataso: koordinaattiruudukko (100 m), heitin, neula ja mittari (puoliympyrä heittimen kohdalla, siitä nouseva
