@@ -9,6 +9,10 @@
   Characters ja Universal Animation Library, **CC0** (lisenssit kansiossa `assets/characters/`).
 - Äänet: CC0- ja public domain -äänitteitä OpenGameArtista, Kenneyltä ja Wikimedia Commonsista
   (lähteet: `assets/sounds/LICENSE.md`).
+- Trailerin musiikki (`tools/traileri/musiikki.py`): sävelletty tätä peliä varten, **CC0**. Soitinnäytteet: MuseScore General
+  -soundfont (S. Christian Collins; pohjana Frank Wenin FluidR3), **MIT**.
+- Trailerin puhe (`tools/traileri/puhe.py`): [Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL, vain työkaluna), ääni fi_FI-harri, jonka
+  opetusaineisto on **CC0**. Näytteitä ja äänimallia ei ole repossa.
 - Kosketusnappien kuvat (`assets/kosketus/`): [Kenney](https://kenney.nl) — Mobile Controls 1.0
   ([OpenGameArt](https://opengameart.org/content/onscreen-controls-8-styles)), **CC0** (lisenssi kansiossa).
 - Nuolimerkit ←↑→↓ (`assets/fonts/nuolet.ttf`): [DejaVu Sans](https://dejavu-fonts.github.io) Bold, vain nuolet

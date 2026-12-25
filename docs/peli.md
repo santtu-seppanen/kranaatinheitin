@@ -311,6 +311,20 @@ godot ./ -- --shot=kuva.png --rooli=johtaja --etene --rajahdys    # kuva iskemä
 godot ./ -- --mittaa=5                                          # ruutuaika, piirtokutsut, hahmojen asennonlaskenta
 ```
 
+## Traileri
+
+`tools/traileri/tee_traileri.sh` kuvaa pelistä noin kahden minuutin trailerin (`export/traileri.mp4`, ei gitissä): asemaanmeno,
+laskenta, johtaminen, suuntaus ja tulikomennot (kerran ampukaa, neljä kertaa ampukaa, isku, sulku) vaikutuksineen.
+
+- `kuvaaja.gd` ajaa oikeaa peliä ohjatuin kameroin (`godot ./ -- --traileri=isku`) Godotin videotallennukseen ja tulostaa
+  leikkausmerkit. Lähikuvissa putken suusavua on ohennettu ja lentoaikaa kelattu; muuten kuva on pelistä.
+- `leikkaa.py` sisältää leikkauslistan, tekstit ja puhutut käskyt (`PUHE`): rytmiä, tekstejä ja repliikkejä muutetaan siellä.
+- `puhe.py` puhuu käskyt matalalla miesäänellä (Piper, Harri). Puhekuplia ei näytetä; johtamisen ja suuntauksen repliikkien ajat
+  tulevat pelistä. Yhden sanan käskyt jäävät synteesissä epäselviksi, joten käytetään pidempiä ("Huomio, tulta!").
+- `grafiikat.gd` piirtää tekstit MPK:n verkkosivujen (mpk.fi) ilmeellä: `#2a385f`, `#da7f1d`, `#f0f2f7`, Open Sans, viistot
+  leikkaukset. MPK:n logoa ei käytetä.
+- `musiikki.py` on orkesterisävellys, jonka osat ja iskut osuvat leikkauksiin (soittimet MuseScore Generalin näytteitä).
+
 ## Selainversio
 
 `.github/workflows/pages.yml` vie jokaisesta mainiin viedystä muutoksesta Web-version (`export_presets.cfg`, preset

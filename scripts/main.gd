@@ -210,6 +210,12 @@ func _test_mode() -> void:
 			tt.main = self
 			add_child(tt)
 			return
+		if a.begins_with("--traileri="):  # trailerin kohtaus ohjatuin kameroin (tools/traileri)
+			var k: Node = load("res://tools/traileri/kuvaaja.gd").new()
+			k.main = self
+			k.kohtaus = a.substr(11)
+			add_child(k)
+			return
 		if a.begins_with("--lapipeli="):
 			var t: Node = preload("res://tools/testit/lapipeli.gd").new()
 			t.main = self
