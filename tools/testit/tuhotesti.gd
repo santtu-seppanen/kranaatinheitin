@@ -1,6 +1,6 @@
 extends Node
-## Tuhoutumisen testi: `godot ./ -- --tuhotesti`. Jokainen ajoneuvomalli pysähtyy lähiosumasta (myös korin päästä) mutta ei
-## kaukaisesta, panssari kestää suoran osuman, ja maalialueen puut katkeavat: latva kaatuu maahan ja tynkä jää.
+## Tuhoutumisen testi: `godot ./ -- --tuhotesti`. Ajoneuvo pysähtyy moottoriosumasta, jatkaa perä palaen peräosumasta,
+## räjähtää toisesta ja kestää kaukaisen, panssari kestää suoran osuman, ja maalialueen puut katkeavat: latva kaatuu maahan ja tynkä jää.
 
 const G := preload("res://scripts/kranaatinheitin_game.gd")
 const Korpi := preload("res://scripts/korpi.gd")
@@ -45,11 +45,15 @@ func _liike_ja_puut(peli: Node) -> void:
 	_ok(matka > 200.0, "viholliset liikkuvat (%.0f m)" % matka)
 	var uhri: Node3D = ryhma[0][0]
 	var kaato := {"tyvi": uhri.global_position + Vector3(-3, 0, 0), "karki": uhri.global_position + Vector3(3, 0, 0),
-		"latva": (peli.get("_latvat") as Array)[0], "palo": true}
+		"latva": (peli.get("_latvat") as Array)[0]}
 	(peli.get("_kaadot") as Array).append(kaato)
 	peli.call("_puu_maahan", kaato)
 	_ok(ryhma[0][1], "kaatuva puu kaatoi alle jääneen")
-	_ok((kaato.latva as Node3D).has_meta("palaa"), "bensapalon latva syttyi")
+	_ok((peli.get("_latvat") as Array).any(func(l: Node3D) -> bool: return l.has_meta("palaa")), "katkenneita latvoja syttyi")
+	_ok((peli.get("_puut") as Array).any(func(q: Dictionary) -> bool: return q.has("pysty")), "pystypuita syttyi")
+	_ok((peli.get("_puupalot") as Array).size() <= G.PALAVIA_PUITA, "palavien puiden määrä on rajattu")
+	peli.call("_kaada_lahella", (ryhma[1][0] as Node3D).global_position + Vector3(0.5, 0, 0))
+	_ok(ryhma[1][1] and (ryhma[1][0] as Node3D).has_meta("hajalla"), "suora osuma hajotti piippalakin")
 	peli.set("target_i", 2)
 	var tolpat: Array = (peli.get("_props")[2].palat as Array).filter(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Node).has_meta("tolppa") and not (q as Node).has_meta("rikki"))
 	if not tolpat.is_empty():  # aiempi räjähdys on voinut jo rikkoa ne
@@ -92,8 +96,14 @@ func _hyokkays(peli: Node) -> void:
 	_ok(ohi < 3.6, "ajoneuvot pysyvät tiellä (%.1f m)" % ohi)
 	var kuormuri: Dictionary = vaunut[2][0]
 	_ok((vaunut[0][0].n as Node3D).global_position.distance_to(alku) > 30.0, "panssari eteni")
-	peli.call("_hit_props", (kuormuri.n as Node3D).global_position, 9.0, 0)
-	_ok(kuormuri.rikki, "kuorma-auto pysähtyi osumaan")
+	var auto: Node3D = kuormuri.n
+	var ennen := auto.global_position
+	peli.call("_hit_props", auto.to_global(Vector3(0, 0, -5.0)), 9.0, 0)
+	sulku.kello += 5.0
+	sulku.call("_liikuta", 0.1, true)
+	_ok(kuormuri.has("perapalo") and auto.global_position.distance_to(ennen) > 1.0, "kuorma-auto jatkoi perä tulessa")
+	peli.call("_hit_props", auto.to_global(Vector3(0, 0, 4.5)), 9.0, 0)
+	_ok(kuormuri.rikki and not kuormuri.has("tuhottu"), "kuorma-auto pysähtyi moottoriosumaan")
 	var seisoo: Vector3 = (kuormuri.n as Node3D).global_position
 	sulku.kello += 5.0
 	sulku.call("_liikuta", 0.1, true)
@@ -123,8 +133,13 @@ func _aja() -> void:
 				var ulos := (reuna - car.global_position).normalized()
 				peli.call("_hit_props", reuna + ulos * 12.0, 9.0, 0)
 				_ok(not aj.rikki, "%s ehjä 12 m:n päässä osuneesta" % malli)
-				peli.call("_hit_props", reuna + ulos * 4.0, 9.0, 0)
-				_ok(aj.rikki and int(aj.get("jalkia", 0)) > 0, "%s vaurioitui (%s)" % [malli, "pääty" if paa else "kylki"])
+				var keula: bool = not paa  # +Z on perä, kyljestä osuma etupyörän kohdalle
+				var kohta: Vector3 = reuna + ulos * 4.0 if paa else car.to_global(Vector3(ab.end.x + 3.0, 0, ab.position.z + 0.5))
+				peli.call("_hit_props", kohta, 9.0, 0)
+				_ok(int(aj.get("jalkia", 0)) > 0 and aj.rikki == keula and aj.has("moottorisavu" if keula else "perapalo") and not aj.has("tuhottu"),
+					"%s: %s" % [malli, "moottori hajosi ja auto pysähtyi" if keula else "perä syttyi, auto kulkee"])
+				peli.call("_hit_props", kohta, 9.0, 0)
+				_ok(aj.has("tuhottu") and aj.rikki, "%s räjähti toisesta osumasta" % malli)
 				hylyt.append([malli, aj])
 		await get_tree().create_timer(1.0).timeout
 		for hy: Array in hylyt:

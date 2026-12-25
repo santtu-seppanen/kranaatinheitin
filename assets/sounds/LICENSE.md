@@ -30,6 +30,8 @@
 - krh_valuu_0–2.wav (kranaatti valuu putkeen), krh_lahto_0–2.wav (kranaatin lähtö), krh_rajahdys_0–2.wav (räjähdys läheltä) ja krh_kaukaa_0–2.wav (räjähdys
   kaukaa): syntetisoitu tätä peliä varten (`tools/aanet/syntetisoi_krh.py`: paineisku, paukahdus, putken soinnahdus,
   jyrähdys ja metsän kaiku), CC0.
+- rajahdys_0–2.wav (ajoneuvon räjähdys): laskettu [Normipäivä](https://github.com/santtu-seppanen/normipaiva-vaala)-peliin
+  (`tools/aanet/rakenna_rajahdys.py` siellä), sama tekijä, CC0.
 - sot_naksu, sot_kolahdus, sot_pilli, sot_radio, sot_virveli ja sot_tappio (sotilaalliset käyttöliittymä- ja
   tunnelmaäänet: napsahdus, kranaatin kolahdus, pilli, radion rasahdus, virvelirumpu, rummunlyönnit): syntetisoitu
   tätä peliä varten (`tools/aanet/syntetisoi_krh.py`), CC0.

@@ -10,7 +10,7 @@
    harjoituksen virheet tulevat pelaajan omista komennoista ja suuntauksesta.
 3. **Asemaanajo.** Alkuvalikossa tuliasema on tyhjä, ja ryhmä juoksee sinne vasta, kun harjoituksen johtaja käskee
    asemaan. Heittimen johtaja vie pelkän kiinnityspisteseipään etumaastoon, siirtyy seiväs kädessä sivuttain oikeaan
-   kohtaan ja iskee sen maahan. Samalla apusuuntaaja (panostaja) tuo vastimen ja lyö sen paikalleen, suuntaaja tuo
+   kohtaan ja iskee sen maahan. Samalla apusuuntaaja tuo vastimen ja lyö sen paikalleen, suuntaaja tuo
    tuen, asettaa sen ja antaa apusuuntaajalle, ja lataaja tuo putken, joka asetetaan vastimeen ja kiinnitetään
    tukeen. Lopuksi johtaja tulee poteroon ja kuplat tasataan. Kiinnityspisteen laatta ja apukeppi tulevat näkyviin
    tulitehtävän alkaessa ja suuntain ensimmäisessä suuntauksessa. Kestää noin 17 s; Enter ohittaa
@@ -37,8 +37,10 @@
    juoksemaan hautaa pitkin poispäin, joten tehoammunnan on tultava nopeasti. Maalialueiden ympärillä kasvaa kuusikko
    noin 170 m:n säteellä; näkölinja heittimelle on auki, ja tulenjohtajan sivulinjoilla on vain taimikkoa. Jokaisella maalialueella
    on sotilasajoneuvo (paketti-, maasto-, henkilö- tai kuorma-auto). Lähelle osunut kranaatti vaurioittaa ne
-   osuman puolelta (reikiä, irtopaloja, joskus pyörä) ja voi jättää auton moottori savuten paikalleen.
-   Puut katkeavat keskeltä, kun kranaatti tai bensaräjähdys osuu lähelle: latva kaatuu iskemästä poispäin ja tynkä jää.
+   osuman puolelta (reikiä, irtopaloja, joskus pyörä). Moottoriosuma
+   pysäyttää auton savuamaan, peräosuma sytyttää perän mutta auto jatkaa matkaansa, ja seuraava osuma räjäyttää sen.
+   Suora osuma hajottaa myös vihollishahmon.
+   Puut katkeavat keskeltä, kun kranaatti tai bensaräjähdys osuu lähelle: latva kaatuu iskemästä poispäin ja tynkä jää. Osa puista syttyy palamaan.
    Kaatuva puu kaataa alle jäävät viholliset ja sytyttää bensatynnyrit.
    Kranaatti valuu putkeen ("suuih") ja lähtee ("pum"); räjähdys kuuluu läheltä, kun kamera seuraa kranaattia, ja
    heittimelle viiveellä (ääni kulkee noin 340 m/s); kuulosuojaimet vaimentavat. Puhesynteesi käyttää suomenkielistä
@@ -153,8 +155,8 @@ ryhmät 1 ja 3 tekevät. Kunkin ryhmän laukaus lähtee satunnaisella viiveellä
 Sulku on koordinaattimenetelmän tulimuoto (ks. Tulimuodot). Vihollisryhmä (12 hahmoa) nousee juoksuhaudoista ja juoksee syöksyin kohti heitintä (`scripts/sulku.gd`). Komennot kulkevat
 kuten muissakin koordinaattimenetelmän tehtävissä, ja joukkueena kaikki kolme ryhmää ampuvat sulun. Ero on ajassa:
 
-- **Ennakko.** TJ johtaa tulen reitin pisteeseen, johon ryhmä ehtii ennakkoajan kuluttua (laskijalla 45 s, vaikealla 38 s;
-  suuntaajalla 60 ja 52 s). Ensin tulevat sulun koordinaatit, sitten korjaukset (TUKOM) edellisen sulun iskemistä
+- **Ennakko.** TJ johtaa tulen reitin pisteeseen, johon ryhmä ehtii ennakkoajan kuluttua (laskijalla 49 s, vaikealla 42 s;
+  suuntaajalla 64 ja 56 s). Ensin tulevat sulun koordinaatit, sitten korjaukset (TUKOM) edellisen sulun iskemistä
   seuraavaan ennakkopisteeseen. Tilanneruutu näyttää ryhmän etäisyyden ja jäljellä olevan ajan.
 - **Sekuntikello.** Vain pelaajan aika ratkaisee. Kello lähtee TJ:n ilmoituksesta ja pysähtyy laskijan komentoon
   (suuntaajalla VALMIIseen). Laskijalla se on tason vieressä: vihreä sektori on aika, jossa sulku ehtii ajoissa.
@@ -176,7 +178,7 @@ aikana. Vaikealla syöksyt ovat pidempiä. Sääsanomaa ei ole. Luvut ovat pelin
 Iskussa ja sulussa jalkaväen mukana on kaksi panssarivaunua ja kuorma-auto (`scripts/vaunut.gd`). Iskussa ne ovat
 ryhmittyneinä maalialueella, sulussa panssarit ajavat hyökkäystietä ja jalkaväki etenee metsässä sen kummallakin puolella: toinen vaunu hieman
 edellä, toinen rinnalla sivustaa suojaamassa ja kuorma-auto perässä. Tielle jääneet hylyt kierretään. Lähiosuma
-vaurioittaa kuorma-auton, mutta kevyt heitin ei tee panssarille juuri mitään: sirpaleet kilisevät kyljestä ja suora
+pysäyttää kuorma-auton (moottori) tai sytyttää sen perän (auto jatkaa), ja toinen räjäyttää sen, mutta kevyt heitin ei tee panssarille juuri mitään: sirpaleet kilisevät kyljestä ja suora
 osuma jättää jäljen. Ajoneuvot eivät vaikuta pisteisiin eivätkä siihen, milloin hyökkäys on torjuttu.
 
 ### Kranaatin lento

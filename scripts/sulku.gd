@@ -20,7 +20,7 @@ const LISAMIEHET := 6  # maalin kuuden vakiohahmon lisäksi
 const JUOKSU := 3.3  # m/s
 const JAKSO := 7.0  # syöksy ja suojautuminen yhteensä (s)
 const SYOKSY := {"tutustuminen": 3.0, "vaikea": 4.5}  # juoksun osuus jaksosta (s)
-const ENNAKKO := {"laskija": {"tutustuminen": 45.0, "vaikea": 38.0}, "suuntaaja": {"tutustuminen": 60.0, "vaikea": 52.0}}
+const ENNAKKO := {"laskija": {"tutustuminen": 49.0, "vaikea": 42.0}, "suuntaaja": {"tutustuminen": 64.0, "vaikea": 56.0}}
 const KOMENTOAIKA := 9.0  # laskijan komennosta VALMIIseen (s)
 const LOPPUKOMENTO := 6.0  # suuntaajan VALMIISTA laukaisuun (s)
 const LISAAIKA := 10.0  # myöhästymisen jälkeen TJ antaa pidemmän ennakon
@@ -94,7 +94,7 @@ func _lento(t: float) -> float:
 ## Sarjan ensimmäinen lataus alkaa tästä, jotta keskimmäinen kranaatti putoaa hetkellä sulku_t.
 func lahtoaika() -> float:
 	var n: int = maxi(1, mini(N, peli.kranaatteja_jaljella()))
-	return sulku_t - (1.8 + peli.VALUU + _lento(sulku_t) + (n - 1) * peli.LATAUS_VALI * 0.5)
+	return sulku_t - (peli.PAASTO + peli.VALUU + _lento(sulku_t) + (n - 1) * peli.LATAUS_VALI * 0.5)
 
 
 ## Miehistön vakioaika pelaajan suorituksen jälkeen (s).

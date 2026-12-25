@@ -38,7 +38,7 @@ Tavoite on simulaattori, joten pelkistetyt primitiivit on korvattu tekstuureilla
 - **Valo**: AgX-sävytys, pilvitaivas ja aurinko takaoikealta (`AURINKO`). Sen ja aseman välissä ei kasva puita, ettei
   ryhmä jää metsän varjoon. Forward+-renderöijällä ja laadulla keski tai korkea lisäksi kontaktivarjot (SSAO), hehku ja
   lähimetsän varjot 90 m:iin; selaimessa varjot ulottuvat 40 m:iin eikä puilla ole varjoja.
-- **Iskemä**: tuli näkyy alle 0,4 s, ja pääosassa ovat tumma multapatsas ja savu.
+- **Iskemä**: tulipallo palaa noin sekunnin, minkä jälkeen pääosassa ovat tumma multapatsas ja savu.
 
 ## Maastopuvun piirto
 
@@ -139,10 +139,21 @@ Käynnistyksen rakennusvaiheet saa näkyviin diagnostiikka-ajossa (`LATAUS`-rivi
 - `B.merge` kokoaa indeksoidut taulukot suoraan (ei SurfaceToolia kärki kerrallaan). Kuopan ja maalien ~35 ms on
   ensimmäisen verteksivärimateriaalin sävyttimen käännös, ei yhdistämistä.
 
+## Heittimen putki
+
+Putki on ontto (`_avoin_lierio`, `_putken_sisus`): suun reuna, sisäpinta tummuu mustaksi alaspäin ja kranaatti uppoaa siihen.
+Lataajan kypärä ei saa osua putkeen: kun kranaatti ei ole käsissä, hän nojaa pois suulta (`LATAAJAN_NOJA`).
+
+**Miehistö.** Suuntaaja on heittimen vasemmalla puolella, lataaja ja apusuuntaaja oikealla ja panostaja (`ammusmies`) heidän takanaan
+laatikkopinon luona. Panostaja pitää käsiään seuraavassa kranaatissa, nostaa sen ja ojentaa apusuuntaajan ja lataajan välistä;
+lataaja vie sen suulle (`_ojenna_kranaatti`, ajat vakioissa `OJENNETTU`…`SUUSSA`). Sama ote (`_kranaattiote`) on molemmilla.
+Kierto kestää 4,2 s (`LATAUS_VALI`), ja lataaja päästää kranaatin 3,8 s:n kohdalla (`PAASTO`). Apusuuntaaja pitää tukea ja putkea ja painuu taaksepäin laukauksen ajaksi.
+
 ## Räjähdys ja viholliset
 
-- Räjähdys (`_explosion`): välähdys, nouseva oranssi tulipallo ja tulipatsas tummine ytimineen, multapatsas,
-  pölyrengas, kipinät, sirpaleet ja paksut tummanharmaat savupilvet, jotka ajautuvat tuulen (`_tuuli`) mukana.
+- Räjähdys (`_explosion`): tulipallo, musta savu, kipinät ja pölyrengas ovat Normipäivä-pelin lennokintorjunnasta
+  (`scripts/rajahdys.gd`, CPUParticles3D), ja niiden päälle tulevat multapatsas, sirpaleet ja vaalea savupylväs. Savu ajautuu
+  tuulen (`_tuuli`) mukana. Sama räjähdys on bensaroihussa ja ajoneuvon tuhossa. Materiaalit ovat jaettuja ja esilämmitettyjä.
 - Vihollishahmo (`_build_jokko`, ks. Realistinen ulkoasu). Liike
   `_step_viholliset`: kävely juoksuhaudan pätkää pitkin (`korpi.gd MAALIN_HAUDAT`), vain ammuttavan ja seuraavan maalin
   hahmot. Puut, pensaat ja kivet pidetään poissa haudoista.
@@ -191,7 +202,10 @@ rekisterikilven mustaksi valkoisin kirjaimin — siviilikilven sinistä EU-kaist
 Yli 15 m pitkä kuorma-auto siirretään kauemmas ryhmästä, ettei kori jää hahmomaalien päälle. Malli yhdistää
 osansa yhdeksi verkoksi, joten auto on yksi piirtokutsu. Vaurio (`_osu_ajoneuvoon`) syntyy, kun iskemä on
 lähellä korin laatikkoa (ei keskipistettä, joten myös kuorma-auton pää kelpaa): reiät osuvat verkon pintaan osuman
-puolelle, paloja ja joskus pyörä irtoaa, ja läheltä osunut jättää moottorin savuamaan. Kori ei mustu eikä räjähdä.
+puolelle, paloja ja joskus pyörä irtoaa, ja läheltä keulaan osunut hajottaa moottorin: auto pysähtyy ja alkaa
+savuta (`_hajota_moottori`). Perään osunut sytyttää perän, mutta auto jatkaa matkaansa. Seuraava osuma pysähtyneeseen autoon
+tai palavaan perään tuhoaa sen (`_tuhoa_ajoneuvo`) kuten Normipäivän lennokin: kaksoisräjähdys, nokeentunut
+kori, lentäviä paloja, vieriviä pyöriä ja 90 s palava hylky. Tuho on vain näkyvä eikä kaada hahmoja.
 Panssari saa vain kipinät ja suorasta osumasta jäljen. Siviiliautojen kyljissä olleet mainoskyltit on poistettu tuodusta tiedostosta.
 
 **Maaston yksityiskohdat** (`_build_yksityiskohdat`): heinätuppaat, kanerva, pensaat, kivet, kannot, kaatuneet
@@ -203,7 +217,10 @@ kohdaltaan. Maaston verkon rivit ovat maalien kohdalla 11 m:n välein, jotta mat
 maalikameran näkölinjalla). Ne ovat samoissa MultiMesheissä kuin muu metsä. Iskemä (`_katko_puut`, säde `PUU_R`)
 piilottaa puun osat ja tekee tilalle tyngän ja kaatuvan latvan (`_katkaise`), kumpikin yhdeksi verkoksi yhdistettynä.
 Maahan osuva latva (`_puu_maahan`) kaataa alle jäävät hahmot, sytyttää bensatynnyrin ja painaa ajoneuvon katon;
-bensapalossa katkennut latva jää palamaan.
+osa katkenneista latvoista ja katkeamissäteen viereisistä pystypuista syttyy (`_sytyta_puu`, enintään `PALAVIA_PUITA` yhtä
+aikaa), palaa 20–35 s ja hiiltyy. Pystypuu vaihdetaan MultiMeshistä omiksi solmuiksi vasta syttyessään.
+
+**Suora osuma hahmomaaliin** (`_hajota_hahmo`, `SUORA_HAHMOON`) hajottaa sen varusteiksi ja kankaan paloiksi; kauempana hahmo kaatuu.
 Testi: `godot --headless ./ -- --tuhotesti`.
 
 **Räjähdys ja savupilvi.** Iskemä mallinnetaan oikean kranaatin iskemän mukaan: matala ja leveä tulipallo maan

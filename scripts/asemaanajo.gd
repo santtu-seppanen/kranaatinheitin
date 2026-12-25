@@ -2,8 +2,8 @@ extends Node
 ## Asemaanajo pelin alussa: harjoituksen johtaja käskee ryhmän asemaan. Alkuvalikossa poterossa ei ole ketään, ja
 ## ryhmä juoksee sinne vasta nyt. Kaksi asiaa tapahtuu yhtä aikaa. Heittimen johtaja vie pelkän kiinnityspisteseipään
 ## etumaastoon, siirtyy seiväs kädessä sivuttain oikeaan kohtaan ja iskee sen maahan. Samalla poteroon juoksevat
-## vuorollaan 1) apusuuntaaja (panostaja) vastimen kanssa ja lyö sen paikalleen, 2) suuntaaja tuen kanssa, asettaa sen
-## ja antaa apusuuntaajalle, 3) lataaja putken kanssa: putki vastimeen ja kiinni tukeen. Kiinnityspisteen laatta ja
+## vuorollaan 1) apusuuntaaja vastimen kanssa ja lyö sen paikalleen, 2) suuntaaja tuen kanssa, asettaa sen
+## ja antaa apusuuntaajalle, 3) lataaja putken kanssa: putki vastimeen ja kiinni tukeen, 4) panostaja kranaattilaatikoiden luo. Kiinnityspisteen laatta ja
 ## apukeppi tulevat näkyviin vasta, kun tulitehtävä alkaa (peli: _start_target), suuntain ensimmäisessä suuntauksessa.
 
 const B := preload("res://scripts/build.gd")
@@ -13,12 +13,14 @@ const SIVUUN := 1.8  # johtaja tulee seipään kanssa ensin näin paljon sivuun 
 const SIIRROT := [[5.0, 6.4, SIVUUN, SIVUUN], [6.4, 8.6, SIVUUN, 0.45], [8.6, 10.0, 0.45, 0.45], [10.0, 11.2, 0.45, 0.0]]
 const SEIVASISKUT := [12.0, 12.7, 13.4]  # seiväs isketään maahan
 const SEIVAS_IRTI := 0.3  # kannettaessa seipään kärki on näin korkealla (m)
-const APU := "ammusmies"
+const APU := "apusuuntaaja"
 ## Reitit: rooli -> [[alku, loppu, mistä, mihin], ...]. Ennen ensimmäistä pätkää hahmo odottaa poteron takana.
 const REITIT := {
-	"ammusmies": [[0.8, 2.3, Vector3(0.1, 0, 6.4), Vector3(0.0, 0, 3.0)], [2.3, 3.2, Vector3(0.0, 0, 3.0), Vector3(0.0, 0, 0.62)],
+	"apusuuntaaja": [[0.8, 2.3, Vector3(0.1, 0, 6.4), Vector3(0.0, 0, 3.0)], [2.3, 3.2, Vector3(0.0, 0, 3.0), Vector3(0.0, 0, 0.62)],
 		[5.5, 6.0, Vector3(0.0, 0, 0.62), Vector3(0.8, 0, 0.0)], [6.0, 6.6, Vector3(0.8, 0, 0.0), Vector3(0.48, 0, -1.02)],
-		[13.4, 14.2, Vector3(0.48, 0, -1.02), Vector3(1.1, 0, -0.2)], [14.2, 14.9, Vector3(1.1, 0, -0.2), Vector3(1.05, 0, 0.75)]],
+		[13.4, 14.2, Vector3(0.48, 0, -1.02), Vector3(1.1, 0, -0.2)], [14.2, 14.9, Vector3(1.1, 0, -0.2), Vector3(0.64, 0, 0.16)]],
+	"ammusmies": [[9.4, 11.0, Vector3(1.0, 0, 6.8), Vector3(0.5, 0, 3.0)], [11.0, 12.1, Vector3(0.5, 0, 3.0), Vector3(0.98, 0, 0.6)],
+		[12.1, 12.6, Vector3(0.98, 0, 0.6), Vector3(1.38, 0, -0.08)]],
 	"suuntaaja": [[4.4, 5.8, Vector3(-0.9, 0, 6.6), Vector3(-0.3, 0, 3.0)], [5.8, 7.0, Vector3(-0.3, 0, 3.0), Vector3(-0.72, 0, -0.85)],
 		[8.3, 9.0, Vector3(-0.72, 0, -0.85), Vector3(-0.62, 0, -0.24)]],
 	"lataaja": [[7.4, 8.9, Vector3(1.0, 0, 6.8), Vector3(0.3, 0, 3.0)], [8.9, 10.2, Vector3(0.3, 0, 3.0), Vector3(0.58, 0, 0.25)],

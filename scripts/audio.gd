@@ -11,6 +11,7 @@ const FILES := {
 	"krh_valuu": ["krh_valuu_0.wav", "krh_valuu_1.wav", "krh_valuu_2.wav"],
 	"krh_lahto": ["krh_lahto_0.wav", "krh_lahto_1.wav", "krh_lahto_2.wav"],
 	"krh_rajahdys": ["krh_rajahdys_0.wav", "krh_rajahdys_1.wav", "krh_rajahdys_2.wav"],
+	"rajahdys": ["rajahdys_0.wav", "rajahdys_1.wav", "rajahdys_2.wav"],
 	"krh_kaukaa": ["krh_kaukaa_0.wav", "krh_kaukaa_1.wav", "krh_kaukaa_2.wav"],
 	"punch_heavy": ["punch_heavy_0.ogg", "punch_heavy_1.ogg", "punch_heavy_2.ogg", "punch_heavy_3.ogg", "punch_heavy_4.ogg"],
 	"rattle": ["rattle_0.ogg", "rattle_1.ogg", "rattle_2.ogg", "rattle_3.ogg", "rattle_4.ogg"],
