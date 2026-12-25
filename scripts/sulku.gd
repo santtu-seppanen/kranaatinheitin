@@ -22,7 +22,7 @@ const JAKSO := 7.0  # syöksy ja suojautuminen yhteensä (s)
 const SYOKSY := {"tutustuminen": 3.0, "vaikea": 4.5}  # juoksun osuus jaksosta (s)
 const ENNAKKO := {"laskija": {"tutustuminen": 49.0, "vaikea": 42.0}, "suuntaaja": {"tutustuminen": 64.0, "vaikea": 56.0}}
 const KOMENTOAIKA := 9.0  # laskijan komennosta VALMIIseen (s)
-const LOPPUKOMENTO := 6.0  # suuntaajan VALMIISTA laukaisuun (s)
+const LOPPUKOMENTO := 4.6  # suuntaajan VALMIISTA laukaisuun (s)
 const LISAAIKA := 10.0  # myöhästymisen jälkeen TJ antaa pidemmän ennakon
 # Panssarit pysyvät metsässä tiellä ja jalkaväki sen kummallakin puolella: toinen vaunu hieman edellä, toinen rinnalla
 # sivustaa suojaamassa, panssaroimaton kuorma-auto perässä. Malli ja paikka ryhmän keskustasta tietä pitkin (m, + edellä).
@@ -358,7 +358,6 @@ func laukaisu() -> void:
 	_liikuta(1000.0, false)
 	ammuttu = true
 	osumat.clear()
-	peli._say("johtaja", "TULTA!", 2.0)
 
 
 func askel(delta: float) -> void:

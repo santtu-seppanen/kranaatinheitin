@@ -7,7 +7,7 @@ extends CanvasLayer
 ## palloa) ja apukeppi; kranaatit harjoituskranaatteja. Hahmot Looks.make-hahmoja M91-tyylisessä maastopuvussa.
 ## Kulku: varustus -> roolin valinta (heittimenjohtaja tai suuntaaja) -> pystytys -> kolme maalia (haarukointi, toinen suunta,
 ## kiireellinen) -> tulos. Tulikomento: TULIKOMENTOJA – ensimmäinen N (panos) – sivu sanoin (kaksikymmentäyksi-kaksi-kolme) – koro sanoin – N KERTAA
-## LATAA – HUOMIO, TULTA. Suuntaaja toistaa suunnan ja koron, ammusmies panoksen ja polvillaan oleva lataaja latauksen
+## LATAA, ja kun kranaatti on suulla, HUOMIO – TULTA. Suuntaaja toistaa suunnan ja koron, ammusmies panoksen ja polvillaan oleva lataaja latauksen
 ## ("Lataan kaksi kertaa nollannella"); NPC:t toistavat joskus väärin (korjaus: sama komento uudelleen). Suuntaaja suuntaa kollimaattorilla: risti ja
 ## apukeppi yhtä kaukana laatan keskustasta (sight_picture). Jokaisen sarjan (1–3 laukausta) jälkeen cutscene maaliin:
 ## osumat yksi kerrallaan, kaatuneet hahmot ja suuntauksen tarkkuus.
@@ -2550,6 +2550,7 @@ func _pose_hands() -> void:
 			var cw := _heitin.to_global(c) + face * 0.008  # kiekon pinta
 			_hand(sj, lr, cw, -face, 1.0 if lr == "_r" else -1.0, Vector3.UP)
 	if not asemaan:
+		_suojautuminen(get_process_delta_time())
 		_ojenna_kranaatti(get_process_delta_time())
 		_apusuuntaajan_kadet()
 	var jo: Node3D = _people.get("johtaja")
@@ -2557,6 +2558,10 @@ func _pose_hands() -> void:
 		jo = null
 	if jo != null and jo.has_meta("kiikari"):
 		var bino: Node3D = jo.get_meta("kiikari")
+		if phase == "ammunta" or _merkki != "":
+			_johtajan_merkki(jo, bino, get_process_delta_time())
+			return
+		_merkki_kulma = 0.0
 		var at: Vector3 = jo.bone_position("Head") + BINO_AT
 		bino.position = at
 		for lr in ["_r", "_l"]:
@@ -2573,24 +2578,33 @@ const PANOSTAJA_IRTI := 1.6
 const SUULLA := 2.5  # kranaatti putken suun yläpuolella
 const SUUSSA := 3.0  # pyrstö suun sisällä
 const PAASTO := 3.8
-const LUOVUTUS := Vector3(0.7, 1.14, 0.3)  # kranaatin rungon keskikohta luovutuksessa: panostajan ja lataajan välissä
+const LUOVUTUS := Vector3(0.68, 0.9, 0.4)  # kranaatin rungon keskikohta luovutuksessa: panostajan ja lataajan välissä
 const SUUN_YLLA := 0.13  # kranaatti tuodaan suulle näin paljon ylempää: pyrstö mahtuu reunan yli
 const PANOSTAJA_OJENTAA := 0.15  # panostajan suunta luovutuksessa (rotation.y, kohti lataajaa); laatikolla SPOTS.ammusmies
 const PANOSTAJAN_ASKEL := Vector3(-0.03, 0, -0.18)  # panostaja astuu lataajaa kohti
-const LATAAJA_SUULLA := 0.47  # lataaja seisoo suulle vietäessä näin kaukana kranaatista (m): molemmat kädet yltävät
-const APU_NOJA := -0.15  # apusuuntaaja nojaa jalalle ja suoristuu laukauksen ajaksi
-const LATAAJAN_NOJA := 0.12  # rad taaksepäin (pois suulta)
+const LATAAJA_SUULLA := 0.44  # lataaja on suulle vietäessä polvillaan näin paljon putken oikealla puolella (m)
+const LATAAJA_EDESSA := -0.38  # ei tätä edemmäs (z heittimen avaruudessa): tuen oikea jalka on siinä
+## Kumarrus (rad), jolla kypärä jää laukauksessa selvästi suun alapuolelle myös matalimmalla putkella (suu 0,92 m).
+const SUOJA_KUMARRUS := {"lataaja": 0.7, "johtaja": 0.65, "suuntaaja": 0.28, "apusuuntaaja": 0.28, "ammusmies": 0.28}
+const APU_NOJA := -0.15  # apusuuntaaja nojaa jalalle
 const OTTEEN_AIKA := 0.3  # s levosta otteeseen
 var _ojennus_t := INF
 var _ojennus_alku := Transform3D()  # kranaatin paikka laatikolla
 var _ote_irti := false  # kranaatti päästetty valumaan
-var _lataajan_asento := "polvi"  # "polvi", "seisoo" (ottaa ja pudottaa kranaatin) tai "kyykky" (siirtää jalkoja)
+var _laukaus_t := INF  # s edellisestä laukauksesta
+var _suoja := 0.0  # 1 = miehistö on kumartunut suun alapuolelle
+var _lataajan_kumarrus := 0.0
+## Johtajan käsimerkki: "" = kiikari, "sivu" = LATAA, "ylos" = HUOMIO (kranaatti on suulla), "alas" = TULTA.
+var _merkki := ""
+var _johtajan_kumarrus := 0.0
+var _merkki_kulma := 0.0  # oikea käsi hartian tasosta (rad, + ylös)
+var _merkki_seuraavaan := false  # seuraava laukaus ammutaan johtajan merkistä, sarjan muut niin nopeasti kuin ehtii
+var _johtajan_polvi_t := -1.0  # s polvistumisesta; alle 0 = seisoo
+var _lataajan_asento := "polvi"  # "polvi" tai "kyykky" (siirtää jalkoja); lataaja ei seiso heittimellä koskaan
 var _lataajan_asento_t := 0.0
 var _lataajan_kadet := ""  # "polvi", "kranaatti" tai "jalka"
 var _lataajan_kadet_t := 0.0
 var _lataajan_lepo := {}  # ranteet hahmon avaruudessa otteen vaihtuessa
-var _lataajan_noja := 0.0
-var _apu_noja := 0.0  # 1 = apusuuntaaja on suoristunut, kun kranaatti on putkessa
 ## rooli -> {"w": 0 = lepo, 1 = kädet kranaatissa, "kohta": kranaatin asento otteessa, "lepo": ranteet hahmon avaruudessa}
 var _kranaattiotteet := {}
 
@@ -2646,11 +2660,11 @@ func _ojenna_kranaatti(delta: float) -> void:
 	# Panostaja: kädet seuraavassa kranaatissa, kunnes se ojennetaan.
 	var ojentaa := ilmassa and _ojennus_t < PANOSTAJA_IRTI
 	var pn: Node3D = _people.ammusmies
-	# Hän nousee seisomaan ja kääntyy lataajaan päin (kumartuneina kypärät osuisivat yhteen).
+	# Hän kääntyy lataajaan päin kyykyssä: kukaan ei nouse seisomaan heittimellä.
 	var ojennus := smoothstep(0.0, OJENNETTU, _ojennus_t) * (1.0 - smoothstep(PANOSTAJA_IRTI, SUULLA, _ojennus_t))
 	pn.rotation.y = lerpf(SPOTS.ammusmies[1], PANOSTAJA_OJENTAA, ojennus)
 	pn.position = SPOTS.ammusmies[0] + PANOSTAJAN_ASKEL * ojennus
-	pn.play("Idle" if ojentaa and _ojennus_t > 0.3 else _idle_anim("ammusmies"), 0.4)
+	pn.play(_idle_anim("ammusmies"), 0.4)
 	_kranaattiote("ammusmies", ojentaa or _poydan_kranaatit.any(func(q: Node3D) -> bool: return q.visible),
 		_held.global_transform if ojentaa else _seuraava_kranaatti(), INF if ojentaa else 5.0)
 
@@ -2732,29 +2746,37 @@ func _jalan_kohta(i: int, u: float) -> Vector3:
 	return _heitin.to_global((j[0] as Vector3).lerp(j[1 + i], u))
 
 
-## Lataaja odottaa polvillaan kädet polvella, nousee ottamaan kranaatin panostajalta, vie sen suulle molemmin käsin,
-## päästää ja painuu takaisin polvilleen pois suulta. Jalkoja siirrettäessä hän kyykistyy oikealle jalalle.
+## Lataaja on heittimellä koko ajan polvillaan. Hän ottaa kranaatin panostajalta, pitää sitä suulla molemmin käsin kasvojensa
+## korkeudella, päästää, vetää kädet alas ja kumartuu poispäin suun alapuolelle. Jalkoja siirrettäessä hän kyykistyy
+## oikealle jalalle.
 func _lataaja_toimii(delta: float, kranaatti: Transform3D, ilmassa: bool) -> void:
 	var ch: Node3D = _people.lataaja
 	var jalka := _jalkaote > 0.0 and not ilmassa
-	_lataaja_asentoon("seisoo" if ilmassa and _ojennus_t > 0.1 else "kyykky" if jalka and _jalat_siirtyy else "polvi", delta)
+	_lataaja_asentoon("kyykky" if jalka and _jalat_siirtyy else "polvi", delta)
 	var paikka := _paikka("lataaja")
 	var suu := _suulla(0.0) * Vector3(0, 0.27, 0)
-	var putkelle := atan2(paikka.x - suu.x, paikka.z - suu.z) if ilmassa else SPOTS.lataaja[1] + _jalkojen_kulma()
-	var ottaa := atan2(paikka.x - LUOVUTUS.x, paikka.z - LUOVUTUS.z)
-	var kaanto := smoothstep(0.0, OJENNETTU, _ojennus_t) * (1.0 - smoothstep(PANOSTAJA_IRTI, SUULLA, _ojennus_t)) if ilmassa else 0.0
-	ch.rotation.y = lerp_angle(ch.rotation.y, putkelle + wrapf(ottaa - putkelle, 0.0, TAU) * kaanto, 1.0 - exp(-14.0 * delta))
-	# Hän astuu ottamaan kranaatin ja sen kanssa suun viereen (ei tuen oikean jalan päälle).
-	if ilmassa and _ojennus_t > PANOSTAJA_IRTI:
-		paikka = Vector3(suu.x, 0, suu.z) + _heitin.global_basis.x * LATAAJA_SUULLA + _heitin.global_basis.z * 0.12
-	elif ilmassa:
-		paikka = Vector3(LUOVUTUS.x - 0.08, 0, LUOVUTUS.z - 0.5)
+	var suunta: float = SPOTS.lataaja[1] + _jalkojen_kulma()
+	var kumarrus := 0.0
+	if ilmassa and _ojennus_t > PANOSTAJA_IRTI:  # suulla
+		var p := _heitin.to_local(suu)
+		paikka = _heitin.to_global(Vector3(LATAAJA_SUULLA, 0, maxf(p.z + 0.12, LATAAJA_EDESSA)))
+		var kohti := kranaatti * Vector3(0, 0.27, 0) if ilmassa else suu  # kranaatti pysyy hänen edessään koko käännöksen
+		suunta = atan2(ch.position.x - kohti.x, ch.position.z - kohti.z)
+		kumarrus = clampf((Vector2(paikka.x - suu.x, paikka.z - suu.z).length() - 0.5) * 2.0 - 0.45, -0.45, 0.3)  # selkä pystyssä, jotta pää ei ole käsivarsien tiellä
+	elif ilmassa or _suoja > 0.0:  # panostajaan päin eli pois putkelta: tästä otetaan kranaatti ja tässä suojaudutaan
+		paikka = Vector3(LUOVUTUS.x - 0.06, 0, LUOVUTUS.z - 0.5)
+		suunta = atan2(paikka.x - LUOVUTUS.x, paikka.z - LUOVUTUS.z)
+	if suojassa():
+		kumarrus = SUOJA_KUMARRUS.lataaja
+	var ero := wrapf(suunta - ch.rotation.y, -PI, PI)
+	ch.rotation.y += ero * (1.0 - exp(-(18.0 if suojassa() or (ilmassa and _ojennus_t > PANOSTAJA_IRTI) else 9.0) * delta))
+	ch.rotation.x = 0.0
 	var askel := 1.0 - exp(-7.0 * delta)
 	ch.position.x = lerpf(ch.position.x, paikka.x, askel)
 	ch.position.z = lerpf(ch.position.z, paikka.z, askel)
 	ch.position.y = move_toward(ch.position.y, KNEEL_LIFT if _lataajan_asento == "polvi" else 0.0, delta * 0.15)
-	_lataajan_noja = move_toward(_lataajan_noja, 0.0 if ilmassa else -0.25 if jalka and _jalat_siirtyy else LATAAJAN_NOJA, delta * 0.8)
-	ch.rotation.x = _lataajan_noja
+	_lataajan_kumarrus = lerpf(_lataajan_kumarrus, kumarrus, 1.0 - exp(-11.0 * delta))
+	_kumarra(ch, _lataajan_kumarrus)
 	# Kädet: ote vaihtuu pehmeästi edellisestä.
 	var kadet := "kranaatti" if ilmassa and _ojennus_t > LATAAJA_KURKOTTAA else "jalka" if jalka and _jalat_siirtyy else "polvi"
 	if kadet != _lataajan_kadet:
@@ -2766,7 +2788,7 @@ func _lataaja_toimii(delta: float, kranaatti: Transform3D, ilmassa: bool) -> voi
 				_ote_alku["lataaja" + lr] = _ote_nyt["lataaja" + lr]
 	_lataajan_kadet_t += delta
 	ch.lapimenot = kadet != "polvi"  # kämmenet lepäävät tarkoituksella reidellä: korjaus nostaisi ne ilmaan
-	var paino := smoothstep(0.0, 0.45, _lataajan_kadet_t)
+	var paino := smoothstep(0.0, 0.28 if suojassa() else 0.45, _lataajan_kadet_t)
 	match kadet:
 		"kranaatti":  # ennen luovutusta kädet odottavat siinä, mihin panostaja kranaatin ojentaa
 			_kammenet_kranaatilla(ch, kranaatti if _ojennus_t > OJENNETTU else _luovutuskohta(), 0.29, paino, _lataajan_lepo)
@@ -2794,11 +2816,83 @@ func _lataaja_asentoon(a: String, delta: float) -> void:
 			ch.play("Fixing_Kneeling", 0.25, 1.0)
 			ch.anim.seek(_kneel_t)
 		else:
-			ch.play("Idle" if a == "seisoo" else "Crouch_Idle", 0.35)
+			ch.play("Crouch_Idle", 0.35)
 	elif a == "polvi":  # vaihto etenee vain animaation kulkiessa: pidetään se silti polviasennon kohdassa
 		if _lataajan_asento_t > 0.3:
 			ch.play("Fixing_Kneeling", 0.0, 0.0)
 		ch.anim.seek(_kneel_t)
+
+
+## Selkä eteen kulman verran (rad), jaettuna selkärangan kolmelle nikamalle.
+func _kumarra(ch: Node3D, kulma: float) -> void:
+	for luu: String in ["spine_01", "spine_02", "spine_03"]:
+		ch.set_override(luu, Vector3.RIGHT, -kulma / 3.0)
+
+
+## Kranaatti on valumassa tai juuri lähtenyt: kukaan ei saa olla putken suun yläpuolella.
+func suojassa() -> bool:
+	return _laukaus_t < 0.5 or (_ojennus_t > PAASTO - 0.05 and _ojennus_t < PAASTO + VALUU + 0.1)
+
+
+## Johtajan käsimerkit videon mukaan: oikea käsi sivulla (lataa), ylhäällä (huomio) ja alas (tulta). Kiikari roikkuu
+## sillä aikaa rinnalla.
+func _johtajan_merkki(jo: Node3D, bino: Node3D, delta: float) -> void:
+	bino.position = jo.bone_position("spine_03") + Vector3(0, -0.05, -0.2)
+	var kohde: float = {"sivu": 0.05, "ylos": 1.35}.get(_merkki, -1.1)
+	_merkki_kulma = lerpf(_merkki_kulma, kohde, 1.0 - exp(-(14.0 if _merkki == "alas" else 9.0) * delta))
+	var oikea := jo.global_basis.x
+	var eteen := -jo.global_basis.z
+	var suunta := (oikea * cos(_merkki_kulma) + Vector3.UP * sin(_merkki_kulma) + eteen * 0.2).normalized()
+	var kammen := (oikea * -sin(_merkki_kulma) + Vector3.UP * cos(_merkki_kulma)) * -1.0  # sivulla alaspäin
+	_hand(jo, "_r", jo.to_global(jo.bone_position("upperarm_r")) + suunta * 0.58, kammen, 1.0, suunta, PALM_GAP, 1.0, Vector3.ZERO, true)
+	jo.set_open_hand("_r", 0.8)
+	var reisi_a: Vector3 = jo.to_global(jo.bone_position("thigh_l"))
+	var reisi := jo.to_global(jo.bone_position("calf_l")) - reisi_a
+	var ulos := Vector3.UP if absf(reisi.normalized().y) < 0.7 else -oikea  # polvillaan reiden päällä, seistessä sivulla
+	_hand(jo, "_l", reisi_a + reisi * (0.75 if ulos == Vector3.UP else 0.35) + ulos * 0.09, -ulos, -1.0, reisi.normalized(), PALM_GAP, 1.0,
+		Vector3.ZERO, true)
+	jo.set_open_hand("_l", 0.6)
+
+
+## Heittimen miehistöstä ne, joiden kypärä on nyt putken suun korkeudella tai ylempänä (läpipeli tarkistaa laukauksissa).
+func suun_ylapuolella() -> Array:
+	var ylhaalla: Array = []
+	for r: String in SUOJA_KUMARRUS:
+		var ch: Node3D = _people[r]
+		ch.refresh_pose()
+		for mi: MeshInstance3D in ch.find_children("*", "MeshInstance3D", true, false):
+			if mi.mesh == _kypara and (mi.global_transform * mi.get_aabb()).end.y >= _muzzle().y:
+				ylhaalla.append(r)
+	return ylhaalla
+
+
+## Muu miehistö laukauksessa: johtaja on ammunnan ajan polvillaan, ja kaikki kumartuvat suun alapuolelle.
+func _suojautuminen(delta: float) -> void:
+	_laukaus_t += delta
+	if not phase in ["kasky", "ammunta"]:
+		_merkki = ""
+	# Muut painuvat alas jo, kun kranaatti on suulla.
+	var alas := suojassa() or (_ojennus_t > SUUSSA and _ojennus_t < PAASTO)
+	_suoja = move_toward(_suoja, 1.0 if alas else 0.0, delta / 0.4)
+	for r: String in ["suuntaaja", "apusuuntaaja", "ammusmies"]:
+		_kumarra(_people[r], smoothstep(0.0, 1.0, _suoja) * SUOJA_KUMARRUS[r])
+	var jo: Node3D = _people.johtaja
+	# Johtaja katsoo miehistöä selkä suorana, kunnes on antanut TULTA-merkin.
+	var kumarrus: float = SUOJA_KUMARRUS.johtaja if suojassa() else -0.35 if _johtajan_polvi_t >= 0.0 else 0.0
+	_johtajan_kumarrus = lerpf(_johtajan_kumarrus, kumarrus, 1.0 - exp(-12.0 * delta))
+	_kumarra(jo, _johtajan_kumarrus)
+	if phase == "ammunta":
+		if _johtajan_polvi_t < 0.0:
+			_johtajan_polvi_t = 0.0
+			jo.play("Fixing_Kneeling", 0.4, 1.0)
+		_johtajan_polvi_t += delta
+		if _johtajan_polvi_t > 0.45:
+			jo.play("Fixing_Kneeling", 0.0, 0.0)
+		jo.anim.seek(_kneel_t)
+	elif _johtajan_polvi_t >= 0.0:
+		_johtajan_polvi_t = -1.0
+		jo.play("Idle", 0.4)
+	jo.position.y = move_toward(jo.position.y, KNEEL_LIFT if _johtajan_polvi_t >= 0.0 else 0.0, delta * 0.15)
 
 
 ## Molemmat kädet tuen jalalla i: etukäsi alempana.
@@ -2811,11 +2905,10 @@ func _kadet_jalalla(ch: Node3D, i: int, etu: String, taka: String, paino: float,
 
 
 ## Apusuuntaaja pitää tuen vasemmasta jalasta molemmin käsin (suuntaimen näkölinjan alapuolelta), siirtää sitä lataajan
-## kanssa ja suoristuu laukauksen ajaksi.
+## kanssa.
 func _apusuuntaajan_kadet() -> void:
 	var ap: Node3D = _people.apusuuntaaja
-	_apu_noja = move_toward(_apu_noja, 1.0 if _ote_irti and _ojennus_t < PAASTO + 1.2 else 0.0, get_process_delta_time() / OTTEEN_AIKA)
-	ap.rotation.x = APU_NOJA * (1.0 - smoothstep(0.0, 1.0, _apu_noja))
+	ap.rotation.x = APU_NOJA
 	ap.lapimenot = false  # korjaus siirtäisi käden polven ohi irti jalasta
 	_kadet_jalalla(ap, 0, "_l", "_r", 1.0, {})
 
@@ -2960,7 +3053,7 @@ func _exit_tree() -> void:
 
 
 func _say(r: String, text: String, t := 3.2) -> void:
-	if r == "johtaja" and role == "suuntaaja" and phase in ["kasky", "suuntaus"]:
+	if r == "johtaja" and role == "suuntaaja" and phase in ["kasky", "suuntaus", "ammunta"]:
 		_speak(text)
 	for b in _bubbles:
 		if b[0] == r:
@@ -4564,7 +4657,7 @@ var _sivu_k := 0.6  # piirua sivussa per tasattu kallistusyksikkö
 var _cmd_same := false  # komento ei muuttanut sivua eikä koroa (tehoammunta vanhoilla arvoilla)
 const TASAUS_KIERROKSIA := 2  # vaikealla suuntaa–tasaa saa kiertää näin monta kertaa ennen johtajan tarkistusta
 var _tasaus_kierros := 0
-var _queue_tail: Array = []  # tulikomennon loppu (lataa, tulta): sanotaan vasta suuntaajan VALMIS-ilmoituksen jälkeen
+var _queue_tail: Array = []  # tulikomennon loppu (lataa): sanotaan vasta suuntaajan VALMIS-ilmoituksen jälkeen
 var _lay_step := 0  # suuntaus: 0 = rummun sivu ja koro, 1 = suuntaus (←→ putki ristikon ja apukepin symmetriaan), 2 = kuplat (↑↓ koro, kupla keskelle); E siirtää seuraavaan, viimeinen E = VALMIS ja tuli
 var _lay_clock := 0.0
 var _nagged := false
@@ -4618,8 +4711,8 @@ func _npc_command() -> void:
 		_queue.append(["korotus", koro_line(new_e) + "!", "suuntaaja"])
 	_rounds = maxi(1, _kaskyn_koko(int(t.teho)))
 	_teho = _hit
-	# Johtaja sanoo ensin vain sivun ja koron, odottaa suuntauksen ja tasauksen (VALMIS) ja sanoo vasta sitten lopun.
-	_queue_tail = [["lataus", _part_text("isku") if isku() else PARTS[3 + _rounds][1], "lataaja"], ["laukaisu", "HUOMIO!" if sulku() else "HUOMIO, TULTA!", "suuntaaja"]]
+	# Johtaja sanoo ensin vain sivun ja koron, odottaa suuntauksen ja tasauksen (VALMIS) ja käskee vasta sitten ladata.
+	_queue_tail = [["lataus", _part_text("isku") if isku() else PARTS[3 + _rounds][1], "lataaja"]]
 	ordered_s = new_s
 	ordered_e = new_e
 	if sulku():
@@ -4650,20 +4743,22 @@ func _next_part(delay: float) -> void:
 				_say("ammusmies", part[1], 2.4)
 			else:
 				_say("lataaja", lataus_words(_rounds, ordered_p) + "!", 3.4))
+		if part[0] == "lataus":  # ladataan heti; HUOMIO ja TULTA tulevat, kun kranaatti on suulla (_load_and_fire)
+			_merkki = "sivu"
+			_fire_wanted = true
+			_after(2.6, _try_fire)
+			return
 		_next_part(2.4))
 
 
-## Suuntaaja toistaa (E). Laukaisun (KOMENNOSTANI) toiston jälkeen suuntaus alkaa.
+## Suuntaaja toistaa (E). Viimeisen osan jälkeen suuntaus alkaa.
 func repeat() -> void:
 	if role != "suuntaaja" or _pending.is_empty() or phase != "kasky":
 		return
 	var p: Array = _pending
 	_pending = []
 	_say("suuntaaja", p[1].replace("!", "") + "!", 2.6)
-	if p[0] == "laukaisu" and _valmis:  # toisto tulta-komennolle valmiin suuntauksen jälkeen: laukaus
-		_fire_wanted = true
-		_after(0.4, _try_fire)
-	elif p[0] == "laukaisu" or _queue.is_empty():
+	if _queue.is_empty():
 		phase = "suuntaus"
 		_lay_clock = 0.0
 		_lay_step = 0
@@ -4788,7 +4883,7 @@ func report_ready() -> void:
 	_valmis = true
 	if sulku():
 		_sulku.pelaaja_valmis()
-	if not _queue_tail.is_empty():  # nyt vasta johtaja sanoo lopun: lataa ja huomio, tulta
+	if not _queue_tail.is_empty():  # nyt vasta johtaja käskee ladata
 		_queue = _queue_tail.duplicate()
 		_queue_tail = []
 		_next_part(1.0)
@@ -4802,6 +4897,8 @@ func _try_fire() -> void:
 	if sulku():
 		_sulku.laukaisu()
 	phase = "ammunta"
+	_merkki = "sivu"
+	_merkki_seuraavaan = true
 	_fire_wanted = false
 	_valmis = false
 	_vanhat = true
@@ -4821,7 +4918,7 @@ func _try_fire() -> void:
 		var viimeinen: float = ajat[ISKU_N - 1]
 		_after(viimeinen, func() -> void:
 			if id == _sarja_id:
-				_say("johtaja", "TULTA!", 3.0))
+				_merkki_seuraavaan = true)  # viimeinen on yhteislaukaus
 		_after(viimeinen, _load_and_fire.bind(true, _sarja_id))
 		return
 	var ajat := _latausajat(_rounds)
@@ -4950,6 +5047,11 @@ func _load_and_fire(viimeinen: bool, id: int) -> void:
 	_ojennus_alku = alku
 	_ojennus_t = 0.0
 	_ote_irti = false
+	if _merkki_seuraavaan:
+		_merkki_seuraavaan = false
+		_merkki = "sivu"
+		_after(SUUSSA, _anna_merkki.bind("ylos", "HUOMIO!", id))
+		_after(PAASTO - 0.1, _anna_merkki.bind("alas", "TULTA!", id))
 	if joukkue():
 		for nro: int in MUUT_RYHMAT:
 			# Joka ryhmällä ja laukauksella oma viiveensä, joten iskemien järjestys ja välit vaihtelevat. Viimeinen
@@ -4959,8 +5061,8 @@ func _load_and_fire(viimeinen: bool, id: int) -> void:
 	_after(0.5, func() -> void:
 		if id != _sarja_id:
 			return
-		if _cam_mode != "lataus" and role == "johtaja" and _rounds == 1:
-			_set_cam("lataus"))
+		if _merkki == "sivu" and not isku() and not _maalissa_nahty:  # koko ryhmä ja johtajan käsimerkit kuvassa
+			_set_cam("johtaja"))
 	_after(PAASTO, func() -> void:  # lataaja päästää: kranaatti valuu putkeen ("suuih"), sitten lähtö ("pum")
 		if id != _sarja_id:
 			return
@@ -4980,6 +5082,13 @@ func _load_and_fire(viimeinen: bool, id: int) -> void:
 		_shoot(viimeinen))
 
 
+func _anna_merkki(merkki: String, sana: String, id: int) -> void:
+	if _done or id != _sarja_id or phase != "ammunta":
+		return
+	_merkki = merkki
+	_say("johtaja", sana, 1.6)
+
+
 func _muzzle() -> Vector3:
 	return _heitin.to_global(PIVOT + _tube_dir() * (TUBE_L + 0.005))
 
@@ -4988,6 +5097,7 @@ func _muzzle() -> Vector3:
 ## suunnasta ja korotuksesta: s_eff = suunta + kallistus (sivukuplan virhe), kantama range_of(korotus).
 func _shoot(viimeinen := true) -> void:
 	_shots += 1
+	_laukaus_t = 0.0
 	var d := _heitin.global_basis * _tube_dir()
 	var m := _muzzle()
 	Sfx.play("krh_lahto", 0.0 if not _wear_muffs else -8.0, rng.randf_range(0.95, 1.05))  # kranaatin lähtö putkesta
@@ -6542,6 +6652,7 @@ func _line_up() -> void:
 func _release_hands(ch: Node3D) -> void:
 	ch.clear_ik()
 	ch.lapimenot = true
+	_kumarra(ch, 0.0)
 	ch.rotation.x = 0.0  # lataajan ja apusuuntaajan nojaus pois
 	_kranaattiotteet.erase(String(ch.get_meta("rooli", ch.name)))
 	for lr in ["_l", "_r"]:

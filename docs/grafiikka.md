@@ -142,20 +142,23 @@ Käynnistyksen rakennusvaiheet saa näkyviin diagnostiikka-ajossa (`LATAUS`-rivi
 ## Heittimen putki
 
 Putki on ontto (`_avoin_lierio`, `_putken_sisus`): suun reuna, sisäpinta tummuu mustaksi alaspäin ja kranaatti uppoaa siihen.
-Lataajan kypärä ei saa osua putkeen: kun kranaatti ei ole käsissä, hän nojaa pois suulta (`LATAAJAN_NOJA`).
 
 **Miehistö.** Suuntaaja ja hänen edessään apusuuntaaja ovat heittimen vasemmalla puolella, lataaja yksin oikealla; panostaja
 (`ammusmies`) on lataajan takana laatikkopinon luona ja pitää käsiään seuraavassa kranaatissa.
 
-- **Lataus.** Lataaja odottaa polvillaan kädet polvella, nousee, ottaa kranaatin panostajalta, astuu suun viereen, pudottaa
-  kranaatin molemmin käsin ja painuu polvilleen ennen laukausta (`_lataaja_toimii`). Polvillaan hänen käsivartensa eivät
-  yllä kranaatin kummallekin kyljelle. Kranaatin reitti on `_ojenna_kranaatti`, ajat vakioissa `OJENNETTU`…`SUUSSA`. Ote
-  vaihtuu pehmeästi edellisestä, myös kämmenen asento (`_ote_alku`). Kierto kestää 4,2 s (`LATAUS_VALI`), ja kranaatti
-  irtoaa 3,8 s:n kohdalla (`PAASTO`).
+- **Lataus** (`_lataaja_toimii`) on [Puolustusvoimien videon](https://youtu.be/dPIHImp_vP4?t=62) mukainen. Lataaja on koko ajan
+  polvillaan: hän ottaa kranaatin panostajalta, pitää sitä suulla molemmin käsin selkä pystyssä, päästää, vetää kädet alas ja
+  kääntyy kumartuen poispäin. Kranaatin reitti on `_ojenna_kranaatti`, ajat vakioissa `OJENNETTU`…`SUUSSA`. Ote vaihtuu
+  pehmeästi edellisestä, myös kämmenen asento (`_ote_alku`). Kierto kestää 4,2 s (`LATAUS_VALI`), ja kranaatti irtoaa
+  3,8 s:n kohdalla (`PAASTO`).
+- **Johtajan käsimerkit** (`_johtajan_merkki`, tila `_merkki`): käsi sivulla, ylös ja alas samaan aikaan sanojen kanssa. Kiikari
+  roikkuu ammunnan ajan rinnalla.
+- **Kukaan ei ole laukauksessa putken suun yläpuolella.** Johtaja on ammunnan ajan polvillaan, ja kaikki kumartuvat
+  (`_suojautuminen`, `SUOJA_KUMARRUS`). Läpipeli tarkistaa kypärien korkeuden jokaisessa laukauksessa (`suun_ylapuolella`).
 - **Tuen jalat.** Suuntaruuvi kääntää putkea, ja jalat pysyvät maassa. Yli `JALKA_VARA` piirun (80) siirrossa apusuuntaaja ja lataaja
   nostavat jalat ja kääntävät ne putken mukana (`_siirra_jalkoja`). Suuntaaja, apusuuntaaja ja lataaja kiertävät jalkojen
   mukana (`_paikka`), joten kädet yltävät koko ampumasektorissa.
-- Apusuuntaaja pitää tuen vasemmasta jalasta suuntaimen näkölinjan alapuolelta ja suoristuu laukauksen ajaksi.
+- Apusuuntaaja pitää tuen vasemmasta jalasta suuntaimen näkölinjan alapuolelta.
 
 ## Räjähdys ja viholliset
 

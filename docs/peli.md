@@ -86,6 +86,10 @@ pieni koro = putki pystyssä, suuri koro = matalampi putki, joka ampuu kauemmas 
 suurin kantama).
 Suuntaaja toistaa suunnan ja koron, panostaja panoksen ja lataaja latauksen.
 
+Johtaja antaa laukaisun myös kädellä, polvillaan: **LATAA** oikea käsi sivulla, **HUOMIO** käsi ylös, kun kranaatti on suulla
+ja miehistö valmis, ja **TULTA** käsi alas, jolloin lataaja päästää kranaatin. Merkki annetaan sarjan ensimmäiselle
+laukaukselle (loput ammutaan niin nopeasti kuin ehditään) ja iskussa myös viimeiselle yhteislaukaukselle.
+
 ### Tulikomentopöytäkirja (johtaja)
 
 Johtajan komennot kirjataan tulikomentopöytäkirjaan: vaaka-A4-lomake, jonka taulukossa ovat korjaus (mitä muuttunut
@@ -302,6 +306,7 @@ Lataus ennen kuin heitin on suunnattu ja suuntaaminen turvakulman
 
 ```sh
 tools/testit/tarkista.sh                                        # skriptit, taukovalikko, kosketusnapit ja läpipeli
+tools/testit/tarkista.sh --sulku                                # sulkuläpipelit, vain pyydettäessä: epäonnistuvat satunnaisesti
 godot ./ -- --lapipeli=johtaja --kuvat=/tmp/vaiheet             # koko harjoitus läpi, kuva jokaisesta vaiheesta
 godot ./ -- --lapipeli=johtaja --vaikea                         # läpipeli vaikealla tasolla
 godot --headless ./ -- --lapipeli=suuntaaja --nopeus=3          # suuntaajana, kolminkertaisella nopeudella; muut muunnelmat (--kiikari, --huti, --katso, --rike, --uusi) lapipeli.gd:ssä

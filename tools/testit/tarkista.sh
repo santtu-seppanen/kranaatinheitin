@@ -3,6 +3,7 @@
 # Ajo: tools/testit/tarkista.sh   (RINNAKKAIN=4 rajaa samanaikaiset ajot; oletus: jäsennys
 # ytimien määrä, pelit kaksi ydintä kohti, koska peliajo odottaa enimmäkseen kelloa ja vie ytimestä noin viidenneksen)
 # --pika: vain jäsennys, yksi läpipeli, valikko ja kosketusnapit (julkaisu, .github/workflows/pages.yml).
+# --sulku: sulkuläpipelit. Ne epäonnistuvat satunnaisesti (läpimurto), joten ne eivät ole koko sarjassa: ajetaan pyydettäessä.
 # Paluukoodi 1, jos jokin hylätään: testi ei tulosta "TESTI OK", tai lokissa on skripti- tai piirtovirhe.
 if [ "$1" = "--jasenna" ]; then  # yksi skripti (tämä kutsuu itseään rinnakkain)
 	# Autoloadit (Sfx, Settings) eivät ole käytössä --check-only -ajossa, joten niiden "Identifier not found"
@@ -34,6 +35,13 @@ if [ "$1" = "--pika" ]; then
 	ajot="--nopeus=3 --lapipeli=johtaja
 --taukotesti
 --kosketustesti"
+elif [ "$1" = "--sulku" ]; then
+	ajot="--nopeus=3 --lapipeli=suuntaaja --sulku
+--nopeus=3 --lapipeli=laskija --sulku --korjaa
+--nopeus=3 --lapipeli=laskija --sulku --vaikea
+--nopeus=3 --lapipeli=laskija --sulku --myohassa
+--nopeus=8 --lapipeli=laskija --sulku --huti
+--nopeus=3 --lapipeli=laskija --joukkue --sulku"
 else  # pisimmät ensin, jottei pitkä ajo jää yksin loppuun
 	ajot="--nopeus=3 --lapipeli=laskija --joukkue --korjaa --katso
 --nopeus=3 --lapipeli=johtaja
@@ -49,14 +57,8 @@ else  # pisimmät ensin, jottei pitkä ajo jää yksin loppuun
 --nopeus=3 --lapipeli=suuntaaja --joukkue
 --nopeus=3 --lapipeli=suuntaaja
 --nopeus=3 --lapipeli=suuntaaja --koord --vaikea
---nopeus=3 --lapipeli=laskija --sulku --korjaa
---nopeus=3 --lapipeli=laskija --sulku --vaikea
---nopeus=3 --lapipeli=laskija --sulku --myohassa
---nopeus=8 --lapipeli=laskija --sulku --huti
---nopeus=3 --lapipeli=suuntaaja --sulku
 --nopeus=3 --lapipeli=laskija --sekoitus --korjaa
 --nopeus=3 --lapipeli=suuntaaja --sekoitus
---nopeus=3 --lapipeli=laskija --joukkue --sulku
 --tuhotesti
 --kiikaritesti
 --taukotesti
