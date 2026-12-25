@@ -2,7 +2,7 @@
 """Trailerin käskyt puhesynteesillä: puhe.py aikajana.json fi_FI-harri-medium.onnx puhe.wav
 
 Piperin suomenkielinen miesääni (harri, CC0). Puhe tehdään nopeana ja lasketaan matalammaksi näytteenottoa hidastamalla,
-sitten se puristetaan ja säröytetään käskyääneksi ja viedään metsän kaikuun. Tulenjohto kuuluu radiosta.
+sitten se puristetaan ja säröytetään käskyääneksi. Kaikua ei ole. Tulenjohto kuuluu radiosta.
 """
 import json
 import re
@@ -91,7 +91,6 @@ def main():
     aani = PiperVoice.load(sys.argv[2])
     n = int((j["kesto"] + 2) * SR)
     ulos = np.zeros((n, 2))
-    kaiku = np.zeros(n)
     viime = {}
     for r in sorted(j["puhe"], key=lambda r: r["t"]):
         teksti = sanoiksi(r["teksti"])
@@ -103,20 +102,7 @@ def main():
         x = x[: n - i] * taso * 0.13
         ulos[i:i + len(x), 0] += x * np.sqrt((1 - pan) / 2) * 1.414
         ulos[i:i + len(x), 1] += x * np.sqrt((1 + pan) / 2) * 1.414
-        if r["rooli"] != "tj":
-            kaiku[i:i + len(x)] += x
         print(f"{t:6.2f}-{t + len(x) / SR:6.2f} {r['rooli']:9s} {teksti}")
-    # Metsän kaiku: muutama selvä heijastus ja lyhyt häntä.
-    g = np.random.default_rng(2)
-    for puoli in (0, 1):
-        ir = np.zeros(int(1.3 * SR))
-        t = np.arange(len(ir)) / SR
-        ir += g.normal(size=len(ir)) * np.exp(-t * 5.5) * 0.012 * (t > 0.03)
-        for viive, a in ((0.047, 0.16), (0.083, 0.12), (0.21, 0.13), (0.37, 0.08)):
-            ir[int((viive + 0.006 * puoli) * SR)] += a
-        m = n + len(ir)
-        h = np.fft.irfft(np.fft.rfft(suodin(kaiku, [(150, -12), (400, 0), (3000, 0), (6000, -15)]), m) * np.fft.rfft(ir, m), m)[:n]
-        ulos[:, puoli] += h
     ulos = np.tanh(ulos * 1.3) / 1.3
     with wave.open(sys.argv[3], "wb") as w:
         w.setnchannels(2)
