@@ -2,6 +2,7 @@
 # Tarkistaa kaikkien skriptien jäsennyksen ja ajaa testit ja läpipelit rinnakkain (peliaika kolminkertaisena).
 # Ajo: tools/testit/tarkista.sh   (RINNAKKAIN=4 rajaa samanaikaiset ajot; oletus: jäsennys
 # ytimien määrä, pelit kaksi ydintä kohti, koska peliajo odottaa enimmäkseen kelloa ja vie ytimestä noin viidenneksen)
+# --pika: vain jäsennys, yksi läpipeli, valikko ja kosketusnapit (julkaisu, .github/workflows/pages.yml).
 # Paluukoodi 1, jos jokin hylätään: testi ei tulosta "TESTI OK", tai lokissa on skripti- tai piirtovirhe.
 if [ "$1" = "--jasenna" ]; then  # yksi skripti (tämä kutsuu itseään rinnakkain)
 	# Autoloadit (Sfx, Settings) eivät ole käytössä --check-only -ajossa, joten niiden "Identifier not found"
@@ -29,9 +30,12 @@ for f in "$LOKIT"/*.jasennys; do
 done
 echo "--- skriptejä tarkistettu $(ls "$LOKIT" | grep -c tarkistettu), virheitä: $vikoja"
 
-# Pisimmät ensin, jottei pitkä ajo jää yksin loppuun.
-xargs -P "$peleja" -I{} sh -c 'godot --headless ./ -- {} > "$LOKIT/$(echo "{}" | tr -d " ").loki" 2>&1' <<EOF
---nopeus=3 --lapipeli=laskija --joukkue --korjaa --katso
+if [ "$1" = "--pika" ]; then
+	ajot="--nopeus=3 --lapipeli=johtaja
+--taukotesti
+--kosketustesti"
+else  # pisimmät ensin, jottei pitkä ajo jää yksin loppuun
+	ajot="--nopeus=3 --lapipeli=laskija --joukkue --korjaa --katso
 --nopeus=3 --lapipeli=johtaja
 --nopeus=3 --lapipeli=johtaja --vaikea
 --nopeus=3 --lapipeli=johtaja --kauas
@@ -56,7 +60,10 @@ xargs -P "$peleja" -I{} sh -c 'godot --headless ./ -- {} > "$LOKIT/$(echo "{}" |
 --tuhotesti
 --kiikaritesti
 --taukotesti
---kosketustesti
+--kosketustesti"
+fi
+xargs -P "$peleja" -I{} sh -c 'godot --headless ./ -- {} > "$LOKIT/$(echo "{}" | tr -d " ").loki" 2>&1' <<EOF
+$ajot
 EOF
 godot --headless res://tools/paista_maailma.tscn -- --tarkista > "$LOKIT/paistettu_maailma.loki" 2>&1  # vastaako tiedosto koodia
 for f in "$LOKIT"/*.loki; do
