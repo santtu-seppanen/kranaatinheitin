@@ -9,7 +9,7 @@
    Valinta tehdään ←/→ ja vahvistetaan Enterillä, tai napautetaan (klikataan) korttia. Muut roolit hoitaa NPC-miehistö, joka toistaa komennot oikein:
    harjoituksen virheet tulevat pelaajan omista komennoista ja suuntauksesta.
 3. **Asemaanajo.** Alkuvalikossa tuliasema on tyhjä, ja ryhmä juoksee sinne vasta, kun harjoituksen johtaja käskee
-   asemaan. Heittimen johtaja vie pelkän kiinnityspisteseipään etumaastoon, siirtyy seiväs kädessä sivuttain oikeaan
+   asemaan. Heittimen johtaja vie pelkän puna-valkoraidallisen kiinnityspisteseipään etumaastoon, siirtyy seiväs kädessä sivuttain oikeaan
    kohtaan ja iskee sen maahan. Samalla apusuuntaaja tuo vastimen ja lyö sen paikalleen, suuntaaja tuo
    tuen, asettaa sen ja antaa apusuuntaajalle, ja lataaja tuo putken, joka asetetaan vastimeen ja kiinnitetään
    tukeen. Lopuksi johtaja tulee poteroon ja kuplat tasataan. Kiinnityspisteen laatta ja apukeppi tulevat näkyviin
@@ -206,7 +206,7 @@ valitun panoksen asteikosta neulan kohdalta (lukuikkuna "P1: 480"; "ei kanna", j
 Enter antaa panoksen, sivun ja koron pöytäkirjaan (sivu ja
 koro 1 piirun tarkkuudella).
 
-Tasolle on piirretty perussuunta 1 (kartalla 10-00, heittimen sivu 30-00) ja ampumasektori (sivu 27-00 … 33-00). Panoksia on 0–5;
+Tasolle on piirretty perussuunta 1 (kartalla 10-00, heittimen sivu 30-00) ja ampumasektori (sivu 25-00 … 35-00). Panoksia on 0–5;
 suurin kantama (koro 750) 750, 840, 1 500, 2 200, 4 000 ja 5 800 m (kukin panos kattaa 38–100 % omastaan) (81 KRH 71:n kantama on noin 100–5 800 m;
 panostaulukkoa ei ole julkisesti, luvut ovat pelin omia).
 
@@ -295,7 +295,7 @@ siirtyy kosketustilassa oikeaan yläkulmaan nuoliristin tieltä. Työpöydällä
 ## Turvallisuusrikkeet
 
 Lataus ennen kuin heitin on suunnattu ja suuntaaminen turvakulman
-(ampumasektori: perussuunta 1 ± 300 piirua, sivu 27-00 … 33-00) ulkopuolelle keskeyttävät harjoituksen.
+(ampumasektori: perussuunta 1 ± 500 piirua, sivu 25-00 … 35-00) ulkopuolelle keskeyttävät harjoituksen.
 
 ## Kehitystyökalut
 

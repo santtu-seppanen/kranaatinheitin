@@ -13,6 +13,8 @@ const SIVUUN := 1.8  # johtaja tulee seipään kanssa ensin näin paljon sivuun 
 const SIIRROT := [[5.0, 6.4, SIVUUN, SIVUUN], [6.4, 8.6, SIVUUN, 0.45], [8.6, 10.0, 0.45, 0.45], [10.0, 11.2, 0.45, 0.0]]
 const SEIVASISKUT := [12.0, 12.7, 13.4]  # seiväs isketään maahan
 const SEIVAS_IRTI := 0.3  # kannettaessa seipään kärki on näin korkealla (m)
+const SEIVAS_EDESSA := 0.38  # seiväs näin kaukana johtajan edessä (m)
+const SEIVAS_Z := -0.07  # seipään akseli laatan avaruudessa (peli: _build_laatta)
 const APU := "apusuuntaaja"
 ## Reitit: rooli -> [[alku, loppu, mistä, mihin], ...]. Ennen ensimmäistä pätkää hahmo odottaa poteron takana.
 const REITIT := {
@@ -108,8 +110,6 @@ func _iske() -> void:
 
 
 func _iske_seivas() -> void:
-	var jo: Node3D = peli.get("_people").johtaja
-	jo.call("restart", "Interact", 0.1, 1.6)
 	Sfx.play("punch_heavy", -6.0, 1.1)
 
 
@@ -210,7 +210,7 @@ func kadet() -> void:
 			for lr in ["_r", "_l"]:
 				var sivu: Vector3 = nyt[r][1] * (1.0 if lr == "_r" else -1.0)
 				peli.call("_hand", ch, lr, (nyt[r][0] as Vector3) + sivu, -sivu.normalized(), 1.0 if lr == "_r" else -1.0,
-					-ch.global_basis.z)
+					-ch.global_basis.z, peli.PALM_GAP, 1.0, Vector3.ZERO, r == "johtaja")  # iskuissa kiinteä ote
 			_otteet[r] = true
 		elif _otteet.get(r, false):
 			_vapauta(r, ch)
@@ -268,6 +268,7 @@ func _aseta_keppi() -> void:
 	var seivas: Node3D = _laatta.get_node("seivas")
 	if jo.has_meta("kiikari"):
 		(jo.get_meta("kiikari") as Node3D).visible = t >= KESTO
+	jo.rotation.x = 0.0  # iskun nojaus asetetaan lopuksi: seiväs lasketaan pystyasennosta
 	if t >= KESTO:
 		seivas.position = Vector3.ZERO
 		jo.position = Vector3(-1.5, 0, 1.4)
@@ -283,26 +284,32 @@ func _aseta_keppi() -> void:
 	peli.set("_cam_look", Vector3(0, 0.2, -8.0))
 	peli.set("_cam_fov", 52.0)
 
-	var maali := _laatta.position
-	var kohta := maali + Vector3(0, 0, 0.45)  # johtaja seipään takana heittimeltä katsoen
+	# Johtaja on seipään takana kasvot heittimeen: seiväs on koko ajan hänen edessään, myös kun se isketään maahan.
+	var juuri := _laatta.transform * Vector3(0, 0, SEIVAS_Z)
+	var kohta := juuri + juuri.normalized() * SEIVAS_EDESSA
 	if t < 5.0 or t >= 13.8:
 		_kulje(jo, [[0.8, Vector3(-0.8, 0, 4.6)], [5.0, kohta + Vector3(SIVUUN, 0, 0)], [13.8, kohta],
-			[16.4, Vector3(-1.5, 0, 1.4)]], Vector3.ZERO)
+			[14.0, kohta + Vector3(-0.9, 0, 0.5)], [16.4, Vector3(-1.5, 0, 1.4)]], Vector3.ZERO)
 	else:  # sivuttain: kasvot heittimeen, jalat ottavat lyhyitä askelia
 		jo.position = kohta + Vector3(_sivussa(), 0, 0)
-		jo.rotation.y = atan2(jo.position.x, jo.position.z)
+		# Tulosuunnasta (selkä heittimeen) käännytään rauhassa ympäri seiväs edessä.
+		jo.rotation.y = atan2(jo.position.x, jo.position.z) + PI * (1.0 - smoothstep(5.0, 5.8, t))
 		var liikkuu := absf(_sivussa() - (0.45 if t > 8.6 and t < 10.0 else SIVUUN if t < 6.4 else 0.0)) > 0.02
 		if liikkuu:
 			jo.call("play", "Jog_Fwd", 0.2, 0.4)
-		elif t < SEIVASISKUT[0]:
+		else:  # kädet pysyvät seipäässä, ja vartalo painuu iskun mukana (kadet, _seivas_korkeus)
 			jo.call("play", "Idle", 0.2)
 
 	# Seiväs on johtajan edessä käsissä, kunnes se on isketty maahan.
 	if t < SEIVASISKUT[2]:
-		var kadessa := jo.to_global(Vector3(0, 0, -0.38))
-		seivas.global_position = kadessa - _heitin.global_basis * Vector3(0, 0, -0.07) + Vector3(0, _seivas_korkeus(), 0)
+		var kadessa := jo.to_global(Vector3(0, 0, -SEIVAS_EDESSA))
+		seivas.global_position = kadessa - _laatta.global_basis * Vector3(0, 0, SEIVAS_Z) + Vector3(0, _seivas_korkeus(), 0)
 	else:
 		seivas.position = Vector3.ZERO
+	var nojaus := 0.0
+	for isku: float in SEIVASISKUT:
+		nojaus = maxf(nojaus, smoothstep(isku - 0.12, isku, t) * (1.0 - smoothstep(isku + 0.05, isku + 0.35, t)))
+	jo.rotation.x = -0.16 * nojaus
 
 
 ## Johtajan otteet seipäästä: rooli -> [kämmenten keskikohta, puoliväli sivulle (maailmassa)].
@@ -311,7 +318,7 @@ func _kepin_otteet() -> Dictionary:
 		return {}
 	var jo: Node3D = (peli.get("_people") as Dictionary).johtaja
 	var seivas := _laatta.get_node("seivas") as Node3D
-	return {"johtaja": [seivas.to_global(Vector3(0, 0.95, -0.07)), jo.global_basis.x.normalized() * 0.05]}
+	return {"johtaja": [seivas.to_global(Vector3(0, 0.88, SEIVAS_Z)), jo.global_basis.x.normalized() * 0.05]}
 
 
 ## Loppuasento: osat paikoilleen ja hahmot asemiinsa (myös ohitus).

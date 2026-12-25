@@ -145,8 +145,8 @@ Putki on ontto (`_avoin_lierio`, `_putken_sisus`): suun reuna, sisäpinta tummuu
 Lataajan kypärä ei saa osua putkeen: kun kranaatti ei ole käsissä, hän nojaa pois suulta (`LATAAJAN_NOJA`).
 
 **Miehistö.** Suuntaaja on heittimen vasemmalla puolella, lataaja ja apusuuntaaja oikealla ja panostaja (`ammusmies`) heidän takanaan
-laatikkopinon luona. Panostaja pitää käsiään seuraavassa kranaatissa, nostaa sen ja ojentaa apusuuntaajan ja lataajan välistä;
-lataaja vie sen suulle (`_ojenna_kranaatti`, ajat vakioissa `OJENNETTU`…`SUUSSA`). Sama ote (`_kranaattiote`) on molemmilla.
+laatikkopinon luona. Panostaja pitää käsiään seuraavassa kranaatissa, nousee seisomaan ja ojentaa sen; lataaja kääntyy häneen päin (`LATAAJA_OTTAA`), ottaa kranaatin edestään ja kääntyy putkelle;
+lataaja vie sen suulle (`_ojenna_kranaatti`, reitti hahmon edessä `_hahmon_edessa`, ajat vakioissa `OJENNETTU`…`SUUSSA`). Sama ote (`_kranaattiote`) on molemmilla.
 Kierto kestää 4,2 s (`LATAUS_VALI`), ja lataaja päästää kranaatin 3,8 s:n kohdalla (`PAASTO`). Apusuuntaaja pitää tukea ja putkea ja painuu taaksepäin laukauksen ajaksi.
 
 ## Räjähdys ja viholliset
