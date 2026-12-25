@@ -429,6 +429,12 @@ func _liikuta(delta: float, juoksee: bool) -> void:
 		Vihollinen.aseta(keho, "juoksee" if juoksee else "maassa", kello + i * 0.13)
 
 
+## Kranaattien lentoa kelattiin: ryhmä etenee saman ajan.
+func kelaa(s: float) -> void:
+	kello += s
+	_liikuta(1000.0, false)
+
+
 func iskema(at: Vector3) -> void:
 	var sr := paikka(kello)
 	var c: Vector3 = peli._dir(sr.x) * sr.y

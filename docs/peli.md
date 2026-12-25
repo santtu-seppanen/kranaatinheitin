@@ -24,7 +24,7 @@
    tarkkuudellaan; NPC-suuntaaja suuntaa käsketyt arvot tarkasti, joten silloin ratkaisevat arvot. Johtaja näkee
    osumat kiikarissa (Välilyönti / KIIKARI); ruudulle niitä ei jätetä. Kiikari on johtajan ja laskijan käytössä koko
    tulitehtävän ajan, myös kranaatin lennon aikana — silloin kiikarinäkymä korvaa kranaatin seurantakameran.
-   Näkymä siirtyy maalialueelle juuri ennen ensimmäistä iskemää, ja iskemät nähdään niiden tapahtuessa.
+   Kun sarja on lähtenyt putkesta, näkymä siirtyy maalialueelle, ja iskemät nähdään niiden tapahtuessa.
    Jos pelaaja kuitenkin pitää kiikaria silmillä iskemän hetkellä, hän näkee ja kuulee räjähdyksen silloin — eikä
    sitä näytetä enää uudelleen maalialueella. Kranaatti räjähtää siis vain kerran. Tähystys kertoo vain havainnon ("Osumat
    osuivat 20 m oikealle ja 30 m pitkäksi") — korjauksen laskee johtaja itse pöytäkirjaan. Tulitehtävässä ammutaan aina kaikki 5 kranaattia: osuman jälkeen tehoammunta
@@ -36,8 +36,8 @@
    takana, ajoneuvo vieressä), liikkuvat hautaa pitkin ja kaatuvat osumasta; lähelle osunut räjähdys saa eloonjääneet
    juoksemaan hautaa pitkin poispäin, joten tehoammunnan on tultava nopeasti. Maalialueiden ympärillä kasvaa kuusikko
    noin 170 m:n säteellä; näkölinja heittimelle on auki, ja tulenjohtajan sivulinjoilla on vain taimikkoa. Jokaisella maalialueella
-   on sotilasajoneuvo (paketti-, maasto-, henkilö- tai kuorma-auto). Kaikki ne räjähtävät lähelle osuneesta
-   kranaatista, sirpaleesta tai viereisestä bensapalosta: pellit ja pyörät lentävät ja kori jää palavaksi hylyksi.
+   on sotilasajoneuvo (paketti-, maasto-, henkilö- tai kuorma-auto). Lähelle osunut kranaatti vaurioittaa ne
+   osuman puolelta (reikiä, irtopaloja, joskus pyörä) ja voi jättää auton moottori savuten paikalleen.
    Puut katkeavat keskeltä, kun kranaatti tai bensaräjähdys osuu lähelle: latva kaatuu iskemästä poispäin ja tynkä jää.
    Kaatuva puu kaataa alle jäävät viholliset ja sytyttää bensatynnyrit.
    Kranaatti valuu putkeen ("suuih") ja lähtee ("pum"); räjähdys kuuluu läheltä, kun kamera seuraa kranaattia, ja
@@ -176,14 +176,16 @@ aikana. Vaikealla syöksyt ovat pidempiä. Sääsanomaa ei ole. Luvut ovat pelin
 Iskussa ja sulussa jalkaväen mukana on kaksi panssarivaunua ja kuorma-auto (`scripts/vaunut.gd`). Iskussa ne ovat
 ryhmittyneinä maalialueella, sulussa panssarit ajavat hyökkäystietä ja jalkaväki etenee metsässä sen kummallakin puolella: toinen vaunu hieman
 edellä, toinen rinnalla sivustaa suojaamassa ja kuorma-auto perässä. Tielle jääneet hylyt kierretään. Lähiosuma
-tuhoaa ajoneuvon. Ajoneuvot eivät vaikuta pisteisiin eivätkä siihen, milloin hyökkäys on torjuttu.
+vaurioittaa kuorma-auton, mutta kevyt heitin ei tee panssarille juuri mitään: sirpaleet kilisevät kyljestä ja suora
+osuma jättää jäljen. Ajoneuvot eivät vaikuta pisteisiin eivätkä siihen, milloin hyökkäys on torjuttu.
 
 ### Kranaatin lento
 
-Lentoaika lasketaan korosta ja etäisyydestä (paraabeli ilman ilmanvastusta, 600 m:ssä noin 16 s), joten koko sarja
-ehtii ilmaan ennen ensimmäistä iskemää. Lento näytetään kaukaa sivulta takaviistosta niin, että heitin ja maali ovat
-kuvassa; kaikkien heittimien kranaatit piirretään taivaalle suurennettuina. Juuri ennen ensimmäistä iskemää näkymä
-siirtyy maalialueelle. Aika ei kulu pelaajan suoritukseen silloin, kun kranaatit ovat ilmassa.
+Lentoaika lasketaan korosta ja etäisyydestä (paraabeli ilman ilmanvastusta, 600 m:ssä noin 16 s). Lento näytetään
+kaukaa sivulta takaviistosta niin, että heitin ja maali ovat kuvassa; kaikkien heittimien kranaatit näkyvät taivaalla
+suurennettuina. Tavallisessa sarjassa ja sulussa (1–5 kranaattia) siirrytään maalialueelle heti, kun kaikki kranaatit
+ovat lähteneet, ja loppulento hypätään yli. Iskussa siirrytään juuri ennen ensimmäistä iskemää. Aika ei kulu pelaajan
+suoritukseen silloin, kun kranaatit ovat ilmassa.
 
 ### Laskija
 
@@ -300,7 +302,7 @@ tools/testit/tarkista.sh                                        # skriptit, tauk
 godot ./ -- --lapipeli=johtaja --kuvat=/tmp/vaiheet             # koko harjoitus läpi, kuva jokaisesta vaiheesta
 godot ./ -- --lapipeli=johtaja --vaikea                         # läpipeli vaikealla tasolla
 godot --headless ./ -- --lapipeli=suuntaaja --nopeus=3          # suuntaajana, kolminkertaisella nopeudella; muut muunnelmat (--kiikari, --huti, --katso, --rike, --uusi) lapipeli.gd:ssä
-godot --headless ./ -- --tuhotesti                              # ajoneuvot räjähtävät ja puut katkeavat
+godot --headless ./ -- --tuhotesti                              # ajoneuvot vaurioituvat ja puut katkeavat
 godot --headless ./ -- --kiikaritesti                           # kiikarin kääntö, vaikean tason lukemat ja vihje, hajonta
 godot ./ -- --taukotesti                                        # taukovalikko
 godot ./ -- --kosketustesti                                     # puhelimen kosketusnapit

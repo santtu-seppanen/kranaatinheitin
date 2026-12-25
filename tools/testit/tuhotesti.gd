@@ -1,6 +1,6 @@
 extends Node
-## Tuhoutumisen testi: `godot ./ -- --tuhotesti`. Jokainen ajoneuvomalli räjähtää lähiosumasta (myös korin päästä) mutta ei
-## kaukaisesta, ja maalialueen puut katkeavat: latva kaatuu maahan ja tynkä jää.
+## Tuhoutumisen testi: `godot ./ -- --tuhotesti`. Jokainen ajoneuvomalli pysähtyy lähiosumasta (myös korin päästä) mutta ei
+## kaukaisesta, panssari kestää suoran osuman, ja maalialueen puut katkeavat: latva kaatuu maahan ja tynkä jää.
 
 const G := preload("res://scripts/kranaatinheitin_game.gd")
 const Korpi := preload("res://scripts/korpi.gd")
@@ -75,7 +75,7 @@ func _hyokkays(peli: Node) -> void:
 		sulku.call("_liikuta", 0.1, true)
 		if i == 400:
 			peli.call("_hit_props", (vaunut[0][0].n as Node3D).global_position, 9.0, 0)
-			_ok(vaunut[0][0].rikki, "panssari tuhoutui osumasta")
+			_ok(not vaunut[0][0].rikki and int(vaunut[0][0].get("jalkia", 0)) > 0, "panssari kesti suoran osuman, jälki jäi")
 		for v: Array in vaunut:
 			var p: Vector3 = (v[0].n as Node3D).global_position
 			var d := INF
@@ -90,10 +90,14 @@ func _hyokkays(peli: Node) -> void:
 					rungossa += 1
 	_ok(rungossa == 0, "jalkaväki ei juokse puiden läpi (%d)" % rungossa)
 	_ok(ohi < 3.6, "ajoneuvot pysyvät tiellä (%.1f m)" % ohi)
-	var hylky: Vector3 = (vaunut[0][0].n as Node3D).global_position
-	var toinen: Vector3 = (vaunut[1][0].n as Node3D).global_position
-	_ok(hylky.distance_to(alku) > 30.0, "panssari eteni ennen osumaa (%.0f m)" % hylky.distance_to(alku))
-	_ok(vaunut[1][0].rikki or Vector2(toinen.x, toinen.z).length() < Vector2(hylky.x, hylky.z).length(), "toinen panssari ohitti hylyn")
+	var kuormuri: Dictionary = vaunut[2][0]
+	_ok((vaunut[0][0].n as Node3D).global_position.distance_to(alku) > 30.0, "panssari eteni")
+	peli.call("_hit_props", (kuormuri.n as Node3D).global_position, 9.0, 0)
+	_ok(kuormuri.rikki, "kuorma-auto pysähtyi osumaan")
+	var seisoo: Vector3 = (kuormuri.n as Node3D).global_position
+	sulku.kello += 5.0
+	sulku.call("_liikuta", 0.1, true)
+	_ok((kuormuri.n as Node3D).global_position.distance_to(seisoo) < 0.01, "vaurioitunut kuorma-auto jäi paikalleen")
 	peli.set("_sulku_tehtava", false)
 	await get_tree().process_frame
 
@@ -120,13 +124,10 @@ func _aja() -> void:
 				peli.call("_hit_props", reuna + ulos * 12.0, 9.0, 0)
 				_ok(not aj.rikki, "%s ehjä 12 m:n päässä osuneesta" % malli)
 				peli.call("_hit_props", reuna + ulos * 4.0, 9.0, 0)
-				_ok(aj.rikki, "%s räjähti (%s)" % [malli, "pääty" if paa else "kylki"])
+				_ok(aj.rikki and int(aj.get("jalkia", 0)) > 0, "%s vaurioitui (%s)" % [malli, "pääty" if paa else "kylki"])
 				hylyt.append([malli, aj])
 		await get_tree().create_timer(1.0).timeout
 		for hy: Array in hylyt:
-			var car2: Node3D = hy[1].n
-			var ala := car2.to_global(Vector3(0, (hy[1].laatikko as AABB).position.y, 0))
-			_ok(absf(ala.y - G._h(ala.x, ala.z)) < 0.3, "%s: hylky maassa" % hy[0])
 			(peli.get("_props")[ti].ajoneuvot as Array).erase(hy[1])
 		var ehja: Array = lahella.filter(func(q: Dictionary) -> bool: return not q.poikki)
 		if ehja.is_empty():

@@ -189,9 +189,10 @@ arvotaan maalialueittain (paketti-, kuorma-, maasto- ja henkilöauto), jotta koh
 samanlaisia. `Vehicles.sotilasmaali` vaihtaa siviiliauton kiiltävän lakkapinnan himmeäksi sotilasmaaliksi ja
 rekisterikilven mustaksi valkoisin kirjaimin — siviilikilven sinistä EU-kaistaa ei sotilasajoneuvossa ole.
 Yli 15 m pitkä kuorma-auto siirretään kauemmas ryhmästä, ettei kori jää hahmomaalien päälle. Malli yhdistää
-osansa yhdeksi verkoksi, joten auto on yksi piirtokutsu. Räjähdys (`_rajayta_ajoneuvo`) laukeaa, kun iskemä on
-lähellä korin laatikkoa (ei keskipistettä, joten myös kuorma-auton pää kelpaa): pellit ja pyörät lentävät, ja sama
-verkko jää jaetulla mustalla materiaalilla palavaksi hylyksi. Siviiliautojen kyljissä olleet mainoskyltit on poistettu tuodusta tiedostosta.
+osansa yhdeksi verkoksi, joten auto on yksi piirtokutsu. Vaurio (`_osu_ajoneuvoon`) syntyy, kun iskemä on
+lähellä korin laatikkoa (ei keskipistettä, joten myös kuorma-auton pää kelpaa): reiät osuvat verkon pintaan osuman
+puolelle, paloja ja joskus pyörä irtoaa, ja läheltä osunut jättää moottorin savuamaan. Kori ei mustu eikä räjähdä.
+Panssari saa vain kipinät ja suorasta osumasta jäljen. Siviiliautojen kyljissä olleet mainoskyltit on poistettu tuodusta tiedostosta.
 
 **Maaston yksityiskohdat** (`_build_yksityiskohdat`): heinätuppaat, kanerva, pensaat, kivet, kannot, kaatuneet
 rungot, vanhat kranaattikuopat ja hiekkasäkkipoterot. Jokainen laji on yksi yhdistetty verkko ja yksi MultiMesh

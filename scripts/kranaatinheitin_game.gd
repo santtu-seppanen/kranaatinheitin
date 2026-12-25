@@ -52,7 +52,10 @@ const MAX_SHOTS := 5  # kranaatteja tulitehtävää kohden (joukkueen isku ei ku
 ## 8 ammutaan niin nopeasti kuin pystytään ja viimeinen yhteislaukauksena johtajan käskystä.
 const ISKU_N := 9
 const LATAUS_VALI := 2.2  # sarjan laukausväli (s): koko latausliike normaalinopeudella, seuraava alkaa edellisen lähdettyä
-const PUTOAMISENNAKKO := 2.0  # kamera siirtyy maalialueelle näin paljon ennen ensimmäistä iskemää (s)
+const LENNON_ALKU := 1.5  # viimeisenkin kranaatin lentoa näytetään näin kauan ennen siirtymää maalialueelle (s)
+const LENTOKOKO := 0.1  # lentonäkymän kranaatin suurennos etäisyyden metriä kohti
+const ISKUN_ENNAKKO := 0.3  # iskussa kamera siirtyy maalialueelle näin paljon ennen ensimmäistä iskemää (s)
+const ISKEMAAN := 1.0  # hypyn jälkeen ensimmäinen iskemä tulee näin pian (s)
 const HAJONTA_MATKA := 8.0  # tehoammunnan (2+ kranaattia) satunnaishajonta: etäisyys (m) ja sivu (piirua), keskihajonta
 const HAJONTA_SIVU := 3.0
 var hajonta := 1.0  # satunnaishajonnan kerroin (testit: 0)
@@ -1636,7 +1639,7 @@ func _lisaa_vaunu(ti: int, malli: String, l: Vector3, suunta: float) -> Dictiona
 	_maalijuuri(ti).add_child(n)
 	var keho := Vaunut.tee(n, malli)
 	var aj := {"n": n, "pyorat": [], "laatikko": keho.get_aabb(), "tankki": Vaunut.TANKKI[malli], "vari": Vaunut.VIHREA, "rikki": false,
-		"vaunu": true}
+		"vaunu": true, "panssari": malli == "panssari"}
 	_aseta_vaunu(aj, _maalijuuri(ti).to_global(l), _maalijuuri(ti).rotation.y + suunta)
 	(_props[ti].ajoneuvot as Array).append(aj)
 	return aj
@@ -1894,7 +1897,7 @@ func _build_targets() -> void:
 		if String(t.id) == "taulu":
 			for bp3: Vector3 in [Vector3(-2.6, 0, 1.0), Vector3(2.4, 0, 1.2)]:  # bensatynnyrit taulun kummallakin puolella
 				palat.append(_bensatynnyri(root, bp3))
-		# Sotilasajoneuvo ryhmän sivulla (paikka ryhmän keskeltä), malli arvotaan. Räjähtää lähiosumasta (_rajayta_ajoneuvo).
+		# Sotilasajoneuvo ryhmän sivulla (paikka ryhmän keskeltä), malli arvotaan. Vaurioituu lähiosumasta (_osu_ajoneuvoon).
 		var malli: String = AJONEUVO_MALLIT[rng.randi() % AJONEUVO_MALLIT.size()]
 		var paikka: Vector3 = {"puupino": Vector3(13.0, 0, -6.0), "tynnyrit": Vector3(-13.0, 0, -6.0), "taulu": Vector3(13.0, 0, -3.0)}.get(String(t.id), Vector3(13, 0, -6))
 		if malli == "kuorma_auto":  # yli 15 m pitkä: kauemmas, muuten kori jäisi hautojen päälle
@@ -2428,21 +2431,27 @@ var hand_goal := {}
 ## Kämmen pintaa vasten: contact = kämmenen keskikohta pinnalla, into = kämmenestä pintaan. Sormet kyynärvarren jatkeena:
 ## suunta otetaan hahmon nykyisestä kyynärvarresta (kyynärpää -> ranne) pinnan tasoon projisoituna, joten ranne pysyy
 ## suorana (IK hakee asennon muutamassa ruudussa). fallback = alkuarvaus sormille.
-func _hand(ch: Node3D, lr: String, contact: Vector3, into: Vector3, pole_side: float, fallback: Vector3, gap := PALM_GAP) -> void:
+## paino < 1: käsi on matkalla lepoasennosta (lepo, hahmon avaruudessa) otteeseen. kiintea: sormet aina fallback-suuntaan,
+## kun kyynärvarren mukaan haettu suunta näkyisi nykimisenä.
+func _hand(ch: Node3D, lr: String, contact: Vector3, into: Vector3, pole_side: float, fallback: Vector3, gap := PALM_GAP,
+		paino := 1.0, lepo := Vector3.ZERO, kiintea := false) -> void:
 	var inv := ch.global_basis.inverse()
 	var f := ch.to_global(ch.bone_position("hand" + lr)) - ch.to_global(ch.bone_position("lowerarm" + lr))
 	var key := String(ch.get_meta("rooli", ch.name)) + lr
-	if f.length() < 0.02 or not hand_goal.has(key):
+	if kiintea or f.length() < 0.02 or not hand_goal.has(key):
 		f = fallback - into * fallback.dot(into)
 	f = f.normalized()
 	# Kämmenen normaali kohtisuoraan kyynärvarteen nähden (ranne suora); kämmen kallistuu pinnalla sen verran.
 	var n := into - f * into.dot(f)
 	into = n.normalized() if n.length() > 0.3 else into
 	var wrist := contact - f * PALM_FWD - into * gap
-	ch.set_ik("arm" + lr, "upperarm" + lr, "lowerarm" + lr, "hand" + lr, ch.to_local(wrist),
+	var kohde := ch.to_local(wrist)
+	if paino < 1.0:
+		kohde = lepo.lerp(kohde, paino)
+	ch.set_ik("arm" + lr, "upperarm" + lr, "lowerarm" + lr, "hand" + lr, kohde,
 		ch.bone_position("upperarm" + lr) + Vector3(pole_side * 0.45, -0.45, 0.1))
-	ch.set_ik_orient("arm" + lr, Pose.palm_on(inv * f, inv * into, lr == "_l"), 1.0)
-	ch.set_open_hand(lr, 1.0)
+	ch.set_ik_orient("arm" + lr, Pose.palm_on(inv * f, inv * into, lr == "_l"), paino)
+	ch.set_open_hand(lr, paino)
 	hand_goal[key] = [wrist, f]
 
 
@@ -2458,18 +2467,7 @@ func _pose_hands() -> void:
 			var c: Vector3 = _heitin.get_meta(pair[1], Vector3.ZERO)
 			var cw := _heitin.to_global(c) + face * 0.008  # kiekon pinta
 			_hand(sj, lr, cw, -face, 1.0 if lr == "_r" else -1.0, Vector3.UP)
-	var lt: Node3D = _people.get("lataaja")
-	if lt != null and _held != null and is_instance_valid(_held):
-		var axis := _held.global_basis.y.normalized()
-		var mid := _held.global_position + axis * 0.27  # rungon paksuin kohta
-		var fwd := -lt.global_basis.z  # lataajan eteenpäin
-		fwd = (fwd - axis * fwd.dot(axis)).normalized()
-		var right := axis.cross(fwd).normalized()
-		if right.dot(lt.global_basis.x) < 0.0:
-			right = -right
-		for lr in ["_r", "_l"]:
-			var out: Vector3 = right if lr == "_r" else -right  # kranaatin keskeltä tämän käden puolelle
-			_hand(lt, lr, mid + out * 0.041, -out, 1.0 if lr == "_r" else -1.0, fwd, PALM_GAP + 0.027)  # kaareva kylki: sormet eivät uppoa
+	_lataajan_kadet()
 	var jo: Node3D = _people.get("johtaja")
 	if asemaan:
 		jo = null
@@ -2481,6 +2479,45 @@ func _pose_hands() -> void:
 			var sd := 1.0 if lr == "_r" else -1.0
 			var out := jo.global_basis.x * sd
 			_hand(jo, lr, jo.to_global(at) + out * 0.064, -out, sd, Vector3.UP)
+
+
+## Lataajan ote: kädet nousevat pehmeästi kranaatin kyljille ja laskeutuvat takaisin, kun se päästetään. Kranaattia ei
+## seurata putkeen.
+const OTTEEN_AIKA := 0.3  # s levosta otteeseen
+var _ote := 0.0  # 0 = lepo, 1 = kädet kranaatissa
+var _ote_irti := false  # kranaatti päästetty valumaan
+var _ote_kohta := Transform3D()  # kranaatin asento otteen aikana
+var _ote_lepo := {}  # ranteiden paikat levossa (hahmon avaruudessa)
+
+
+func _lataajan_kadet() -> void:
+	var lt: Node3D = _people.get("lataaja")
+	if lt == null:
+		return
+	var kiinni := _held != null and is_instance_valid(_held) and not _ote_irti
+	if kiinni:
+		_ote_kohta = _held.global_transform
+	if not kiinni and _ote == 0.0:
+		return
+	if _ote == 0.0:
+		for lr in ["_r", "_l"]:
+			_ote_lepo[lr] = lt.bone_position("hand" + lr)
+	_ote = move_toward(_ote, 1.0 if kiinni else 0.0, get_process_delta_time() / OTTEEN_AIKA)
+	if _ote == 0.0:
+		lt.clear_ik()
+		return
+	var axis := _ote_kohta.basis.y.normalized()
+	var mid := _ote_kohta.origin + axis * 0.27  # rungon paksuin kohta
+	var fwd := -lt.global_basis.z  # lataajan eteenpäin
+	fwd = (fwd - axis * fwd.dot(axis)).normalized()
+	var right := axis.cross(fwd).normalized()
+	if right.dot(lt.global_basis.x) < 0.0:
+		right = -right
+	for lr in ["_r", "_l"]:
+		var out: Vector3 = right if lr == "_r" else -right  # kranaatin keskeltä tämän käden puolelle
+		var olka: Vector3 = lt.to_global(lt.bone_position("upperarm" + lr))
+		_hand(lt, lr, mid + out * 0.041, -out, 1.0 if lr == "_r" else -1.0, mid - olka, PALM_GAP + 0.027,  # kaareva kylki: sormet eivät uppoa
+			smoothstep(0.0, 1.0, _ote), _ote_lepo[lr], true)
 
 
 ## Kämmenen keskikohta ranteen edessä ja kämmenen pinta luun yläpuolella (avoin käsi kosketuksessa).
@@ -4094,15 +4131,22 @@ func _step_world(delta: float) -> void:
 		if nxt.distance_to(p) > 0.001:
 			var fd := (nxt - p).normalized()  # kärki (+Y) lentosuuntaan
 			n.global_basis = Basis(_perp(fd), fd, _perp(fd).cross(fd)).orthonormalized()
+		if _cam_mode == "lento":  # oikeankokoinen ei erottuisi satojen metrien päästä: sama kranaatti suurennettuna
+			n.global_basis = n.global_basis.scaled(Vector3.ONE * maxf(1.0, _cam.global_position.distance_to(p) * LENTOKOKO))
 		if k >= 1.0:
 			n.queue_free()
 			_flying.remove_at(i)
 			_impact(b)
-	# Kun ensimmäinen kranaatti on putoamassa, lentonäkymästä siirrytään maalialueelle.
-	if phase == "ammunta" and not _maalissa_nahty and not maalialue_piilossa() \
-			and _flying.any(func(fl: Array) -> bool: return fl[4] - fl[3] <= PUTOAMISENNAKKO):
-		_maalissa_nahty = true
-		_set_cam("maali")
+	# Lentonäkymästä maalialueelle: iskussa juuri ennen ensimmäistä iskemää, muissa sarjoissa (1–5 kranaattia) heti kun
+	# kaikki ovat lähteneet, jolloin loppulento hypätään yli.
+	if phase == "ammunta" and not _maalissa_nahty and not maalialue_piilossa():
+		if isku():
+			if _flying.any(func(fl: Array) -> bool: return fl[4] - fl[3] <= ISKUN_ENNAKKO):
+				_maalissa_nahty = true
+				_set_cam("maali")
+		elif _series.size() >= _sarjan_iskemat() and not _flying.is_empty() \
+				and _flying.all(func(fl: Array) -> bool: return fl[3] >= LENNON_ALKU):
+			_hyppaa_iskuihin()
 	_step_debris(delta)
 	if sulku():
 		_sulku.askel(delta)
@@ -4511,6 +4555,7 @@ func ohita_isku() -> void:
 		_held.queue_free()
 		_held = null
 	(_people.lataaja as Node3D).clear_ik()
+	_ote = 0.0
 	for nro: int in ([1, OMA_RYHMA, 3] if joukkue() else [OMA_RYHMA]):
 		var paikka: Vector3 = MUUT_RYHMAT[nro] if MUUT_RYHMAT.has(nro) else Vector3.ZERO
 		var ammuttu := _series.filter(func(sr: Array) -> bool: return sr[4] == nro).size()
@@ -4595,7 +4640,6 @@ func _load_and_fire(viimeinen: bool, id: int) -> void:
 	var am: Node3D = _people.ammusmies
 	am.restart("Interact", 0.15)
 	Sfx.play("sot_kolahdus", -6.0, rng.randf_range(0.95, 1.05))  # panostaja ojentaa kranaatin
-	var lt: Node3D = _people.lataaja
 	if joukkue():
 		for nro: int in MUUT_RYHMAT:
 			# Joka ryhmällä ja laukauksella oma viiveensä, joten iskemien järjestys ja välit vaihtelevat. Viimeinen
@@ -4607,6 +4651,7 @@ func _load_and_fire(viimeinen: bool, id: int) -> void:
 			return
 		_paivita_ammuspoyta(1)  # lataaja otti kranaatin pöydältä (laukaus lasketaan vasta lähdössä)
 		_held = _round()
+		_ote_irti = false
 		_stage.add_child(_held)
 		var muzzle := _muzzle()
 		var d := _heitin.global_basis * _tube_dir()
@@ -4617,7 +4662,7 @@ func _load_and_fire(viimeinen: bool, id: int) -> void:
 	_after(1.8, func() -> void:  # lataaja päästää: kranaatti valuu putkeen ("suuih"), sitten lähtö ("pum")
 		if id != _sarja_id:
 			return
-		lt.clear_ik()
+		_ote_irti = true
 		Sfx.play("krh_valuu", -3.0 if not _wear_muffs else -9.0, rng.randf_range(0.95, 1.05))
 		if _held != null:
 			var d := _heitin.global_basis * _tube_dir()
@@ -4679,6 +4724,21 @@ func _shoot(viimeinen := true) -> void:
 		_people.suuntaaja.play(_idle_anim("suuntaaja"), 0.3)
 		if viimeinen:
 			_people.ammusmies.play("Crouch_Idle", 0.3))
+
+
+## Siirtyy maalialueelle ja kelaa lentoa niin, että ensimmäinen kranaatti putoaa heti; välit säilyvät. Sulussa myös
+## ryhmän kello kelataan saman verran, jotta se on iskemien hetkellä siinä, mihin ammuttiin.
+func _hyppaa_iskuihin() -> void:
+	var hyppy := INF
+	for fl: Array in _flying:
+		hyppy = minf(hyppy, fl[4] - fl[3] - ISKEMAAN)
+	hyppy = maxf(0.0, hyppy)
+	for fl: Array in _flying:
+		fl[3] += hyppy
+	if sulku():
+		_sulku.kelaa(hyppy)
+	_maalissa_nahty = true
+	_set_cam("maali")
 
 
 ## Kranaatti ilmaan: _flying = [solmu, lähtö, iskemä, aika, lentoaika, suunta, kantama, koro].
@@ -4891,7 +4951,7 @@ func _topple(jk: Array, at: Vector3) -> void:
 
 
 ## Maamerkit: tynnyrit lentelevät säteellä rad (sirpaleesta pienemmällä), taulu repeää (palasia irtoaa ja jäljelle palaa jälkiä).
-## Maamerkin särkyminen osumakohdasta: lähimmät osat pirstaloituvat (_pirstaloi), ajoneuvot räjähtävät, vähän kauempana olevat
+## Maamerkin särkyminen osumakohdasta: lähimmät osat pirstaloituvat (_pirstaloi), ajoneuvot vaurioituvat (panssari tuskin lainkaan), vähän kauempana olevat
 ## tynnyrit lentävät kokonaisina, ja reunalle jäävät osat saavat reikiä ja kärventymiä.
 func _hit_props(at: Vector3, rad: float, tears: int) -> void:
 	if target_i >= _props.size():
@@ -4914,8 +4974,9 @@ func _hit_props(at: Vector3, rad: float, tears: int) -> void:
 	if pirstaloitu > 0:
 		Sfx.play("rattle_hard", -7.0, 0.8)
 	for aj: Dictionary in pr.ajoneuvot:
-		if _ajoneuvon_etaisyys(aj, at) <= rad * 0.75:
-			_rajayta_ajoneuvo(aj, at)
+		var d_aj := _ajoneuvon_etaisyys(aj, at)
+		if d_aj <= rad * 0.75:
+			_osu_ajoneuvoon(aj, at, d_aj, rad)
 	for bv in pr.barrels:
 		if not is_instance_valid(bv):
 			continue
@@ -4953,38 +5014,104 @@ func _hit_props(at: Vector3, rad: float, tears: int) -> void:
 			hole.rotation.z = rng.randf() * PI
 
 
-## Ajoneuvo räjähtää: polttoaine roihahtaa, peltejä ja pyörät lentävät, kori hypähtää ja jää kärventyneenä hylkynä palamaan.
-func _rajayta_ajoneuvo(aj: Dictionary, at: Vector3) -> void:
-	if aj.rikki:
-		return
-	aj.rikki = true
+## Kevyen heittimen kranaatti lähellä ajoneuvoa (d = etäisyys koriin, rad = vaikutussäde: kranaatti 9 m, sirpale 2,5 m).
+## Panssariin se ei juuri pure: sirpaleet kilisevät kyljestä ja suora osuma jättää jäljen. Muut ajoneuvot vaurioituvat
+## osuman puolelta: reikiä, irtoavia paloja ja joskus pyörä. Läheltä osunut jättää ajoneuvon paikalleen moottori savuten.
+const SUORA_OSUMA := 0.5  # iskemä näin lähellä koria on suora osuma (m)
+const PYSAYTYS := 4.5  # kranaatti näin lähellä pysäyttää pehmeän ajoneuvon (m)
+const JALKIA_MAX := 24  # ajoneuvoon kertyvien jälkien enimmäismäärä
+var _kilahdus_t := -1.0
+
+
+func _osu_ajoneuvoon(aj: Dictionary, at: Vector3, d: float, rad: float) -> void:
 	var car: Node3D = aj.n
 	var ab: AABB = aj.laatikko
+	var kranaatti := rad >= 9.0
+	if aj.get("panssari", false):
+		_kilahda(aj, at, 6 if kranaatti else 1)
+		if kranaatti and d <= SUORA_OSUMA:
+			_jalki(aj, car.to_global(Vector3(car.to_local(at).x, ab.end.y + 1.0, car.to_local(at).z)), 0.32)
+		return
+	var maara := 6 if kranaatti else 1
 	var keski := car.to_global(ab.get_center())
-	Sfx.play("glass", -5.0, 0.8)
-	for i in 14:  # pellinpalat korin eri kohdista
-		var gp := car.to_global(ab.position + Vector3(rng.randf(), rng.randf_range(0.4, 1.0), rng.randf()) * ab.size)
-		var ulos := Vector3(gp.x - keski.x, 0, gp.z - keski.z).normalized()
-		_debris_piece(gp, Vector3(rng.randf_range(0.3, 0.9), 0.05, rng.randf_range(0.25, 0.7)), (aj.vari as Color).darkened(rng.randf_range(0.1, 0.7)),
-			ulos * rng.randf_range(3.0, 10.0) + Vector3(0, rng.randf_range(6.0, 14.0), 0), 99.0)
+	for i in maara:
+		var pinta := _jalki(aj, at + Vector3(0, rng.randf_range(0.4, 1.6), 0), rng.randf_range(0.06, 0.13))
+		if pinta == Vector3.INF or not kranaatti:
+			continue
+		var ulos := Vector3(pinta.x - keski.x, 0, pinta.z - keski.z).normalized()
+		_debris_piece(pinta, Vector3(rng.randf_range(0.15, 0.5), 0.05, rng.randf_range(0.1, 0.35)), (aj.vari as Color).darkened(rng.randf_range(0.0, 0.25)),
+			ulos * rng.randf_range(2.0, 6.0) + Vector3(0, rng.randf_range(3.0, 7.0), 0), 99.0)
 		_debris[-1]["keep"] = true
-	for w: Node3D in aj.pyorat:
-		w.reparent(_stage)  # irti korista: hylyn liike ei vie pyörää mukanaan
-		var wd := Vector3(w.global_position.x - keski.x, 0, w.global_position.z - keski.z).normalized()
-		_launch(w, wd * rng.randf_range(4.0, 10.0) + Vector3(0, rng.randf_range(5.0, 11.0), 0), 99.0, 0.34, false, true)
+	if not kranaatti:
+		return
+	Sfx.play("glass", -5.0, 0.8)
+	for w: Node3D in (aj.pyorat as Array).duplicate():
+		if w.global_position.distance_to(at) < 2.0:  # aivan vieressä: pyörä irtoaa ja ajoneuvo painuu sen puolelle
+			var paikka := car.to_local(w.global_position)
+			aj.pyorat.erase(w)
+			w.reparent(_stage)
+			var wd := Vector3(w.global_position.x - keski.x, 0, w.global_position.z - keski.z).normalized()
+			_launch(w, wd * rng.randf_range(3.0, 7.0) + Vector3(0, rng.randf_range(4.0, 8.0), 0), 99.0, 0.34, false, true)
+			car.create_tween().tween_property(car, "rotation:z", car.rotation.z - signf(paikka.x) * 0.07, 0.3)
+			break
+	if d <= PYSAYTYS and not aj.rikki:
+		aj.rikki = true
+		var moottori := Node3D.new()
+		moottori.position = Vector3(ab.get_center().x, ab.position.y + ab.size.y * 0.6, ab.end.z - 0.6)  # +Z = keula
+		car.add_child(moottori)
+		_palavat.append({"n": moottori, "t": 0.0, "kesto": 90.0, "seur": 0.0, "savu": true})
+
+
+## Jälki ajoneuvon pintaan: säde kohdasta from korin keskelle (hieman hajoten) verkon kolmioihin. Palauttaa osumakohdan
+## tai INF, jos säde meni ohi.
+func _jalki(aj: Dictionary, from: Vector3, sade: float) -> Vector3:
+	var car: Node3D = aj.n
+	var ab: AABB = aj.laatikko
+	var alku := car.to_local(from)
+	var loppu := ab.get_center() + Vector3(rng.randf_range(-0.35, 0.35) * ab.size.x, rng.randf_range(-0.25, 0.3) * ab.size.y,
+		rng.randf_range(-0.35, 0.35) * ab.size.z)
+	if alku.y > ab.end.y + 0.5:  # ylhäältä: suora osuma putoaa iskemän kohdalta
+		loppu = Vector3(alku.x, ab.position.y, alku.z)
+	var paras := Vector3.INF
+	var normaali := Vector3.UP
 	for mi: MeshInstance3D in car.find_children("*", "MeshInstance3D", true, false):
-		mi.material_override = B.mat(Color(0.07, 0.06, 0.055))  # palanut pelti
-	# Kori hypähtää ja putoaa pyörittä vatsalleen, hieman kallellaan iskemästä poispäin.
-	var maassa := car.position.y - maxf(0.0, ab.position.y)
-	var isku := car.to_local(at)
-	var hyppy := clampf(12.0 / maxf(ab.size.z, 1.0), 0.4, 2.2)  # raskas kuorma-auto nousee vähemmän
-	var tw := car.create_tween()
-	tw.tween_property(car, "position:y", car.position.y + hyppy, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(car, "position:y", maassa - 0.05, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	car.create_tween().tween_property(car, "rotation:z", (0.09 if isku.x > 0.0 else -0.09), 0.5)  # oma tween: ei viivytä putoamista
-	car.set_meta("palokoko", Vector2(ab.size.x, ab.size.z) * 0.4)
-	_sytyta(car, 45.0)
-	_bensa_roihu(car.to_global(aj.tankki), 1.6)
+		if mi.has_meta("jalki"):
+			continue
+		var xf := car.global_transform.affine_inverse() * mi.global_transform
+		var f := mi.mesh.get_faces()
+		for i in range(0, f.size(), 3):
+			var q: Variant = Geometry3D.segment_intersects_triangle(alku, loppu, xf * f[i], xf * f[i + 1], xf * f[i + 2])
+			if q != null and (paras == Vector3.INF or alku.distance_squared_to(q) < alku.distance_squared_to(paras)):
+				paras = q
+				normaali = (xf * f[i + 1] - xf * f[i]).cross(xf * f[i + 2] - xf * f[i]).normalized()
+	if paras == Vector3.INF:
+		return paras
+	if normaali.dot(alku - paras) < 0.0:
+		normaali = -normaali
+	if int(aj.get("jalkia", 0)) < JALKIA_MAX:
+		aj["jalkia"] = int(aj.get("jalkia", 0)) + 1
+		var kanta := Basis(Quaternion(Vector3.UP, normaali))
+		if sade > 0.2:  # suora osuma: kirkas naarmukehä tumman jäljen ympärillä
+			var keha := B.mesh(car, B.cyl(sade * 1.35, sade * 1.35, 0.008, 14), paras + normaali * 0.008, Color(0.34, 0.31, 0.24))
+			keha.basis = kanta
+			keha.set_meta("jalki", true)
+		var jalki := B.mesh(car, B.cyl(sade, sade, 0.01, 10), paras + normaali * 0.014, Color(0.05, 0.05, 0.04))
+		jalki.basis = kanta
+		jalki.set_meta("jalki", true)
+	return car.to_global(paras)
+
+
+## Sirpaleet panssarin kylkeen: metallinen kilahdus ja kipinät.
+func _kilahda(aj: Dictionary, at: Vector3, kipinoita: int) -> void:
+	if _t - _kilahdus_t > 0.2:
+		_kilahdus_t = _t
+		Sfx.play("rattle_hard", -6.0, rng.randf_range(1.7, 2.2))
+	var car: Node3D = aj.n
+	var keski := car.to_global((aj.laatikko as AABB).get_center())
+	var puoli := Vector3(at.x - keski.x, 0, at.z - keski.z).normalized()
+	for i in kipinoita:
+		var p := keski + puoli * 1.15 + Vector3(rng.randf_range(-0.5, 0.5), rng.randf_range(-0.2, 0.6), rng.randf_range(-0.5, 0.5))
+		_streak(p, puoli * rng.randf_range(3.0, 8.0) + Vector3(0, rng.randf_range(1.0, 5.0), 0), 0.25)
 
 
 ## Kranaatti tai bensaroihu katkaisee säteellä olevat puut: runko poikki keskivaiheilta, latvaosa kaatuu iskemästä
@@ -5104,7 +5231,7 @@ func _puu_maahan(kaato: Dictionary) -> void:
 		if is_instance_valid(pv) and (pv as Node3D).has_meta("bensa") and alla.call((pv as Node3D).global_position, 1.0):
 			_sytyta(pv, 10.0)
 	for aj: Dictionary in pr.ajoneuvot:
-		if aj.rikki or aj.has("painunut"):
+		if aj.rikki or aj.has("painunut") or aj.get("panssari", false):  # puu ei paina panssaria kasaan
 			continue
 		for i in 9:
 			if _ajoneuvon_etaisyys(aj, tyvi.lerp(karki, i / 8.0)) < 0.3:
@@ -5193,8 +5320,9 @@ func _bensa_roihu(at: Vector3, teho := 1.0) -> void:
 			var wo: WeakRef = weakref(osa)
 			_after(0.15 + d2 * 0.08, func() -> void: _sytyta(wo.get_ref(), rng.randf_range(8.0, 16.0)))
 		for aj: Dictionary in _props[target_i].ajoneuvot:  # palava bensa sytyttää viereisen ajoneuvon
-			if not aj.rikki and _ajoneuvon_etaisyys(aj, at) < 5.0 * teho:
-				_after(rng.randf_range(0.4, 1.0), func() -> void: _rajayta_ajoneuvo(aj, at))
+			var d_aj := _ajoneuvon_etaisyys(aj, at)
+			if d_aj < 5.0 * teho:  # palava bensa vaurioittaa viereisen ajoneuvon
+				_after(rng.randf_range(0.4, 1.0), func() -> void: _osu_ajoneuvoon(aj, at, d_aj, 9.0))
 	for latva: Node3D in _latvat:  # ennestään maassa olevat latvat syttyvät
 		if latva.global_position.distance_to(at) < 5.0 * teho and not _kaadot.any(func(k: Dictionary) -> bool: return k.latva == latva):
 			_sytyta(latva, rng.randf_range(14.0, 24.0))
@@ -5232,7 +5360,12 @@ func _step_palot(delta: float) -> void:
 		var n: Node3D = e.n
 		e.t += delta
 		e.seur -= delta
-		if e.seur <= 0.0:
+		if e.seur <= 0.0 and e.get("savu", false):  # moottori savuaa ilman liekkejä
+			e.seur = rng.randf_range(0.25, 0.4)
+			var h := rng.randf_range(0.35, 0.55)
+			_puff(n.global_position, Color(h, h, h * 0.97, 0.45), 0.3, 1.6, 2.8,
+				Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(0.9, 1.6), rng.randf_range(-0.3, 0.3)))
+		elif e.seur <= 0.0:
 			e.seur = rng.randf_range(0.1, 0.2) * maxf(1.0, _palavat.size() / 6.0)  # monta palavaa: harvemmin (partikkeleita rajallisesti)
 			var loppu := clampf(1.0 - e.t / maxf(1.0, e.kesto), 0.15, 1.0)  # liekki hiipuu loppua kohti
 			var koko: Vector2 = n.get_meta("palokoko", Vector2(0.3, 0.3))  # hylky palaa koko pituudeltaan
@@ -6425,30 +6558,9 @@ func _lentokamera() -> void:
 	_ymparisto.fog_density = SUMU * 0.12  # korkealta ja kaukaa näkyy
 
 
-## Ilmassa olevat kranaatit (kaikkien heittimien) suurennettuina, koska oikeankokoinen ei erottuisi näin kaukaa.
-## Lentonäkymässä lisäksi heittimen ja maalin paikat.
+## Lentonäkymään heittimen ja maalin paikat.
 func _draw_lento(s: Vector2, k: float) -> void:
 	var mitta := s / Vector2(_vp.size)
-	for fl: Array in _flying:
-		var n: Node3D = fl[0]
-		if _cam.is_position_behind(n.global_position):
-			continue
-		var q := _cam.unproject_position(n.global_position) * mitta
-		if not Rect2(Vector2.ZERO, s).grow(40.0).has_point(q):  # kaukana ruudun ulkopuolella kuviota ei voi kolmioida
-			continue
-		var u := (_cam.unproject_position(n.global_position + n.global_basis.y * 6.0) * mitta - q).normalized()  # kärjen suunta
-		if u == Vector2.ZERO:
-			u = Vector2.UP
-		var v := u.orthogonal()
-		var muoto := PackedVector2Array()
-		for p: Vector2 in [Vector2(11, 0), Vector2(8, 3), Vector2(2, 4.5), Vector2(-5, 2), Vector2(-7, 2), Vector2(-11, 5),
-				Vector2(-11, -5), Vector2(-7, -2), Vector2(-5, -2), Vector2(2, -4.5), Vector2(8, -3)]:
-			muoto.append(q + (u * p.x + v * p.y) * k)
-		_view.draw_colored_polygon(muoto, Color(0.16, 0.18, 0.11))
-		muoto.append(muoto[0])
-		_view.draw_polyline(muoto, Color(1.0, 0.97, 0.85), 1.5 * k, true)
-	if _cam_mode != "lento":
-		return
 	for kohde: Array in [["HEITIN", _muzzle()], ["MAALI", ground_at(ordered_s, range_of(ordered_e, ordered_p))]]:
 		if _cam.is_position_behind(kohde[1]):
 			continue
@@ -6717,7 +6829,7 @@ func _draw_ui() -> void:
 	var k := s.y / 720.0
 	if _kiikari_hold:
 		_draw_binoculars(s, k)
-	elif phase == "ammunta" and _cam_mode in ["lento", "maali"]:
+	elif _cam_mode == "lento" and not _flying.is_empty():
 		_draw_lento(s, k)
 	_bubble_rects.clear()
 	if _note_t > 0.0 and _note != "":  # kerrontalaatikko samoin mitoin kuin _draw_box piirtää sen
