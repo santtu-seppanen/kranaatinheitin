@@ -15,11 +15,11 @@ from piper_tts import PiperVoice, SynthesisConfig
 SR = 48000
 # rooli: (korkeus, nopeus: lopullinen kesto normaalista, taso, panorointi)
 ROOLIT = {
-    "johtaja": (0.87, 0.86, 1.0, -0.12),
-    "valvoja": (0.83, 0.88, 1.0, 0.15),
-    "suuntaaja": (0.95, 0.84, 0.6, 0.25),
-    "lataaja": (0.90, 0.84, 0.64, 0.35),
-    "ammusmies": (0.98, 0.84, 0.56, 0.5),
+    "johtaja": (1.13, 0.64, 1.0, -0.12),
+    "valvoja": (0.92, 0.74, 1.0, 0.15),
+    "suuntaaja": (0.95, 0.72, 0.6, 0.25),
+    "lataaja": (0.90, 0.72, 0.64, 0.35),
+    "ammusmies": (0.98, 0.72, 0.56, 0.5),
     "tj": (0.92, 0.84, 0.85, 0.0),
 }
 YKKOSET = ["nolla", "yksi", "kaksi", "kolme", "neljä", "viisi", "kuusi", "seitsemän", "kahdeksan", "yhdeksän"]
@@ -61,7 +61,7 @@ def puristin(x, kynnys, suhde):
 def kasky(aani, teksti, rooli):
     korkeus, kesto, _, _ = ROOLIT[rooli]
     if len(teksti) < 16 and rooli != "tj":  # yksi lyhyt sana puuroutuu nopeana
-        kesto *= 1.18
+        kesto *= 1.08
     osat = [np.asarray(c.audio_float_array) for c in aani.synthesize(
         teksti, SynthesisConfig(length_scale=kesto * korkeus, noise_scale=0.5, noise_w_scale=0.1))]
     x = np.concatenate(osat)

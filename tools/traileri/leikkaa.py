@@ -13,7 +13,7 @@ from pathlib import Path
 
 FPS = 30
 VARIT = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
-# (otos, merkki, siirto merkistä s, kesto s, äänen taso)
+# (otos, merkki, siirto merkistä s, kesto s, äänen taso[, nopeutus])
 LEIKKEET = [
     ("maisema", "lento", 0.3, 6.6, 0.0),
     # 01 asemaanmeno
@@ -30,9 +30,9 @@ LEIKKEET = [
     ("laskenta", "korjausnelio", 0.4, 4.6, 1.0),
     # 03 johtaminen
     ("johto", "kirja", 0.6, 3.2, 1.0),
-    ("johto", "1_johtaja", 0.0, 9.6, 1.0),
+    ("johto", "1_johtaja", 0.0, 7.2, 1.0, 1.33),
     # 04 suuntaus
-    ("johto", "1_suuntaaja", 0.0, 1.8, 1.0),
+    ("johto", "1_suuntaaja", 0.0, 1.5, 1.0),
     ("suuntaus", "rummut", 0.1, 2.4, 1.0),
     ("suuntaus", "suuntaa", 0.2, 3.1, 1.0),
     ("suuntaus", "kuplat", 0.3, 3.1, 1.0),
@@ -66,7 +66,7 @@ TEKSTIT = [
     ("selite", 9, 0.2, 2.9, {"otsikko": "Sääsanoma METB3: tuuli, lämpötila ja tiheys"}),
     ("selite", 10, 0.2, 4.2, {"otsikko": "Korjaus tulenjohdon suunnasta korjausneliöllä"}),
     ("luku", 11, 0.1, 3.0, {"nro": "03", "otsikko": "JOHTAMINEN", "ala": "Tulikomentopöytäkirja, selkeä komento ja toisto"}),
-    ("luku", 13, 0.0, 1.8, {"nro": "04", "otsikko": "SUUNTAUS", "ala": "Arvot suuntaimeen, risti ja apukeppi, kuplat"}),
+    ("luku", 13, 0.0, 2.2, {"nro": "04", "otsikko": "SUUNTAUS", "ala": "Arvot suuntaimeen, risti ja apukeppi, kuplat"}),
     ("luku", 17, 0.1, 2.6, {"nro": "05", "otsikko": "TULIKOMENNOT", "ala": "Eri komento, eri vaikutus kohteessa"}),
     ("komento", 18, 0.0, 2.8, {"otsikko": "KERRAN AMPUKAA!", "ala": "Haarukointi: tähystä iskemä ja korjaa"}),
     ("komento", 20, 0.0, 4.2, {"otsikko": "NELJÄ KERTAA AMPUKAA!", "ala": "Tehoammunta: sarja maaliin"}),
@@ -90,10 +90,10 @@ PUHE = [
     (21, 0.0, "lataaja", "Lataan neljä kertaa ensimmäisellä!"),
     (23, 0.6, "johtaja", "Tulikomentoja!"),
     (24, 0.0, "johtaja", "Isku! Ampukaa!"),
-    (24, 2.3, "lataaja", "Lataan iskun ensimmäisellä!"),
-    (25, 1.0, "johtaja", "Huomio, tulta!"),
+    (24, 1.6, "lataaja", "Lataan iskun ensimmäisellä!"),
+    (25, 0.6, "johtaja", "Huomio, tulta!"),
     (29, 0.1, "johtaja", "Sulku! Kolme kertaa ampukaa!"),
-    (30, 1.4, "johtaja", "Huomio, tulta!"),
+    (30, 0.6, "johtaja", "Huomio, tulta!"),
     (31, 5.4, "johtaja", "Tuli seis! Tehtävä päättyi."),
 ]
 PUHE_OTOKSESTA = [12, 16]  # näissä leikkeissä repliikit ja ajat tulevat pelistä
@@ -127,20 +127,21 @@ def repliikit(tyo, leikkeet):
         l = leikkeet[i]
         for rivi in (tyo / f"{l['otos']}.log").read_text(errors="replace").splitlines():
             osat = rivi.split("|")
-            if osat[0] == "MERKKI" and osat[2] == "puhe" and osat[3] != "valvoja" and l["a"] - 0.05 <= float(osat[1]) < l["a"] + l["n"] / FPS - 0.3:
-                ulos.append({"t": l["alku"] + float(osat[1]) - l["a"], "rooli": osat[3], "teksti": osat[4].replace("VALMIS", "Heitin valmis")})  # pelkkä "valmis" jää synteesissä epäselväksi
+            if osat[0] == "MERKKI" and osat[2] == "puhe" and osat[3] != "valvoja" and l["a"] - 0.05 <= float(osat[1]) < l["a"] + l["n"] / FPS * l["nopeus"] - 0.3:
+                ulos.append({"t": l["alku"] + (float(osat[1]) - l["a"]) / l["nopeus"], "rooli": osat[3], "teksti": osat[4].replace("VALMIS", "Heitin valmis")})  # pelkkä "valmis" jää synteesissä epäselväksi
     return ulos
 
 
 def aikajana(tyo):
     kaikki = {o: merkit(tyo, o) for o in {l[0] for l in LEIKKEET}}
     t, leikkeet = 0.0, []
-    for otos, merkki, siirto, kesto, taso in LEIKKEET:
+    for otos, merkki, siirto, kesto, taso, *loput in LEIKKEET:
+        nopeus = loput[0] if loput else 1.0
         n = round(kesto * FPS)
         a = kaikki[otos][merkki] + siirto
-        if a + kesto > kaikki[otos]["loppu"] + 0.25:
+        if a + kesto * nopeus > kaikki[otos]["loppu"] + 0.25:
             print(f"VAROITUS: {otos}/{merkki} loppuu kesken ({a + kesto:.1f} > {kaikki[otos]['loppu']:.1f})")
-        leikkeet.append({"otos": otos, "merkki": merkki, "a": round(a * FPS) / FPS, "n": n, "taso": taso, "alku": t})
+        leikkeet.append({"otos": otos, "merkki": merkki, "a": round(a * FPS) / FPS, "n": n, "taso": taso, "nopeus": nopeus, "alku": t})
         t += n / FPS
     tekstit = [{"laji": l, "alku": leikkeet[i]["alku"] + s, "loppu": leikkeet[i]["alku"] + s + k, **x} for l, i, s, k, x in TEKSTIT]
     j = {"kesto": t, "leikkeet": leikkeet, "tekstit": tekstit, "puhe": repliikit(tyo, leikkeet)}
@@ -161,9 +162,9 @@ def koosta(tyo, ulos):
         l = j["leikkeet"][i]
         d = l["n"] / FPS
         # Varjot hieman auki ja lämpöä: metsän siimeksessä kasvot jäävät muuten tummiksi.
-        aja("-ss", f"{l['a']:.4f}", "-i", tyo / f"{l['otos']}.avi", "-frames:v", l["n"], "-t", f"{d:.4f}",
-            "-vf", f"fps={FPS},scale=1920:1080:in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p,eq=gamma=1.10:contrast=1.04:saturation=1.04",
-            "-af", f"volume={l['taso']},apad=whole_dur={d:.4f},afade=t=in:d=0.03,afade=t=out:st={d - 0.06:.4f}:d=0.06",
+        aja("-ss", f"{l['a']:.4f}", "-t", f"{d * l['nopeus'] + 0.2:.4f}", "-i", tyo / f"{l['otos']}.avi", "-frames:v", l["n"], "-t", f"{d:.4f}",
+            "-vf", f"setpts=PTS/{l['nopeus']},fps={FPS},scale=1920:1080:in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p,eq=gamma=1.10:contrast=1.04:saturation=1.04",
+            "-af", f"atempo={l['nopeus']},volume={l['taso']},apad=whole_dur={d:.4f},afade=t=in:d=0.03,afade=t=out:st={d - 0.06:.4f}:d=0.06",
             "-c:v", "libx264", "-crf", 14, "-preset", "veryfast", *VARIT, "-c:a", "pcm_s16le", "-ar", 48000, "-ac", 2,
             osat / f"{i:02d}.mkv")
 
