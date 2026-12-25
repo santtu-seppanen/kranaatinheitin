@@ -135,14 +135,14 @@ const RESERVISTS := {
 	"valvoja": {"skin": Color(0.9, 0.72, 0.62), "hair": "Hair_Buzzed", "hair_color": Color(0.6, 0.6, 0.58), "height": 1.8, "belly": 0.9, "beard": false},
 	"laskija": {"skin": Color(0.96, 0.8, 0.7), "hair": "Hair_Buzzed", "hair_color": Color(0.45, 0.32, 0.2), "height": 1.78, "belly": 0.3, "beard": false},
 }
-## Paikat (heittimen avaruus; -Z = maali) ja asennot. Suuntaaja polvillaan suuntaimen vasemmalla puolella, lataaja putken oikealla
-## puolella suun takana (ei koskaan suun edessä), apusuuntaaja hänen vierellään, ammusmies (panostaja) heidän takanaan
-## kranaattien luona, johtaja takana oikealla kiikari silmillä.
+## Paikat (heittimen avaruus; -Z = maali) ja asennot. Suuntaaja polvillaan suuntaimen vasemmalla puolella. Oikealla
+## apusuuntaaja etummaisena tuella ja lataaja hänen takanaan putken vieressä (kumpikaan ei suun edessä), ammusmies
+## (panostaja) lataajan takana kranaattien luona, johtaja takana kiikari silmillä.
 const SPOTS := {
 	"suuntaaja": [Vector3(-0.62, 0, -0.24), -PI / 2.0 + 0.15],
-	"lataaja": [Vector3(0.66, 0, -0.6), PI / 2.0],  # polvillaan putken oikealla, kypärä irti putkesta
-	"apusuuntaaja": [Vector3(0.64, 0, 0.16), PI / 2.0],  # pitää tukea ja putkea oikealta
-	"ammusmies": [Vector3(1.38, 0, -0.08), 2.45],  # laatikon vieressä, kääntyy ojentamaan kranaatin lataajalle
+	"lataaja": [Vector3(0.54, 0, -0.17), 1.3],  # polvillaan putken oikealla, tiputtaa kranaatin
+	"apusuuntaaja": [Vector3(0.62, 0, -0.84), PI / 2.0 + 0.35],  # etummaisena, pitää tukea ja putkea oikealta
+	"ammusmies": [Vector3(0.78, 0, 1.05), -0.75],  # laatikon ja lataajan välissä, ojentaa kranaatin lataajalle
 	"johtaja": [Vector3(-1.5, 0, 1.4), 0.15],
 	"valvoja": [Vector3(-5.0, 0, 3.6), -0.75],  # harjoituksen johtaja laskijan vieressä seuraamassa tilannetta
 	"laskija": [Vector3(-5.1, 0, 2.5), -1.09],  # maavallin ulkopuolella huutomatkan päässä, kasvot tasoon ja heittimeen
@@ -2550,10 +2550,10 @@ const PANOSTAJA_IRTI := 1.6
 const SUULLA := 2.5  # kranaatti putken suun yläpuolella
 const SUUSSA := 3.0  # pyrstö suun sisällä
 const PAASTO := 3.8
-const LUOVUTUS := Vector3(1.02, 1.1, -0.32)  # kranaatin rungon keskikohta luovutuksessa: panostajan ja lataajan välissä
+const LUOVUTUS := Vector3(0.68, 1.06, 0.47)  # kranaatin rungon keskikohta luovutuksessa: panostajan ja lataajan välissä
 const SUUN_YLLA := 0.13  # kranaatti tuodaan suulle näin paljon ylempää: pyrstö mahtuu reunan yli
-const PANOSTAJA_OJENTAA := 0.98  # panostajan suunta luovutuksessa (rotation.y, kohti LUOVUTUSta); laatikolla SPOTS.ammusmies
-const LATAAJA_OTTAA := 4.05  # lataajan rintamasuunta luovutuksessa (kohti LUOVUTUSta); putkella SPOTS.lataaja, kääntyy apusuuntaajan puolelta
+const PANOSTAJA_OJENTAA := 0.15  # panostajan suunta luovutuksessa (rotation.y, kohti lataajaa); laatikolla SPOTS.ammusmies
+const LATAAJA_OTTAA := 3.1  # lataajan rintamasuunta luovutuksessa (taakse panostajaan päin); putkella SPOTS.lataaja
 const LATAAJAN_NOJA := 0.12  # rad taaksepäin
 const OTTEEN_AIKA := 0.3  # s levosta otteeseen
 var _ojennus_t := INF
