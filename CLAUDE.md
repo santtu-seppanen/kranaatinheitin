@@ -33,3 +33,15 @@ tai muita hahmojärjestelmän osia, jotka on karsittu (ks. `docs/grafiikka.md`),
 skriptissä olisi jäsennysvirhe, joten tätä ei voi jättää väliin), taukovalikon, kosketusnappien ja tuhoutumisen testit sekä läpipelit eri rooleissa varustuksesta
 tulosruutuun. Aja se ennen kuin viet työn mainiin. Kuvat jokaisesta vaiheesta:
 `godot ./ -- --lapipeli=johtaja --kuvat=/tmp/vaiheet`.
+
+## GitHub-tunnus
+
+Tässä repossa käytetään aina GitHub-tunnusta `santtu-seppanen`, ei koneen muita tunnuksia (push antaa muuten 403). Älä vaihda
+koneen aktiivista tunnusta (`gh auth switch`), koska se vaikuttaa muihin repoihin. Uudessa kloonissa tunnus asetetaan vain repolle:
+
+```sh
+git config --local --replace-all credential.https://github.com.helper ""
+git config --local --add credential.https://github.com.helper '!f() { test "$1" = get && echo username=santtu-seppanen && echo "password=$(gh auth token -u santtu-seppanen)"; }; f'
+```
+
+`gh`-komennot (PR:t, issuet): `GH_TOKEN=$(gh auth token -u santtu-seppanen) gh ...`
