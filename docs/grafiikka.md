@@ -144,10 +144,18 @@ Käynnistyksen rakennusvaiheet saa näkyviin diagnostiikka-ajossa (`LATAUS`-rivi
 Putki on ontto (`_avoin_lierio`, `_putken_sisus`): suun reuna, sisäpinta tummuu mustaksi alaspäin ja kranaatti uppoaa siihen.
 Lataajan kypärä ei saa osua putkeen: kun kranaatti ei ole käsissä, hän nojaa pois suulta (`LATAAJAN_NOJA`).
 
-**Miehistö.** Suuntaaja on heittimen vasemmalla puolella, oikealla apusuuntaaja etummaisena tuella ja lataaja hänen takanaan putken
-vieressä; panostaja (`ammusmies`) on lataajan takana laatikkopinon luona. Lataaja tiputtaa kranaatin. Panostaja pitää käsiään seuraavassa kranaatissa, nousee seisomaan ja ojentaa sen; lataaja kääntyy häneen päin (`LATAAJA_OTTAA`), ottaa kranaatin edestään ja kääntyy putkelle;
-lataaja vie sen suulle (`_ojenna_kranaatti`, reitti hahmon edessä `_hahmon_edessa`, ajat vakioissa `OJENNETTU`…`SUUSSA`). Sama ote (`_kranaattiote`) on molemmilla.
-Kierto kestää 4,2 s (`LATAUS_VALI`), ja lataaja päästää kranaatin 3,8 s:n kohdalla (`PAASTO`). Apusuuntaaja pitää tukea ja putkea ja painuu taaksepäin laukauksen ajaksi.
+**Miehistö.** Suuntaaja ja hänen edessään apusuuntaaja ovat heittimen vasemmalla puolella, lataaja yksin oikealla; panostaja
+(`ammusmies`) on lataajan takana laatikkopinon luona ja pitää käsiään seuraavassa kranaatissa.
+
+- **Lataus.** Lataaja odottaa polvillaan kädet polvella, nousee, ottaa kranaatin panostajalta, astuu suun viereen, pudottaa
+  kranaatin molemmin käsin ja painuu polvilleen ennen laukausta (`_lataaja_toimii`). Polvillaan hänen käsivartensa eivät
+  yllä kranaatin kummallekin kyljelle. Kranaatin reitti on `_ojenna_kranaatti`, ajat vakioissa `OJENNETTU`…`SUUSSA`. Ote
+  vaihtuu pehmeästi edellisestä, myös kämmenen asento (`_ote_alku`). Kierto kestää 4,2 s (`LATAUS_VALI`), ja kranaatti
+  irtoaa 3,8 s:n kohdalla (`PAASTO`).
+- **Tuen jalat.** Suuntaruuvi kääntää putkea, ja jalat pysyvät maassa. Yli `JALKA_VARA` piirun (80) siirrossa apusuuntaaja ja lataaja
+  nostavat jalat ja kääntävät ne putken mukana (`_siirra_jalkoja`). Suuntaaja, apusuuntaaja ja lataaja kiertävät jalkojen
+  mukana (`_paikka`), joten kädet yltävät koko ampumasektorissa.
+- Apusuuntaaja pitää tuen vasemmasta jalasta suuntaimen näkölinjan alapuolelta ja suoristuu laukauksen ajaksi.
 
 ## Räjähdys ja viholliset
 

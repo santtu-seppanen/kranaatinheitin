@@ -20,12 +20,13 @@ const APU := "apusuuntaaja"
 const REITIT := {
 	"apusuuntaaja": [[0.8, 2.3, Vector3(0.1, 0, 6.4), Vector3(0.0, 0, 3.0)], [2.3, 3.2, Vector3(0.0, 0, 3.0), Vector3(0.0, 0, 0.62)],
 		[5.5, 6.0, Vector3(0.0, 0, 0.62), Vector3(0.8, 0, 0.0)], [6.0, 6.6, Vector3(0.8, 0, 0.0), Vector3(0.48, 0, -1.02)],
-		[13.4, 13.9, Vector3(0.48, 0, -1.02), Vector3(0.62, 0, -0.84)]],
+		[12.2, 13.0, Vector3(0.48, 0, -1.02), Vector3(-0.1, 0, -1.5)],
+		[13.0, 13.9, Vector3(-0.1, 0, -1.5), Vector3(-0.46, 0, -0.84)]],
 	"ammusmies": [[9.4, 11.0, Vector3(1.0, 0, 6.8), Vector3(0.5, 0, 3.0)], [11.0, 12.1, Vector3(0.5, 0, 3.0), Vector3(0.78, 0, 1.05)]],
 	"suuntaaja": [[4.4, 5.8, Vector3(-0.9, 0, 6.6), Vector3(-0.3, 0, 3.0)], [5.8, 7.0, Vector3(-0.3, 0, 3.0), Vector3(-0.72, 0, -0.85)],
 		[8.3, 9.0, Vector3(-0.72, 0, -0.85), Vector3(-0.62, 0, -0.24)]],
 	"lataaja": [[7.4, 8.9, Vector3(1.0, 0, 6.8), Vector3(0.3, 0, 3.0)], [8.9, 10.2, Vector3(0.3, 0, 3.0), Vector3(0.58, 0, 0.25)],
-		[13.0, 13.6, Vector3(0.58, 0, 0.25), Vector3(0.54, 0, -0.17)]],
+		[13.0, 13.6, Vector3(0.58, 0, 0.25), Vector3(0.66, 0, -0.3)]],
 }
 ## Osa: [kantaja, näkyviin, asetus alkaa, asetus päättyy]
 const OSAT := {

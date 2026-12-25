@@ -146,7 +146,8 @@ Kulku, roolit ja laskijan työ ovat samat kuin koordinaattimenetelmässä, mutta
 heitinryhmää. Pelaajan ryhmä on 2. ryhmä keskellä; 1. ja 3. ryhmä ovat tietokoneen ohjaamia, 20 m vasemmalla ja
 oikealla kuvan ulkopuolella. Ne ampuvat jokaisella komennolla yhtä monta kranaattia samalla panoksella, sivulla ja
 korolla, joten iskemät ovat maalissa 20 m:n välein rinnakkain. Pelaajan suuntausvirhe vaikuttaa vain oman ryhmän iskemään.
-Maalinäkymässä (ja TJ:n näkymässä) näkyvät kaikkien ryhmien iskemät, välinäytöksessä ryhmän numerolla merkittyinä. TJ
+Maalinäkymässä (ja TJ:n näkymässä) näkyvät kaikkien ryhmien iskemät, välinäytöksessä ryhmän numerolla merkittyinä.
+Lentonäkymään on merkitty kaikki kolme heitintä ja kunkin kranaatin viereen sen heittimen numero. TJ
 korjaa iskemien keskipisteestä, ja tehoammuntaan siirrytään, kun keskipiste on alle 15 m maalista. Tilanneruutu kertoo, mitä
 ryhmät 1 ja 3 tekevät. Kunkin ryhmän laukaus lähtee satunnaisella viiveellä, joten iskemien järjestys ja välit vaihtelevat.
 
@@ -342,7 +343,7 @@ ampumataulukoita:
 
 - Ryhmän tehtävät (heittimenjohtaja, suuntaaja, apusuuntaaja, lataaja, panostaja, ammusmiehet): suuntaaja asettaa
   arvot suuntaimelle ja suuntaa heittimen, apusuuntaaja tasaa kuplat ([Wikipedia: Kranaatinheitinryhmä](https://fi.wikipedia.org/wiki/Kranaatinheitinryhm%C3%A4)).
-  Pelissä suuntaaja tekee molemmat.
+  Pelissä suuntaaja tekee molemmat. Suurissa sivun muutoksissa apusuuntaaja ja lataaja siirtävät tuen jalkoja.
 - Laskija (tasoryhmä) muuntaa tulenjohdon korjaukset ampuma-arvoiksi; "saapas" eli kulmaviivain, sivu kaarelta ja koro
   suoralta asteikolta; sivun peruslukema 30-00 kiinnityspisteen ollessa edessä
   ([maanpuolustus.net, Kranaatinheittimistö](https://maanpuolustus.net/threads/kranaatinheittimist%C3%B6.3673/page-136)).
