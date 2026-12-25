@@ -147,14 +147,20 @@ Putki on ontto (`_avoin_lierio`, `_putken_sisus`): suun reuna, sisäpinta tummuu
 (`ammusmies`) on lataajan takana laatikkopinon luona ja pitää käsiään seuraavassa kranaatissa.
 
 - **Lataus** (`_lataaja_toimii`) on [Puolustusvoimien videon](https://youtu.be/dPIHImp_vP4?t=62) mukainen. Lataaja on koko ajan
-  polvillaan: hän ottaa kranaatin panostajalta, pitää sitä suulla molemmin käsin selkä pystyssä, päästää, vetää kädet alas ja
-  kääntyy kumartuen poispäin. Kranaatin reitti on `_ojenna_kranaatti`, ajat vakioissa `OJENNETTU`…`SUUSSA`. Ote vaihtuu
+  polvillaan ja ottaa kranaatin panostajalta selkä suorana, jottei kranaatti osu päähän. Suulla hän pitää sitä molemmin
+  käsin. HUOMIO-kohdassa (`SUUSSA`) vasen käsi laskeutuu tuen poikkiputkelle, ja päästön jälkeen oikea tuen jalalle
+  (`_lataajan_ote`): hän vakauttaa heitintä laukauksen ajan kasvot siihen päin. Panostaja on kyykyssä selkä suorana ja katsoo
+  lataajaa. Kranaatin reitti on `_ojenna_kranaatti`, ajat vakioissa `OJENNETTU`…`SUUSSA`. Ote vaihtuu
   pehmeästi edellisestä, myös kämmenen asento (`_ote_alku`). Kierto kestää 4,2 s (`LATAUS_VALI`), ja kranaatti irtoaa
   3,8 s:n kohdalla (`PAASTO`).
 - **Johtajan käsimerkit** (`_johtajan_merkki`, tila `_merkki`): käsi sivulla, ylös ja alas samaan aikaan sanojen kanssa. Kiikari
   roikkuu ammunnan ajan rinnalla.
-- **Kukaan ei ole laukauksessa putken suun yläpuolella.** Johtaja on ammunnan ajan polvillaan, ja kaikki kumartuvat
-  (`_suojautuminen`, `SUOJA_KUMARRUS`). Läpipeli tarkistaa kypärien korkeuden jokaisessa laukauksessa (`suun_ylapuolella`).
+- **Johtajan asento** (`_johtaja_polvillaan`): koordinaattimenetelmässä hän on koko ajan polvillaan. Suorasuuntauksessa hän
+  polvistuu sarjan ajaksi ja nousee viimeisen laukauksen lähdettyä tähystämään kiikarilla.
+- **Sormimitta** (`scripts/sormimitta.gd`): käsi on oma hahmonsa, joka seuraa kameraa ja luodaan ensikäytössä. Ranteen paikat
+  (`TAVAT`) on mitattu mallin verkosta niin, että sormien leveys vastaa piirulukua.
+- **Laukauksessa miehistö on suun alapuolella.** Johtaja on silloin polvillaan, ja kaikki kumartuvat (`_suojautuminen`,
+  `SUOJA_KUMARRUS`). Sääntö ei ole ehdoton, eikä sitä testata.
 - **Tuen jalat.** Suuntaruuvi kääntää putkea, ja jalat pysyvät maassa. Yli `JALKA_VARA` piirun (80) siirrossa apusuuntaaja ja lataaja
   nostavat jalat ja kääntävät ne putken mukana (`_siirra_jalkoja`). Suuntaaja, apusuuntaaja ja lataaja kiertävät jalkojen
   mukana (`_paikka`), joten kädet yltävät koko ampumasektorissa.

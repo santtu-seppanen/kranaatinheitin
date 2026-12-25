@@ -30,6 +30,7 @@ const Asemaanajo := preload("res://scripts/asemaanajo.gd")
 const Vihollinen := preload("res://scripts/vihollinen.gd")
 const Vaunut := preload("res://scripts/vaunut.gd")
 const Sulku := preload("res://scripts/sulku.gd")
+const Sormimitta := preload("res://scripts/sormimitta.gd")
 const Pose := preload("res://scripts/pose.gd")
 const Looks := preload("res://scripts/looks.gd")
 const HintBar := preload("res://scripts/hint_bar.gd")
@@ -208,9 +209,9 @@ var _cam_fov := 50.0
 var _kiikari_hold := false  # kiikari silmillä (johtaja pitää hyppynäppäintä pohjassa)
 var _kiikari_sivu := 0.0  # kiikarin kääntö maalista (piirua, + oikealle)
 var _vihje := false  # vaikean tason korjausvihje näkyvissä kiikarissa
-var _sormet := false  # johtajan kiikari sormitilassa (F): ei piiruasteikkoa eikä lukemia, vain sormet
+var _mittatapa := 0  # johtajan mittaväline (F vaihtaa): 0 = piirukiikari, 1 = yksi sormi, 2 = kolme sormea, 3 = nyrkki
+var _sormimitta: Node3D  # käsi silmien edessä, luodaan ensikäytössä
 var _obs_karkea := ""  # sormitilan havainto: etäisyys 50 m:n tarkkuudella
-const SORMI := 30.0  # yhden sormen leveys (piirua)
 const PERUSKORO := 500.0  # peruslukema (panos 0: 500 m)
 const TAULUKON_MATKAT := [200, 300, 400, 500, 600, 700, 800, 900, 1000]
 const TAULUKON_PANOKSET := 3  # 0–2 riittävät maalien etäisyyksille
@@ -2198,6 +2199,7 @@ func _apply_heitin() -> void:
 	for f: Vector3 in FEET:
 		jalat.append(f.rotated(Vector3.UP, jalkakulma) + nosto)
 	_heitin.set_meta("jalat", [hub, jalat[0], jalat[1]])
+	_heitin.set_meta("poikkiputki", trav)
 	# Korotuskoneisto: putki suuntakoneistosta jalkojen niveleen, korotusruuvin käsipyörä sen vasemmalla kyljellä.
 	B.tube(tuki, trav, hub, 0.03, OLIVE.darkened(0.25))
 	var e_c := hub.lerp(trav, 0.55) + Vector3(-0.13, 0, 0)
@@ -2430,7 +2432,7 @@ func _kneel(ch: Node3D) -> void:
 	ch.anim.seek(_kneel_t, true)
 	ch.position.y = KNEEL_LIFT
 	_lataajan_asento = "polvi"
-	_lataajan_kadet = ""
+	_lataajan_kadet.clear()
 
 
 func _idle_anim(r: String) -> String:
@@ -2558,16 +2560,21 @@ func _pose_hands() -> void:
 		jo = null
 	if jo != null and jo.has_meta("kiikari"):
 		var bino: Node3D = jo.get_meta("kiikari")
-		if phase == "ammunta" or _merkki != "":
+		if _johtaja_polvillaan() or (_merkki != "" and phase != "ammunta"):
 			_johtajan_merkki(jo, bino, get_process_delta_time())
+			_kiikari_t = 0.0
+			for lr: String in ["_l", "_r"]:
+				_kiikari_lepo[lr] = jo.bone_position("hand" + lr)
 			return
 		_merkki_kulma = 0.0
-		var at: Vector3 = jo.bone_position("Head") + BINO_AT
+		_kiikari_t += get_process_delta_time()
+		var nosto := smoothstep(0.0, 0.5, _kiikari_t)  # kiikari ja kädet nousevat silmille samalla kun hän nousee seisomaan
+		var at: Vector3 = (jo.bone_position("spine_03") + KIIKARI_RINNALLA).lerp(jo.bone_position("Head") + BINO_AT, nosto)
 		bino.position = at
 		for lr in ["_r", "_l"]:
 			var sd := 1.0 if lr == "_r" else -1.0
 			var out := jo.global_basis.x * sd
-			_hand(jo, lr, jo.to_global(at) + out * 0.064, -out, sd, Vector3.UP)
+			_hand(jo, lr, jo.to_global(at) + out * 0.064, -out, sd, Vector3.UP, PALM_GAP, nosto, _kiikari_lepo.get(lr, Vector3.ZERO))
 
 
 ## Kranaatin matka laatikolta putken suulle: panostaja nostaa sen ja ojentaa, lataaja ottaa vastaan ja vie putken suulle.
@@ -2581,11 +2588,15 @@ const PAASTO := 3.8
 const LUOVUTUS := Vector3(0.68, 0.9, 0.4)  # kranaatin rungon keskikohta luovutuksessa: panostajan ja lataajan välissä
 const SUUN_YLLA := 0.13  # kranaatti tuodaan suulle näin paljon ylempää: pyrstö mahtuu reunan yli
 const PANOSTAJA_OJENTAA := 0.15  # panostajan suunta luovutuksessa (rotation.y, kohti lataajaa); laatikolla SPOTS.ammusmies
+const PANOSTAJAN_SELKA := -0.5  # kyykyssä selkä suorana (_kumarra)
 const PANOSTAJAN_ASKEL := Vector3(-0.03, 0, -0.18)  # panostaja astuu lataajaa kohti
 const LATAAJA_SUULLA := 0.44  # lataaja on suulle vietäessä polvillaan näin paljon putken oikealla puolella (m)
+const LATAAJA_LAUKAUKSESSA := 0.8  # laukauksessa kumartuneena tukeen nojaten: kypärä mahtuu putken viereen
 const LATAAJA_EDESSA := -0.38  # ei tätä edemmäs (z heittimen avaruudessa): tuen oikea jalka on siinä
 ## Kumarrus (rad), jolla kypärä jää laukauksessa selvästi suun alapuolelle myös matalimmalla putkella (suu 0,92 m).
 const SUOJA_KUMARRUS := {"lataaja": 0.7, "johtaja": 0.65, "suuntaaja": 0.28, "apusuuntaaja": 0.28, "ammusmies": 0.28}
+const LATAAJA_KUMARRUS_YLHAALLA := 0.5  # lataajalle riittää vähempi, kun putki on pystymmässä (suu 1,1 m)
+const LATAAJA_SELKA_SUORANA := -0.6  # vastaanotossa pää pysyy kranaatin takana; suun yläpuolella saa olla ennen pudotusta
 const APU_NOJA := -0.15  # apusuuntaaja nojaa jalalle
 const OTTEEN_AIKA := 0.3  # s levosta otteeseen
 var _ojennus_t := INF
@@ -2600,10 +2611,13 @@ var _johtajan_kumarrus := 0.0
 var _merkki_kulma := 0.0  # oikea käsi hartian tasosta (rad, + ylös)
 var _merkki_seuraavaan := false  # seuraava laukaus ammutaan johtajan merkistä, sarjan muut niin nopeasti kuin ehtii
 var _johtajan_polvi_t := -1.0  # s polvistumisesta; alle 0 = seisoo
+var _kiikari_t := INF  # s siitä, kun johtaja alkoi nostaa kiikaria silmille
+var _kiikari_lepo := {}  # johtajan ranteet hahmon avaruudessa kiikarin noston alkaessa
+const KIIKARI_RINNALLA := Vector3(0, -0.05, -0.2)  # roikkuvan kiikarin paikka ylimmästä nikamasta
 var _lataajan_asento := "polvi"  # "polvi" tai "kyykky" (siirtää jalkoja); lataaja ei seiso heittimellä koskaan
 var _lataajan_asento_t := 0.0
-var _lataajan_kadet := ""  # "polvi", "kranaatti" tai "jalka"
-var _lataajan_kadet_t := 0.0
+var _lataajan_kadet := {}  # käsi -> "polvi", "kranaatti", "tuki" (vakauttaa heitintä) tai "jalka" (siirtää jalkoja)
+var _lataajan_kadet_t := {}  # käsi -> s otteen vaihtumisesta
 var _lataajan_lepo := {}  # ranteet hahmon avaruudessa otteen vaihtuessa
 ## rooli -> {"w": 0 = lepo, 1 = kädet kranaatissa, "kohta": kranaatin asento otteessa, "lepo": ranteet hahmon avaruudessa}
 var _kranaattiotteet := {}
@@ -2665,6 +2679,13 @@ func _ojenna_kranaatti(delta: float) -> void:
 	pn.rotation.y = lerpf(SPOTS.ammusmies[1], PANOSTAJA_OJENTAA, ojennus)
 	pn.position = SPOTS.ammusmies[0] + PANOSTAJAN_ASKEL * ojennus
 	pn.play(_idle_anim("ammusmies"), 0.4)
+	# Selkä suorana ja katse lataajassa; kumartuu vain laukaukseen.
+	var suoja := smoothstep(0.0, 1.0, _suoja)
+	_kumarra(pn, lerpf(PANOSTAJAN_SELKA, SUOJA_KUMARRUS.ammusmies, suoja))
+	var lat: Vector3 = _people.lataaja.position - pn.position
+	var katse := clampf(wrapf(atan2(-lat.x, -lat.z) - pn.rotation.y, -PI, PI), -1.1, 1.1) * (1.0 - suoja)
+	for luu: String in ["neck_01", "Head"]:
+		pn.set_override(luu, Vector3.UP, katse * 0.5)
 	_kranaattiote("ammusmies", ojentaa or _poydan_kranaatit.any(func(q: Node3D) -> bool: return q.visible),
 		_held.global_transform if ojentaa else _seuraava_kranaatti(), INF if ojentaa else 5.0)
 
@@ -2692,12 +2713,12 @@ func _kranaattiote(r: String, kiinni: bool, kohta: Transform3D, nopeus: float) -
 
 ## Kämmenet kranaatin kummallakin kyljellä, kohta = etäisyys pyrstöstä akselia pitkin (rungon paksuin kohta 0,27).
 ## Sormet jäävät puoliksi koukkuun rungon ympärille.
-func _kammenet_kranaatilla(ch: Node3D, xf: Transform3D, kohta: float, paino: float, lepo: Dictionary) -> void:
+func _kammenet_kranaatilla(ch: Node3D, xf: Transform3D, kohta: float, paino: float, lepo: Dictionary, kadet := ["_r", "_l"]) -> void:
 	var axis := xf.basis.y.normalized()
 	var mid := xf.origin + axis * kohta
 	var right := ch.global_basis.x.normalized()
 	right = (right - axis * right.dot(axis)).normalized()
-	for lr: String in ["_r", "_l"]:
+	for lr: String in kadet:
 		var out := right if lr == "_r" else -right  # kranaatin keskeltä tämän käden puolelle
 		var olka: Vector3 = ch.to_global(ch.bone_position("upperarm" + lr))
 		_hand(ch, lr, mid + out * 0.041, -out, 1.0 if lr == "_r" else -1.0, mid - olka, PALM_GAP + 0.012,
@@ -2746,30 +2767,32 @@ func _jalan_kohta(i: int, u: float) -> Vector3:
 	return _heitin.to_global((j[0] as Vector3).lerp(j[1 + i], u))
 
 
-## Lataaja on heittimellä koko ajan polvillaan. Hän ottaa kranaatin panostajalta, pitää sitä suulla molemmin käsin kasvojensa
-## korkeudella, päästää, vetää kädet alas ja kumartuu poispäin suun alapuolelle. Jalkoja siirrettäessä hän kyykistyy
-## oikealle jalalle.
+## Lataaja on heittimellä koko ajan polvillaan. Hän ottaa kranaatin panostajalta ja pitää sitä suulla molemmin käsin.
+## HUOMIO: vasen käsi laskeutuu kranaatilta tuelle. TULTA: oikea päästää kranaatin ja laskeutuu myös tuelle, ja hän
+## vakauttaa heitintä laukauksen ajan kumartuneena suun alapuolelle, kasvot yhä heittimeen. Panostajaan päin hän kääntyy
+## vasta seuraavaa kranaattia ottaessaan. Jalkoja siirrettäessä hän kyykistyy oikealle jalalle.
 func _lataaja_toimii(delta: float, kranaatti: Transform3D, ilmassa: bool) -> void:
 	var ch: Node3D = _people.lataaja
 	var jalka := _jalkaote > 0.0 and not ilmassa
 	_lataaja_asentoon("kyykky" if jalka and _jalat_siirtyy else "polvi", delta)
 	var paikka := _paikka("lataaja")
-	var suu := _suulla(0.0) * Vector3(0, 0.27, 0)
 	var suunta: float = SPOTS.lataaja[1] + _jalkojen_kulma()
 	var kumarrus := 0.0
-	if ilmassa and _ojennus_t > PANOSTAJA_IRTI:  # suulla
+	var heittimella := suojassa() or (ilmassa and _ojennus_t > PANOSTAJA_IRTI)
+	if heittimella:
+		var suu := _suulla(0.0) * Vector3(0, 0.27, 0)
 		var p := _heitin.to_local(suu)
-		paikka = _heitin.to_global(Vector3(LATAAJA_SUULLA, 0, maxf(p.z + 0.12, LATAAJA_EDESSA)))
-		var kohti := kranaatti * Vector3(0, 0.27, 0) if ilmassa else suu  # kranaatti pysyy hänen edessään koko käännöksen
+		paikka = _heitin.to_global(Vector3(LATAAJA_LAUKAUKSESSA if suojassa() else LATAAJA_SUULLA, 0, maxf(p.z + 0.12, LATAAJA_EDESSA)))
+		var kohti := _heitin.to_global(_heitin.get_meta("poikkiputki")) if suojassa() else kranaatti * Vector3(0, 0.27, 0)  # kranaatti pysyy hänen edessään koko käännöksen
 		suunta = atan2(ch.position.x - kohti.x, ch.position.z - kohti.z)
-		kumarrus = clampf((Vector2(paikka.x - suu.x, paikka.z - suu.z).length() - 0.5) * 2.0 - 0.45, -0.45, 0.3)  # selkä pystyssä, jotta pää ei ole käsivarsien tiellä
-	elif ilmassa or _suoja > 0.0:  # panostajaan päin eli pois putkelta: tästä otetaan kranaatti ja tässä suojaudutaan
-		paikka = Vector3(LUOVUTUS.x - 0.06, 0, LUOVUTUS.z - 0.5)
+		kumarrus = lerpf(SUOJA_KUMARRUS.lataaja, LATAAJA_KUMARRUS_YLHAALLA, clampf(inverse_lerp(0.92, 1.1, _muzzle().y), 0.0, 1.0)) if suojassa() \
+			else clampf((Vector2(paikka.x - suu.x, paikka.z - suu.z).length() - 0.5) * 2.0 - 0.45, -0.45, 0.3)  # selkä pystyssä, jotta pää ei ole käsivarsien tiellä
+	elif ilmassa:  # panostajaan päin ottamaan kranaatti
+		paikka = Vector3(LUOVUTUS.x - 0.06, 0, LUOVUTUS.z - 0.55)
 		suunta = atan2(paikka.x - LUOVUTUS.x, paikka.z - LUOVUTUS.z)
-	if suojassa():
-		kumarrus = SUOJA_KUMARRUS.lataaja
+		kumarrus = LATAAJA_SELKA_SUORANA
 	var ero := wrapf(suunta - ch.rotation.y, -PI, PI)
-	ch.rotation.y += ero * (1.0 - exp(-(18.0 if suojassa() or (ilmassa and _ojennus_t > PANOSTAJA_IRTI) else 9.0) * delta))
+	ch.rotation.y += ero * (1.0 - exp(-(18.0 if heittimella else 9.0) * delta))
 	ch.rotation.x = 0.0
 	var askel := 1.0 - exp(-7.0 * delta)
 	ch.position.x = lerpf(ch.position.x, paikka.x, askel)
@@ -2777,33 +2800,54 @@ func _lataaja_toimii(delta: float, kranaatti: Transform3D, ilmassa: bool) -> voi
 	ch.position.y = move_toward(ch.position.y, KNEEL_LIFT if _lataajan_asento == "polvi" else 0.0, delta * 0.15)
 	_lataajan_kumarrus = lerpf(_lataajan_kumarrus, kumarrus, 1.0 - exp(-11.0 * delta))
 	_kumarra(ch, _lataajan_kumarrus)
-	# Kädet: ote vaihtuu pehmeästi edellisestä.
-	var kadet := "kranaatti" if ilmassa and _ojennus_t > LATAAJA_KURKOTTAA else "jalka" if jalka and _jalat_siirtyy else "polvi"
-	if kadet != _lataajan_kadet:
-		_lataajan_kadet = kadet
-		_lataajan_kadet_t = 0.0
-		for lr: String in ["_l", "_r"]:
-			_lataajan_lepo[lr] = ch.bone_position("hand" + lr)
-			if _ote_nyt.has("lataaja" + lr):
-				_ote_alku["lataaja" + lr] = _ote_nyt["lataaja" + lr]
-	_lataajan_kadet_t += delta
-	ch.lapimenot = kadet != "polvi"  # kämmenet lepäävät tarkoituksella reidellä: korjaus nostaisi ne ilmaan
-	var paino := smoothstep(0.0, 0.28 if suojassa() else 0.45, _lataajan_kadet_t)
-	match kadet:
+	ch.lapimenot = false
+	for lr: String in ["_l", "_r"]:
+		_lataajan_kasi(ch, lr, _lataajan_ote(lr, ilmassa, jalka and _jalat_siirtyy), kranaatti, delta)
+
+
+## Missä lataajan käsi lr on nyt. Tuella vasen on HUOMIO-komennosta, oikea vasta kranaatin päästöstä (TULTA).
+func _lataajan_ote(lr: String, ilmassa: bool, jalka: bool) -> String:
+	if suojassa() and not ilmassa or lr == "_l" and ilmassa and _ojennus_t > SUUSSA:
+		return "tuki"
+	if ilmassa and _ojennus_t > LATAAJA_KURKOTTAA:
+		return "kranaatti"
+	return "jalka" if jalka else "polvi"
+
+
+## Lataajan yksi käsi otteessaan; ote vaihtuu pehmeästi edellisestä.
+func _lataajan_kasi(ch: Node3D, lr: String, ote: String, kranaatti: Transform3D, delta: float) -> void:
+	if ote != _lataajan_kadet.get(lr, ""):
+		_lataajan_kadet[lr] = ote
+		_lataajan_kadet_t[lr] = 0.0
+		_lataajan_lepo[lr] = ch.bone_position("hand" + lr)
+		if _ote_nyt.has("lataaja" + lr):
+			_ote_alku["lataaja" + lr] = _ote_nyt["lataaja" + lr]
+	_lataajan_kadet_t[lr] += delta
+	if ote != "polvi":  # kämmenet lepäävät tarkoituksella reidellä: korjaus nostaisi ne ilmaan
+		ch.lapimenot = true
+	var paino := smoothstep(0.0, 0.28 if suojassa() else 0.45, _lataajan_kadet_t[lr])
+	var sd := 1.0 if lr == "_r" else -1.0
+	match ote:
 		"kranaatti":  # ennen luovutusta kädet odottavat siinä, mihin panostaja kranaatin ojentaa
-			_kammenet_kranaatilla(ch, kranaatti if _ojennus_t > OJENNETTU else _luovutuskohta(), 0.29, paino, _lataajan_lepo)
+			_kammenet_kranaatilla(ch, kranaatti if _ojennus_t > OJENNETTU else _luovutuskohta(), 0.29, paino, _lataajan_lepo, [lr])
+		"tuki":
+			if lr == "_l":  # poikkiputken oikea pää, kämmen päällä
+				var putki: Vector3 = _heitin.get_meta("poikkiputki")
+				_hand(ch, lr, _heitin.to_global(putki + Vector3(0.15, 0.024, 0)), Vector3.DOWN, sd, -ch.global_basis.z, PALM_GAP,
+					paino, _lataajan_lepo[lr], true)
+				ch.set_open_hand(lr, 0.5 * paino)
+			else:
+				_kasi_jalalla(ch, 1, lr, 0.4, paino, _lataajan_lepo[lr])
 		"jalka":
-			_kadet_jalalla(ch, 1, "_r", "_l", paino, _lataajan_lepo)
+			_kasi_jalalla(ch, 1, lr, JALKA_ETUKASI if lr == "_r" else JALKA_TAKAKASI, paino, _lataajan_lepo[lr])
 		_:
 			var etu := "_l" if ch.bone_position("calf_l").y > ch.bone_position("calf_r").y else "_r"
 			var polvi: Vector3 = ch.to_global(ch.bone_position("calf" + etu))
 			var lonkka: Vector3 = ch.to_global(ch.bone_position("thigh" + etu))
 			var reisi := (polvi - lonkka).normalized()
-			for lr: String in ["_l", "_r"]:
-				var sd := 1.0 if lr == "_r" else -1.0
-				var p := polvi - reisi * (0.04 if lr == etu else 0.2) + ch.global_basis.x * 0.02 * sd + Vector3(0, 0.09, 0)
-				_hand(ch, lr, p, Vector3.DOWN, sd, reisi, PALM_GAP, paino, _lataajan_lepo[lr], true)
-				ch.set_open_hand(lr, 0.6 * paino)
+			var p := polvi - reisi * (0.04 if lr == etu else 0.2) + ch.global_basis.x * 0.02 * sd + Vector3(0, 0.09, 0)
+			_hand(ch, lr, p, Vector3.DOWN, sd, reisi, PALM_GAP, paino, _lataajan_lepo[lr], true)
+			ch.set_open_hand(lr, 0.6 * paino)
 
 
 func _lataaja_asentoon(a: String, delta: float) -> void:
@@ -2837,7 +2881,7 @@ func suojassa() -> bool:
 ## Johtajan käsimerkit videon mukaan: oikea käsi sivulla (lataa), ylhäällä (huomio) ja alas (tulta). Kiikari roikkuu
 ## sillä aikaa rinnalla.
 func _johtajan_merkki(jo: Node3D, bino: Node3D, delta: float) -> void:
-	bino.position = jo.bone_position("spine_03") + Vector3(0, -0.05, -0.2)
+	bino.position = jo.bone_position("spine_03") + KIIKARI_RINNALLA
 	var kohde: float = {"sivu": 0.05, "ylos": 1.35}.get(_merkki, -1.1)
 	_merkki_kulma = lerpf(_merkki_kulma, kohde, 1.0 - exp(-(14.0 if _merkki == "alas" else 9.0) * delta))
 	var oikea := jo.global_basis.x
@@ -2854,19 +2898,13 @@ func _johtajan_merkki(jo: Node3D, bino: Node3D, delta: float) -> void:
 	jo.set_open_hand("_l", 0.6)
 
 
-## Heittimen miehistöstä ne, joiden kypärä on nyt putken suun korkeudella tai ylempänä (läpipeli tarkistaa laukauksissa).
-func suun_ylapuolella() -> Array:
-	var ylhaalla: Array = []
-	for r: String in SUOJA_KUMARRUS:
-		var ch: Node3D = _people[r]
-		ch.refresh_pose()
-		for mi: MeshInstance3D in ch.find_children("*", "MeshInstance3D", true, false):
-			if mi.mesh == _kypara and (mi.global_transform * mi.get_aabb()).end.y >= _muzzle().y:
-				ylhaalla.append(r)
-	return ylhaalla
+## Koordinaattimenetelmässä tulenjohto tähystää, joten johtaja pysyy polvillaan. Suorasuuntauksessa hän tähystää itse
+## seisaaltaan ja on polvillaan vain sarjan ajan: viimeisen laukauksen lähdettyä hän nousee katsomaan iskemiä.
+func _johtaja_polvillaan() -> bool:
+	return koord() or (phase == "ammunta" and (_series.size() < _rounds or suojassa()))
 
 
-## Muu miehistö laukauksessa: johtaja on ammunnan ajan polvillaan, ja kaikki kumartuvat suun alapuolelle.
+## Muu miehistö laukauksessa: johtaja on silloin polvillaan, ja kaikki kumartuvat suun alapuolelle.
 func _suojautuminen(delta: float) -> void:
 	_laukaus_t += delta
 	if not phase in ["kasky", "ammunta"]:
@@ -2874,14 +2912,14 @@ func _suojautuminen(delta: float) -> void:
 	# Muut painuvat alas jo, kun kranaatti on suulla.
 	var alas := suojassa() or (_ojennus_t > SUUSSA and _ojennus_t < PAASTO)
 	_suoja = move_toward(_suoja, 1.0 if alas else 0.0, delta / 0.4)
-	for r: String in ["suuntaaja", "apusuuntaaja", "ammusmies"]:
+	for r: String in ["suuntaaja", "apusuuntaaja"]:
 		_kumarra(_people[r], smoothstep(0.0, 1.0, _suoja) * SUOJA_KUMARRUS[r])
 	var jo: Node3D = _people.johtaja
 	# Johtaja katsoo miehistöä selkä suorana, kunnes on antanut TULTA-merkin.
 	var kumarrus: float = SUOJA_KUMARRUS.johtaja if suojassa() else -0.35 if _johtajan_polvi_t >= 0.0 else 0.0
 	_johtajan_kumarrus = lerpf(_johtajan_kumarrus, kumarrus, 1.0 - exp(-12.0 * delta))
 	_kumarra(jo, _johtajan_kumarrus)
-	if phase == "ammunta":
+	if _johtaja_polvillaan():
 		if _johtajan_polvi_t < 0.0:
 			_johtajan_polvi_t = 0.0
 			jo.play("Fixing_Kneeling", 0.4, 1.0)
@@ -2895,13 +2933,15 @@ func _suojautuminen(delta: float) -> void:
 	jo.position.y = move_toward(jo.position.y, KNEEL_LIFT if _johtajan_polvi_t >= 0.0 else 0.0, delta * 0.15)
 
 
-## Molemmat kädet tuen jalalla i: etukäsi alempana.
-func _kadet_jalalla(ch: Node3D, i: int, etu: String, taka: String, paino: float, lepo: Dictionary) -> void:
+const JALKA_ETUKASI := 0.36  # käsien kohdat tuen jalalla (_jalan_kohta u)
+const JALKA_TAKAKASI := 0.08
+
+
+## Käsi lr tuen jalan i ulkokyljellä kohdassa u.
+func _kasi_jalalla(ch: Node3D, i: int, lr: String, u: float, paino := 1.0, lepo := Vector3.ZERO) -> void:
 	var ulos := _heitin.global_basis.x * (1.0 if i == 1 else -1.0)
-	for pari: Array in [[etu, 0.36], [taka, 0.08]]:
-		_hand(ch, pari[0], _jalan_kohta(i, pari[1]) + ulos * 0.02, -ulos, 1.0 if pari[0] == "_r" else -1.0,
-			ch.global_basis.z * -1.0, PALM_GAP, paino, lepo.get(pari[0], Vector3.ZERO))
-		ch.set_open_hand(pari[0], 0.5 * paino)
+	_hand(ch, lr, _jalan_kohta(i, u) + ulos * 0.02, -ulos, 1.0 if lr == "_r" else -1.0, -ch.global_basis.z, PALM_GAP, paino, lepo)
+	ch.set_open_hand(lr, 0.5 * paino)
 
 
 ## Apusuuntaaja pitää tuen vasemmasta jalasta molemmin käsin (suuntaimen näkölinjan alapuolelta), siirtää sitä lataajan
@@ -2910,7 +2950,8 @@ func _apusuuntaajan_kadet() -> void:
 	var ap: Node3D = _people.apusuuntaaja
 	ap.rotation.x = APU_NOJA
 	ap.lapimenot = false  # korjaus siirtäisi käden polven ohi irti jalasta
-	_kadet_jalalla(ap, 0, "_l", "_r", 1.0, {})
+	_kasi_jalalla(ap, 0, "_l", JALKA_ETUKASI)
+	_kasi_jalalla(ap, 0, "_r", JALKA_TAKAKASI)
 
 
 ## Kämmenen keskikohta ranteen edessä ja kämmenen pinta luun yläpuolella (avoin käsi kosketuksessa).
@@ -2923,6 +2964,12 @@ func _give_binoculars() -> void:
 	var jo: Node3D = _people.get("johtaja")
 	if jo == null or jo.has_meta("kiikari"):
 		return
+	var bino := _tee_kiikari()
+	jo.add_child(bino)
+	jo.set_meta("kiikari", bino)
+
+
+func _tee_kiikari() -> Node3D:
 	var bino := Node3D.new()
 	for sx in [-0.035, 0.035]:
 		var tube := B.mesh(bino, B.cyl(0.024, 0.028, 0.12, 12), Vector3(sx, 0, 0), Color(0.1, 0.1, 0.09))
@@ -2930,8 +2977,7 @@ func _give_binoculars() -> void:
 		var lens := B.mesh(bino, B.cyl(0.02, 0.02, 0.004, 12), Vector3(sx, 0, -0.061), Color(0.35, 0.5, 0.55))
 		lens.rotation.x = PI / 2.0
 	B.mesh(bino, B.boxm(Vector3(0.05, 0.03, 0.05)), Vector3(0, 0.005, 0.01), Color(0.14, 0.14, 0.12))
-	jo.add_child(bino)
-	jo.set_meta("kiikari", bino)
+	return bino
 
 
 # --- Kulku ---------------------------------------------------------------------------------------------------
@@ -3102,7 +3148,7 @@ func _read_input(delta: float) -> void:
 			_vihje = not _vihje
 			Sfx.play("sot_naksu", -12.0)
 		if Input.is_action_just_pressed("fingers") and not koord():  # tulenjohdon näkymässä ei ole sormia
-			_sormet = not _sormet
+			_mittatapa = seuraava_mittatapa()
 			Sfx.play("sot_naksu", -12.0)
 	else:
 		_vihje = false
@@ -3419,6 +3465,7 @@ func _start_target() -> void:
 		_people.johtaja.position = SPOTS.johtaja[0]
 		_people.johtaja.rotation.y = SPOTS.johtaja[1]
 		_people.johtaja.play("Idle", 0.2)
+		_johtajan_polvi_t = -1.0
 	(_laatta.get_node("levy") as Node3D).visible = true  # kiinnityspisteen laatta ja apukeppi tulitehtävän alkaessa
 	_laatta.visible = true
 	_keppi.visible = true
@@ -6653,6 +6700,8 @@ func _release_hands(ch: Node3D) -> void:
 	ch.clear_ik()
 	ch.lapimenot = true
 	_kumarra(ch, 0.0)
+	for luu: String in ["neck_01", "Head"]:
+		ch.set_override(luu, Vector3.UP, 0.0)
 	ch.rotation.x = 0.0  # lataajan ja apusuuntaajan nojaus pois
 	_kranaattiotteet.erase(String(ch.get_meta("rooli", ch.name)))
 	for lr in ["_l", "_r"]:
@@ -6674,6 +6723,7 @@ func _to_posts() -> void:
 			_kneel(ch)
 		else:
 			ch.play(_idle_anim(r), 0.3)
+	_johtajan_polvi_t = -1.0
 	var jo: Node3D = _people.get("johtaja")
 	if jo != null and jo.has_meta("kiikari"):
 		(jo.get_meta("kiikari") as Node3D).visible = true
@@ -7370,6 +7420,8 @@ func _update_cam(delta: float) -> void:
 		_cam.global_transform = Transform3D(Basis.from_euler(Vector3(pitch, scope_yaw(), 0.0)), _scope_eye + _stage.global_position)
 		return
 	_cam.near = 0.05
+	if _sormimitta != null and not (_kiikari_hold and sormitila()):
+		_sormimitta.piilota()
 	if _esilammitys > 0:  # sävyttimien käännös latauksessa: yleiskuva koko alueesta (ks. _esilammita)
 		_esilammitys -= 1
 		_cam.fov = 70.0
@@ -7382,6 +7434,12 @@ func _update_cam(delta: float) -> void:
 		var m := _maali_sr()
 		var katse := ground_at(m.x, m.y) + Vector3(0, 1.5, 0) - silma
 		_cam.look_at_from_position(silma, silma + katse.rotated(Vector3.UP, -_kiikari_sivu * MIL))
+		if sormitila():
+			_cam.fov = Sormimitta.FOV
+			if _sormimitta == null:
+				_sormimitta = Sormimitta.new(_look("johtaja"), _tee_kiikari())
+				_stage.add_child(_sormimitta)
+			_sormimitta.nayta(_mittatapa, _cam.global_transform, delta)
 		return
 	if _cam_mode == "lento" and not _flying.is_empty():
 		_lentokamera()
@@ -7418,7 +7476,7 @@ func _update_hint() -> void:
 			if role == "johtaja":
 				if _kiikari_hold:
 					t = "%s käännä   %s nopea   %s%s%s" % [Settings.pair("left", "right"), Settings.cap("sprint"),
-						"" if koord() else Settings.cap("fingers") + (" piirukiikari   " if _sormet else " sormet   "),
+						"" if koord() else Settings.cap("fingers") + " %s   " % Sormimitta.TAVAT[seuraava_mittatapa()].nimi,
 						Settings.cap("hint") + " vihje   " if vaikea() else "", quit]
 				else:
 					t = _takaisin_ohje() if kirja_auki() else "%s %s   %s" % [Settings.cap("jump"), "TJ" if koord() else "kiikari", quit]
@@ -7500,9 +7558,13 @@ func _draw_ui() -> void:
 ## Tähystyksen tulos ruudun vasempaan alalaitaan, näppäinohjeen yläpuolelle: pelkkä havainto siitä, mihin osumat
 ## osuivat ("Osumat osuivat 20 m oikealle ja 30 m pitkäksi"); korjauksen laskee johtaja itse pöytäkirjaan. Jää näkyviin
 ## koko komennon ajaksi, jotta johtaja ehtii laskea uudet ampuma-arvot.
-## Onko johtajan kiikari sormitilassa. Tulenjohdon näkymässä (koordinaattimenetelmä) sitä ei ole.
+func seuraava_mittatapa() -> int:
+	return (_mittatapa + 1) % Sormimitta.TAVAT.size()
+
+
+## Mittaako johtaja sormilla kiikarin sijaan. Tulenjohdon näkymässä (koordinaattimenetelmä) sitä ei ole.
 func sormitila() -> bool:
-	return _sormet and not koord()
+	return _mittatapa > 0 and not koord()
 
 
 func _draw_havainto(s: Vector2, k: float) -> void:
@@ -8446,11 +8508,12 @@ func _draw_binoculars(s: Vector2, k: float) -> void:
 	for i in n + 1:
 		var a := -PI * 0.5 + PI * i / n
 		outline.append(cb + Vector2(cos(a), sin(a)) * rad)
-	var fpx := (s.y * 0.5) / tan(deg_to_rad(_cam.fov) * 0.5)  # kiikari 4,5°, TJ 9°
+	var fpx := (s.y * 0.5) / tan(deg_to_rad(_cam.fov) * 0.5)  # kiikari 4,5°, TJ 9°, paljas silmä 24°
 	var pm := fpx * MIL  # px / piiru
 	if sormitila():
-		_draw_sormet(Vector2(c.x, c.y + 40 * k), SORMI * pm, s.y, k)  # ennen maskia: näkyvät vain näkökentässä
-	_mask(outline, s)
+		_draw_sormimitta(s, k, pm)
+	else:
+		_mask(outline, s)
 	var col := Color(0.05, 0.05, 0.05, 0.9)
 	var font := ThemeDB.fallback_font
 	if not sormitila():  # piirukiikari: asteikot ja ristikko
@@ -8465,7 +8528,8 @@ func _draw_binoculars(s: Vector2, k: float) -> void:
 		for v in range(-30, 31, 10):
 			_view.draw_line(Vector2(c.x - 6 * k, c.y + v * pm), Vector2(c.x + 6 * k, c.y + v * pm), col, 2.0)
 		_view.draw_line(Vector2(c.x, c.y - 30 * pm), Vector2(c.x, y), col, 1.5)
-	_view.draw_string(font, Vector2(c.x - 200 * k, s.y - 70 * k), "TULENJOHTO" if koord() else "KIIKARI  (sormisääntö)" if sormitila() else "KIIKARI  (piiruasteikko)", HORIZONTAL_ALIGNMENT_CENTER, 400 * k, int(15 * k), Color(0.95, 0.9, 0.7))
+	if not sormitila():  # sormimitan nimi on sen reunamerkkien päällä
+		_view.draw_string(font, Vector2(c.x - 200 * k, s.y - 70 * k), "TULENJOHTO" if koord() else "KIIKARI  (piiruasteikko)", HORIZONTAL_ALIGNMENT_CENTER, 400 * k, int(15 * k), Color(0.95, 0.9, 0.7))
 	if vaikea() and (not sormitila() or _vihje):
 		_draw_kiikarin_lukemat(c, rad)
 	# Vaikealla poikkeama mitataan itse, joten valmis havainto kertoo vain osuman maaliin.
@@ -8474,39 +8538,20 @@ func _draw_binoculars(s: Vector2, k: float) -> void:
 		_view.draw_string(font, Vector2(0, s.y - 96 * k), _last_obs, HORIZONTAL_ALIGNMENT_CENTER, s.x, int(22 * k), Color(1.0, 0.92, 0.6))
 
 
-## Sormisääntö: neljä sormea pystyssä asteikon alla. Sormiväli on SORMI piirua (rajamerkit ristikosta 0, 30 ja 60
-## piirun kohdalla); itse sormi piirretään väliään kapeampana ja läpikuultavana, ettei se peitä lyhyitä iskemiä.
-func _draw_sormet(at: Vector2, w: float, alas: float, k: float) -> void:
-	var korkeudet := [52.0, 34.0, 42.0, 70.0]  # etu-, keski-, nimetön ja pikkusormi: kärjet eri korkeuksilla
-	var ihon := Color(0.85, 0.62, 0.5, 0.34)
-	var viiva := Color(0.25, 0.14, 0.1, 0.7)
-	for i in 4:
-		var cx := at.x + (i - 1.5) * w
-		var y: float = at.y + korkeudet[i] * k
-		var karki := w * 0.25  # puolileveys kärjessä, nivelessä ja tyvessä
-		var nivel := w * 0.33
-		var tyvi := w * 0.39
-		var keski := lerpf(y, alas, 0.45)
-		var muoto := PackedVector2Array([Vector2(cx - tyvi, alas), Vector2(cx - nivel, keski), Vector2(cx - karki, y + karki)])
-		for j in range(1, 12):
-			var a := PI + PI * j / 12.0
-			muoto.append(Vector2(cx + cos(a) * karki, y + karki + sin(a) * karki))
-		muoto.append_array([Vector2(cx + karki, y + karki), Vector2(cx + nivel, keski), Vector2(cx + tyvi, alas)])
-		_view.draw_colored_polygon(muoto, ihon)
-		_view.draw_polyline(muoto, viiva, 1.5, true)
-		# Kynsi ja nivelpoimut.
-		_view.draw_arc(Vector2(cx, y + karki * 1.1), karki * 0.6, PI, TAU, 16, viiva, 1.2, true)
-		_view.draw_line(Vector2(cx - karki * 0.6, y + karki * 1.1), Vector2(cx - karki * 0.6, y + karki * 2.1), viiva, 1.0, true)
-		_view.draw_line(Vector2(cx + karki * 0.6, y + karki * 1.1), Vector2(cx + karki * 0.6, y + karki * 2.1), viiva, 1.0, true)
-		for d: float in [0.0, 5.0]:
-			_view.draw_arc(Vector2(cx, keski + d * k - nivel), nivel * 1.1, PI * 0.3, PI * 0.7, 12, Color(viiva, 0.45), 1.0, true)
-	for i in 5:  # sormivälien rajat asteikon korkeudella
-		var x := at.x + (i - 2) * w
-		_view.draw_line(Vector2(x, at.y - 8 * k), Vector2(x, at.y + 12 * k), Color(0.05, 0.05, 0.05, 0.9), 2.0 * k)
-	_view.draw_string_outline(ThemeDB.fallback_font, at + Vector2(-2.0 * w, 70 * k), "1 sormi = %d piirua" % int(SORMI),
-		HORIZONTAL_ALIGNMENT_CENTER, 4.0 * w, int(15 * k), 5, Color.BLACK)
-	_view.draw_string(ThemeDB.fallback_font, at + Vector2(-2.0 * w, 70 * k), "1 sormi = %d piirua" % int(SORMI),
-		HORIZONTAL_ALIGNMENT_CENTER, 4.0 * w, int(15 * k), Color(0.95, 0.9, 0.7))
+## Sormimitan reunat ja nimi. Käsi itse on 3D-malli (sormimitta.gd); reunamerkit kertovat mitan leveyden piiruina.
+func _draw_sormimitta(s: Vector2, k: float, pm: float) -> void:
+	var font := ThemeDB.fallback_font
+	var tapa: Dictionary = Sormimitta.TAVAT[_mittatapa]
+	var puoli: float = float(tapa.piirut) * pm * 0.5
+	var y := s.y * 0.5 - 6.0 * k
+	for sd: float in [-1.0, 1.0]:
+		var x := s.x * 0.5 + sd * puoli
+		_view.draw_line(Vector2(x, y - 14 * k), Vector2(x, y + 10 * k), Color.BLACK, 4.0 * k)
+		_view.draw_line(Vector2(x, y - 13 * k), Vector2(x, y + 9 * k), Color(1.0, 0.92, 0.6), 2.0 * k)
+	var teksti := "%s = %d piirua" % [tapa.nimi, int(tapa.piirut)]
+	var koko := int(17 * k)
+	_view.draw_string_outline(font, Vector2(0, y - 24 * k), teksti, HORIZONTAL_ALIGNMENT_CENTER, s.x, koko, 6, Color.BLACK)
+	_view.draw_string(font, Vector2(0, y - 24 * k), teksti, HORIZONTAL_ALIGNMENT_CENTER, s.x, koko, Color(1.0, 0.92, 0.6))
 
 
 ## Etäisyysmittari, sivukorjaus ja vihje näkökentän alaosassa (vaikea). Mitat säteestä: mahtuu myös pystyruutuun.

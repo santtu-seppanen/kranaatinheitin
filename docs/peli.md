@@ -87,7 +87,9 @@ suurin kantama).
 Suuntaaja toistaa suunnan ja koron, panostaja panoksen ja lataaja latauksen.
 
 Johtaja antaa laukaisun myös kädellä, polvillaan: **LATAA** oikea käsi sivulla, **HUOMIO** käsi ylös, kun kranaatti on suulla
-ja miehistö valmis, ja **TULTA** käsi alas, jolloin lataaja päästää kranaatin. Merkki annetaan sarjan ensimmäiselle
+ja miehistö valmis (lataaja laskee vasemman kätensä tuelle), ja **TULTA** käsi alas, jolloin lataaja päästää kranaatin ja
+tukee heitintä molemmin käsin. Koordinaattimenetelmässä johtaja pysyy polvillaan, suorasuuntauksessa hän nousee sarjan
+jälkeen tähystämään. Merkki annetaan sarjan ensimmäiselle
 laukaukselle (loput ammutaan niin nopeasti kuin ehditään) ja iskussa myös viimeiselle yhteislaukaukselle.
 
 ### Tulikomentopöytäkirja (johtaja)
@@ -115,9 +117,10 @@ vanhoilla arvoilla heitintä ei suunnata uudestaan: suuntaaja ilmoittaa suoraan 
 suunnataan joka laukaukselle. Tasausruuvi kiertää heitintä hieman myös sivussa, joten suuntaus ja tasaus
 toistetaan vuorotellen, kunnes kumpikin on kohdallaan.
 
-**Piirukiikari tai sormet** (F, puhelimella SORMET / PIIRUT) vaihtuu milloin tahansa kiikari silmillä, ja valinta pysyy.
-Piirukiikarissa on asteikko ja vaikealla mittarilukemat. Sormitilassa niitä ei ole: näkyvissä on neljä sormea, kukin 30
-piirua leveä, sivupoikkeama lasketaan niillä maalista iskemään ja etäisyydestä saa vain karkean havainnon
+**Piirukiikari tai sormimitta** (F, puhelimella napissa on seuraava mittatapa) vaihtuu milloin tahansa tähystäessä, ja
+valinta pysyy. Järjestys on kiikari, yksi sormi (30 piirua), kolme sormea (100 piirua) ja nyrkki peukalo suorana (150
+piirua). Piirukiikarissa on asteikko ja vaikealla mittarilukemat. Sormimitassa kiikari putoaa kaulalle ja maalia katsotaan
+paljain silmin suoran käden yli: sivupoikkeama arvioidaan käden leveydestä ja etäisyydestä saa vain karkean havainnon
 ("Iskemät noin 100 m lyhyet"). Toimii kummallakin vaikeustasolla; H näyttää vaikealla vihjeen myös sormitilassa.
 
 Vaikea suora-ammunta alkaa peruslukemista (sivu 30-00, panos 0, koro 500), ja pöytäkirjan alla on korotaulukko:
@@ -284,7 +287,7 @@ Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 | Shift | lukemat (pöytäkirja, suuntaajan rummut, laskijan mittari): 10 piirua painalluksella, korjausneliön suunnastuksessa 100, ilman 1; suuntauksessa putki rullaa nopeasti laatalle, ilman Shiftiä tähdätään tarkasti |
 | Välilyönti pohjassa | kiikari (johtaja, laskijalla TJ:n näkymä); ←/→ kääntää sitä enintään 200 piirua maalista, Shift nopeasti |
 | P | tulikomentopöytäkirja näkyviin tai pois (johtaja, laskija) |
-| F (kiikarissa) | piirukiikari tai sormet (johtaja, suorasuuntaus) |
+| F (kiikarissa) | mittatapa: kiikari, 1 sormi, 3 sormea, nyrkki (johtaja, suorasuuntaus) |
 | H (kiikarissa, vaikea) | vihje oikeasta korjauksesta näkyviin tai pois |
 | H (sääsanomassa) | laskennan ohjelomake auki tai kiinni |
 | Esc | ohita cutscene; muulloin taukovalikko (jatka, uusi harjoitus, ääni, koko ruutu, grafiikka, lopeta peli) |
@@ -292,7 +295,7 @@ Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 ### Puhelin
 
 Kosketusnäytöllä (`scripts/kosketus.gd`) ruudun kulmissa on napit, jotka painavat samoja toimintoja kuin näppäimet:
-nuoliristi vasemmalla, iso Enter oikealla ja tauko tilanneruudun alla. Enterin vieressä on johtajalla KIIKARI (pidettäessä nuolet kääntävät sitä, ja vaikealla viereen tulee VIHJE, ja suorasuuntauksessa SORMET) ja
+nuoliristi vasemmalla, iso Enter oikealla ja tauko tilanneruudun alla. Enterin vieressä on johtajalla KIIKARI (pidettäessä nuolet kääntävät sitä, ja vaikealla viereen tulee VIHJE, ja suorasuuntauksessa sormimitan nappi) ja
 NOPEA (Shift) silloin, kun pöytäkirja on auki, ja suuntaajalla NOPEA suuntauksen aikana. J/K:ta ei tarvita.
 Näppäinohjeriviä ei puhelimella näytetä, ja uusi harjoitus aloitetaan taukovalikosta. Nappien kuvat ovat Kenneyn Mobile Controls -paketista (`assets/kosketus/`). Suuntaajan kupla
 siirtyy kosketustilassa oikeaan yläkulmaan nuoliristin tieltä. Työpöydällä napit saa näkyviin: `godot ./ -- --kosketus`.
@@ -314,7 +317,7 @@ godot --headless ./ -- --tuhotesti                              # ajoneuvot vaur
 godot --headless ./ -- --kiikaritesti                           # kiikarin kääntö, vaikean tason lukemat ja vihje, hajonta
 godot ./ -- --taukotesti                                        # taukovalikko
 godot ./ -- --kosketustesti                                     # puhelimen kosketusnapit
-godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta (--vaikea: vaikea taso, --sormet: sormisääntö, --kirja: pöytäkirja/taso auki, --koord: koordinaattimenetelmä, --joukkue: joukkueena, --sulku: sulku, --tj: TJ/kiikari)
+godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta (--vaikea: vaikea taso, --sormet[=1–3]: sormimitta, --kirja: pöytäkirja/taso auki, --koord: koordinaattimenetelmä, --joukkue: joukkueena, --sulku: sulku, --tj: TJ/kiikari)
 godot ./ -- --shot=kuva.png --rooli=johtaja --etene --rajahdys    # kuva iskemästä (iskemän hetkeä ei voi ajoittaa --odota-sekunneilla)
 godot ./ -- --mittaa=5                                          # ruutuaika, piirtokutsut, hahmojen asennonlaskenta
 ```

@@ -14,7 +14,7 @@ const KEY_ROWS := [
 	[["sprint"], "Hienosäätö", [KEY_SHIFT, 0]],
 	[["jump"], "Kiikari", [KEY_SPACE, 0]],
 	[["hint"], "Vihje (kiikari, sääsanoma)", [KEY_H, 0]],
-	[["fingers"], "Piirukiikari / sormet", [KEY_F, 0]],
+	[["fingers"], "Kiikari / sormimitta", [KEY_F, 0]],
 	[["poytakirja"], "Tulikomentopöytäkirja", [KEY_P, 0]],
 	[["interact"], "Toiminto", [KEY_ENTER, KEY_E]],  # Enter vahvistaa; E toimii yhä
 	[["takaisin"], "Takaisin edelliseen", [KEY_BACKSPACE, 0]],

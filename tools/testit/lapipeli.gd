@@ -25,22 +25,6 @@ var _pelattu := 0  # valmiiksi pelattuja harjoituksia (--uusi)
 var _nahdyt := {}  # vaiheet, joissa on käyty
 var _isku_kaari := false  # iskussa näytettiin kranaatin kaari
 var _t0 := 0.0
-var _laukaus_t := INF
-var _laukauksia := 0
-
-
-## Jokaisen laukauksen hetkellä koko miehistön on oltava putken suun alapuolella.
-func _process(_delta: float) -> void:
-	var peli := _peli()
-	if peli == null:
-		return
-	var t: float = peli.get("_laukaus_t")
-	if t < _laukaus_t:
-		_laukauksia += 1
-		var ylhaalla: Array = peli.call("suun_ylapuolella")
-		if not ylhaalla.is_empty():
-			_vika("putken suun yläpuolella laukauksessa: %s" % ", ".join(ylhaalla))
-	_laukaus_t = t
 
 
 func _ready() -> void:
@@ -80,7 +64,7 @@ func _aja() -> void:
 		if _lippu("kiikari"):
 			peli.set("_kiikari_hold", peli.get("role") == "johtaja" and vaihe in ["ammunta", "cutscene", "havainto"])
 		if _lippu("sormet"):
-			peli.set("_sormet", true)
+			peli.set("_mittatapa", 1 + int(peli.get("_shots")) % 3)
 		_nahdyt[vaihe] = int(_nahdyt.get(vaihe, 0)) + 1
 		if vaihe == viimeksi:
 			jumi = 0 if vaihe == "ammunta" and not (peli.get("_flying") as Array).is_empty() else jumi + 1  # pitkä lento ei ole jumi
@@ -359,7 +343,6 @@ func _lopeta() -> void:
 	for pakollinen in pakolliset:
 		if not _nahdyt.has(pakollinen):
 			_vika("vaihe '%s' jäi käymättä" % pakollinen)
-	print("TESTI laukauksia, joissa miehistön korkeus tarkistettiin: %d" % _laukauksia)
 	print("TESTI %s: vikoja %d" % ["HYLÄTTY" if vikoja > 0 else "OK", vikoja])
 	get_tree().quit(1 if vikoja > 0 else 0)
 

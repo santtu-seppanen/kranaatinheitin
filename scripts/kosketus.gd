@@ -203,5 +203,5 @@ func _nimi(a: String) -> String:
 		"hint":
 			return "VIHJE"
 		"fingers":
-			return "PIIRUT" if is_instance_valid(main.game) and main.game.get("_sormet") else "SORMET"
+			return main.game.Sormimitta.TAVAT[main.game.seuraava_mittatapa()].napissa if is_instance_valid(main.game) else ""
 	return Settings.action_key(a)
