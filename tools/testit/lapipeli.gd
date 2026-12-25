@@ -64,7 +64,7 @@ func _aja() -> void:
 		if _lippu("kiikari"):
 			peli.set("_kiikari_hold", peli.get("role") == "johtaja" and vaihe in ["ammunta", "cutscene", "havainto"])
 		if _lippu("sormet"):
-			peli.set("_mittatapa", 1 + int(peli.get("_shots")) % 3)
+			peli.set("_mittatapa", 1 + int(peli.get("_shots")) % 2)
 		_nahdyt[vaihe] = int(_nahdyt.get(vaihe, 0)) + 1
 		if vaihe == viimeksi:
 			jumi = 0 if vaihe == "ammunta" and not (peli.get("_flying") as Array).is_empty() else jumi + 1  # pitkä lento ei ole jumi
@@ -231,8 +231,8 @@ func _komenna(peli: Node) -> void:
 	# Komento vihkosta (anna_komento), sitten Enter: korjaus väärin toistettuun tai VALMIIN jälkeen tuli.
 	if not peli.get("_annettu"):
 		var maali: Dictionary = G.TARGETS[int(peli.get("target_i"))]
-		peli.set("val_s", 2600.0 if _lippu("rike") else (float(maali.s) + (100.0 if _lippu("huti") else 0.0)))
-		peli.set("val_p", int(maali.p))  # vaikealla lomake alkaa peruslukemista
+		peli.set("val_s", 2600.0 if _lippu("rike") else (float(maali.s) - float(peli.get("_suunnastus")) + (100.0 if _lippu("huti") else 0.0)))
+		peli.set("val_p", int(maali.p))  # suorasuuntauksen lomake alkaa peruslukemista
 		peli.set("val_e", roundf(G.e_for(float(maali.r), int(peli.get("val_p"))) / 10.0) * 10.0)
 		if _lippu("kauas"):  # väärä panos: kranaatti lentää kilometrien päähän
 			peli.set("val_p", G.PANOS_MAX)

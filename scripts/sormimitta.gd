@@ -7,21 +7,20 @@ const Looks := preload("res://scripts/looks.gd")
 const Nivelet := preload("res://scripts/nivelet.gd")
 const Pose := preload("res://scripts/pose.gd")
 
-const FOV := 24.0  # paljas silmä: 150 piiruakin mahtuu kuvaan, ja iskemä erottuu
+const FOV := 24.0  # paljas silmä: 100 piirun mitta mahtuu kuvaan, ja iskemä erottuu
 const SIIRTO := Vector3(0, -0.1, -0.38)  # olkapää työntyy eteen: suora käsi yltää mitan päähän (pää on piilossa)
 const NOUSU := 0.4  # s: kiikari putoaa rinnalle ja käsi nousee
 const SILMA := Vector3(0, 0.07, -0.17)  # kamera pääluusta: silmien edessä, ettei kasvojen verkko ole kuvassa
-## Mittatavat 1–3 (0 = kiikari): nimi, leveys piiruina ja ranteen paikka silmästä (m). Paikat on mitattu mallin
+## Mittatavat 1–2 (0 = kiikari): nimi, leveys piiruina ja ranteen paikka silmästä (m). Paikat on mitattu mallin
 ## verkosta niin, että mitan leveys on oikea ja mitta on keskellä kuvaa.
 const TAVAT := [
 	{"nimi": "kiikari", "napissa": "KIIKARI", "piirut": 0.0, "ranne": Vector3.ZERO, "kallistus": 0.0},
 	{"nimi": "1 sormi", "napissa": "1 SORMI", "piirut": 30.0, "ranne": Vector3(-0.0255, -0.2, -0.54), "kallistus": 18.0},
 	{"nimi": "3 sormea", "napissa": "3 SORMEA", "piirut": 100.0, "ranne": Vector3(-0.0075, -0.2, -0.54), "kallistus": 4.0},
-	{"nimi": "nyrkki", "napissa": "NYRKKI", "piirut": 150.0, "ranne": Vector3(0.0, -0.12, -0.54), "kallistus": 4.0},
 ]
-const KOUKKU := {"01": 72.0, "02": 88.0, "03": 45.0}  # nyrkkiin taivutetun sormen nivelet (astetta)
+const KOUKKU := {"01": 72.0, "02": 88.0, "03": 45.0}  # koukkuun taivutetun sormen nivelet (astetta)
 const SORMET := ["index", "middle", "ring", "pinky"]
-const SUORIA := [0, 1, 3, 0]  # montako sormea etusormesta alkaen on suorassa
+const SUORIA := [0, 1, 3]  # montako sormea etusormesta alkaen on suorassa
 
 var _hahmo: Node3D
 var _kiikari: Node3D
@@ -70,7 +69,7 @@ func piilota() -> void:
 	_tapa = 0
 
 
-## Mitan ulkopuoliset sormet koukkuun. Peukalo on nyrkissä suorana sen kyljellä ja muuten kämmenen päällä.
+## Mitan ulkopuoliset sormet koukkuun. Peukalo on kämmenen päällä.
 func _sormet(tapa: int) -> void:
 	var kehykset := Nivelet.frames(_hahmo)
 	var kierrot := {}
@@ -81,15 +80,13 @@ func _sormet(tapa: int) -> void:
 			# Lepoasennossa sormet harottavat: mittaan kuuluvat sormet yhteen.
 			var sivulle: float = HAROTUS[s] if suora and k == "01" and tapa == 2 else 0.0
 			kierrot[i] = _kierto(kehykset[i], 0.0 if suora else KOUKKU[k], sivulle)
-	var peukalo: Array = PEUKALO_SUORA if tapa == 3 else PEUKALO_KOUKUSSA
 	for k in 2:
 		var i: int = _hahmo.skeleton.find_bone("thumb_0%d_r" % (k + 2))
-		kierrot[i] = _kierto(kehykset[i], peukalo[k][0], peukalo[k][1])
+		kierrot[i] = _kierto(kehykset[i], PEUKALO[k], 0.0)
 	_hahmo.set_grip("_r", kierrot)
 
 
-const PEUKALO_SUORA := [[0.0, 33.0], [0.0, 0.0]]  # nivelet 02 ja 03: [koukistus, sivulle]
-const PEUKALO_KOUKUSSA := [[35.0, 0.0], [45.0, 0.0]]
+const PEUKALO := [35.0, 45.0]  # nivelten 02 ja 03 koukistus
 const HAROTUS := [10.0, 0.0, -5.0]  # etu-, keski- ja nimetön kiinni toisiinsa
 
 

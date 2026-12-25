@@ -139,9 +139,9 @@ func _shot_mode() -> void:
 		var t: Dictionary = (game.get("TARGETS") as Array)[ti]
 		game.call("_explosion", game.call("ground_at", t.s, t.r))
 		await get_tree().create_timer(0.55).timeout  # tulipallo kirkkaimmillaan ja savupatsas nousussa
-	for a3 in OS.get_cmdline_user_args():  # sormimitta kiikarin sijaan (--tj:n kanssa): --sormet[=1|2|3]
+	for a3 in OS.get_cmdline_user_args():  # sormimitta kiikarin sijaan (--tj:n kanssa): --sormet[=1|2]
 		if a3.begins_with("--sormet"):
-			game.set("_mittatapa", maxi(1, a3.trim_prefix("--sormet=").to_int()))
+			game.set("_mittatapa", clampi(a3.trim_prefix("--sormet=").to_int(), 1, 2))
 	if "--tj" in OS.get_cmdline_user_args():  # kuva TJ:n tai kiikarin näkymästä
 		Input.action_press("jump")
 		await get_tree().create_timer(0.6).timeout  # käsi nousee

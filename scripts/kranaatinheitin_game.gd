@@ -79,6 +79,11 @@ const TARGETS := [
 	{"id": "tynnyrit", "desc": "vihollisryhmä tynnyrien takana vasemmalla", "s": 2880.0, "r": 480.0, "par": 120.0, "lay": 25.0, "p": 1, "teho": 2},
 	{"id": "taulu", "desc": "KIIREELLINEN: vihollisryhmä pressutaulun luona rinteen yläosassa", "s": 3040.0, "r": 760.0, "par": 90.0, "lay": 16.0, "p": 1, "teho": 3},
 ]
+## Suorasuuntauksen tähtäyspisteet maaleittain: nimi suuntaimessa ja johtajan ohjeessa. Maamerkki on maalin edessä
+## MAAMERKKI_ETEEN m ja sivussa 20 tai 30 piirua, ettei se peitä maalia. Se on maata ja lähimetsää korkeampi, joten se
+## näkyy suuntaimesta aina, eikä kranaatti katkaise sitä.
+const MAAMERKIT := [["ISO MÄNTY", "ison männyn"], ["ISO KIVI", "ison kiven"], ["KELO", "ison kelopuun"]]
+const MAAMERKKI_ETEEN := 60.0
 ## Panokset 0–5 ja niiden suurin kantama (m, koro 800 = 45°). Kantama = suurin × sin(2 × putken kulma), joten panos
 ## kattaa 38–100 % suurimmasta (koro 200 = 79°). Arvot on valittu niin, että vierekkäiset panokset limittyvät mutta
 ## joka toinen ei (saappaassa parilliset vasemmassa, parittomat oikeassa laidassa). 81 KRH 71:n kantama on noin
@@ -209,10 +214,9 @@ var _cam_fov := 50.0
 var _kiikari_hold := false  # kiikari silmillä (johtaja pitää hyppynäppäintä pohjassa)
 var _kiikari_sivu := 0.0  # kiikarin kääntö maalista (piirua, + oikealle)
 var _vihje := false  # vaikean tason korjausvihje näkyvissä kiikarissa
-var _mittatapa := 0  # johtajan mittaväline (F vaihtaa): 0 = piirukiikari, 1 = yksi sormi, 2 = kolme sormea, 3 = nyrkki
+var _mittatapa := 0  # johtajan mittaväline (F vaihtaa): 0 = piirukiikari, 1 = yksi sormi, 2 = kolme sormea
 var _sormimitta: Node3D  # käsi silmien edessä, luodaan ensikäytössä
-var _obs_karkea := ""  # sormitilan havainto: etäisyys 50 m:n tarkkuudella
-const PERUSKORO := 500.0  # peruslukema (panos 0: 500 m)
+const PERUSKORO := 500.0  # koron peruslukema (panos 0: 500 m), sivun BASE_S
 const TAULUKON_MATKAT := [200, 300, 400, 500, 600, 700, 800, 900, 1000]
 const TAULUKON_PANOKSET := 3  # 0–2 riittävät maalien etäisyyksille
 const KIIKARI_RAJA := 200.0  # kiikari kääntyy enintään näin paljon maalista (piirua)
@@ -223,6 +227,13 @@ var _rike := ""
 
 # Heittimen tila: putken suunta ja korotus, kallistus (sivukupla, piiruvastine) ja korotuskuplan vertailuarvo.
 var tube_s := BASE_S
+## Suorasuuntaus: heitin suunnataan ennen maalia niin, että peruslukema 30-00 osoittaa maalin lähellä olevaan maamerkkiin.
+## Maaston suunta = sivulukema + _suunnastus. Koordinaattimenetelmässä 0: 30-00 on perussuunta 1.
+var _suunnastus := 0.0
+var _tahtayspiste := Vector3.ZERO  # suorasuuntaus: johtajan osoittama maastonkohta, johon suuntain tähdätään joka kerta
+var _maamerkki: Node3D  # iso mänty, kivi tai kelo tähtäyspisteessä (MAAMERKIT)
+var _esisuunnattu := false  # suorasuuntaus: suuntaaja on saanut käskyn suunnata peruslukemilla
+var _esisuuntaus := false  # se suuntaus on kesken: VALMIIN jälkeen tulee vasta varsinainen tulikomento
 var tube_e := 500.0
 var tilt := 6.0
 var sight_e := 500.0  # suuntaimeen asetettu korotus (korotuskupla keskellä, kun putki on tässä)
@@ -287,7 +298,7 @@ var _saa_aika := 0.0  # tässä tehtävässä sääsanomaan käytetty aika
 var _order_err := 0
 var _impacts: Array = []  # tämän maalin osumat (paikka)
 var _last_obs := ""
-## Tähystyksen tulos sarjasta: osuman paikka maalista metreinä ja siitä johdettu korjaus ("oikealle 50 m, lyhennä 60 m").
+## Tähystyksen tulos sarjasta: suorasuuntauksessa vain pituusvirhe, koordinaattimenetelmässä osuman paikka metreinä.
 ## Jää ruudulle seuraavan komennon ajaksi, jotta johtaja voi laskea uudet ampuma-arvot.
 var _obs_sarja := ""
 var _obs_korjaus := ""
@@ -1218,6 +1229,45 @@ func _laske_metsa() -> Dictionary:
 	return {"puskurit": puskurit, "verkot": verkot, "puut": luvut}
 
 
+## Tämän maalin tähtäyspisteen maamerkki maastoon suuntaan _est_s; edellisen maalin maamerkki poistuu.
+func _tee_maamerkki() -> void:
+	if _maamerkki != null:
+		_maamerkki.queue_free()
+	_maamerkki = Node3D.new()
+	_stage.add_child(_maamerkki)
+	_maamerkki.position = ground_at(_est_s, float(TARGETS[target_i].r) - MAAMERKKI_ETEEN)
+	var korkeus := 0.0  # tähtäyskorkeus maasta
+	match target_i:
+		0:
+			korkeus = 11.0
+			var runko := B.mesh(_maamerkki, B.cyl(0.35, 0.7, 24.0, 10), Vector3(0, 12, 0), Color.WHITE)
+			runko.material_override = _runkomat(PUU_VARIT.manty_runko)
+			for i in 2:  # kaksi oksistoa ristikkäin: tuuheampi kuin metsän männyt
+				var oksat := MeshInstance3D.new()
+				oksat.mesh = _metsa.verkot["manty_oksat"]
+				oksat.material_override = Korpi.materiaali("puu_manty")
+				oksat.transform = Transform3D(Basis(Vector3.UP, i * 0.9) * Basis().scaled(Vector3(6.5 - i, 11.0 - 2.0 * i, 6.5 - i)), Vector3(0, 20.0 + i, 0))
+				_maamerkki.add_child(oksat)
+		1:
+			korkeus = 3.5
+			var kivi := MeshInstance3D.new()
+			kivi.mesh = Korpi.lohkare(9)
+			kivi.material_override = Korpi.materiaali("kivi")
+			kivi.transform = Transform3D(Basis().scaled(Vector3(10, 13, 10)), Vector3(0, 2.0, 0))
+			_maamerkki.add_child(kivi)
+		_:
+			korkeus = 9.0
+			var harmaa := Color(0.74, 0.72, 0.68)
+			B.mesh(_maamerkki, B.cyl(0.25, 0.75, 20.0, 9), Vector3(0, 10, 0), harmaa)
+			for i in 9:  # paljaat oksantyngät
+				var oksa := B.mesh(_maamerkki, B.cyl(0.05, 0.16, 4.2 - i * 0.3, 5), Vector3.ZERO, harmaa)
+				var suunta := Vector3(cos(i * 2.4), 0.45, sin(i * 2.4)).normalized()
+				oksa.basis = Basis(Quaternion(Vector3.UP, suunta))
+				oksa.position = Vector3(0, 7.5 + i * 1.3, 0) + suunta * (2.1 - i * 0.15)
+			B.merge(_maamerkki)
+	_tahtayspiste = _maamerkki.position + Vector3(0, korkeus, 0)
+
+
 # --- Kaukometsä: iskemän ympäristö sektorin takana ---------------------------------------------------------------
 # Metsää ei rakenneta kilometrien päähän valmiiksi. Kun kranaatti lähtee yli KAUKOMETSA_ALKU:n päähän, iskemän ympärille
 # siirretään lentoajan aikana samat puut ja kasvit. Paikka arpoo aina saman metsikön.
@@ -2140,15 +2190,29 @@ func _place_keppi(q: float) -> void:
 ## Kollimaattorikameran suunta: oikea kuva (risti ja apukeppi yhtä kaukana laatan keskustasta eri puolilla) kun putki on
 ## käskettyyn suuntaan; putken kääntö kääntää kuvaa saman verran. Kuvan vaakapaikat piiruina rististä (+ = oikealla):
 ## laatta L = q - e ja apukeppi A = 2q - e, kun e = putken suunta - käsky; ehto risti - L = L - A pätee vain, kun e = 0.
+## Suorasuuntauksessa laatan ja kepin sijaan risti tuodaan johtajan osoittamaan maastonkohtaan (_tahtayspiste).
 func scope_yaw() -> float:
-	var psi_c := LAATTA_YAW + _q * MIL  # 2 * aL - aA
+	var psi_c := LAATTA_YAW + _q * MIL if koord() else _tahtays_yaw()  # 2 * aL - aA
 	var ref := dial_s if role == "suuntaaja" else ordered_s  # suuntaaja: suuntaimen oma asteikkoluku
 	return psi_c - (tube_s - ref) * MIL
+
+
+## Suuntaimen silmä: suorasuuntauksessa korkeammalla, jotta maamerkki näkyy maavallin yli.
+func _suuntaimen_silma() -> Vector3:
+	return _scope_eye + Vector3(0, 0.0 if koord() else 0.45, 0)
+
+
+func _tahtays_yaw() -> float:
+	var d := _tahtayspiste - _suuntaimen_silma()
+	return atan2(-d.x, -d.z)
 
 
 ## Kollimaattorin kuva (piirua): risti–laatta, laatta–keppi (näkyvät etäisyydet) ja tarkkuus 0–100 % niiden erosta.
 func sight_picture() -> Dictionary:
 	var psi := scope_yaw()
+	if not koord():
+		var ohi := wrapf(psi - _tahtays_yaw(), -PI, PI) / MIL
+		return {"c_l": -ohi, "l_a": 0.0, "asym": -ohi, "acc": clampf(100.0 - 4.0 * absf(ohi), 0.0, 100.0), "L": ohi, "A": 0.0}
 	var l := wrapf(psi - LAATTA_YAW, -PI, PI) / MIL
 	var kp := Vector2(_keppi.position.x - _scope_eye.x, _keppi.position.z - _scope_eye.z)
 	var a := wrapf(psi - atan2(-kp.x, -kp.y), -PI, PI) / MIL
@@ -2169,11 +2233,11 @@ var _built_key := ""
 
 
 func _apply_heitin() -> void:
-	var key := "%.2f/%.2f/%.2f/%.2f/%.2f/%.2f/%.2f/%.3f" % [tube_s, tube_e, tilt, sight_e, _crank_a.x, _crank_a.y, _jalat_s, _jalkaote]
+	var key := "%.2f/%.2f/%.2f/%.2f/%.2f/%.2f/%.2f/%.3f/%.0f" % [tube_s, tube_e, tilt, sight_e, _crank_a.x, _crank_a.y, _jalat_s, _jalkaote, _suunnastus]
 	if key == _built_key:
 		return
 	_built_key = key
-	_heitin.rotation.y = -(tube_s - BASE_S) * MIL
+	_heitin.rotation.y = -(tube_s + _suunnastus - BASE_S) * MIL
 	var d := _tube_dir()
 	_tube.basis = Basis(Vector3.RIGHT, atan2(d.z, d.y))  # paikallinen +Y putken suuntaan d
 	var tuki: Node3D = _parts["tuki"]
@@ -2732,7 +2796,7 @@ func _paikka(r: String) -> Vector3:
 
 
 func _jalkojen_kulma() -> float:
-	return -(_jalat_s - BASE_S) * MIL
+	return -(_jalat_s + _suunnastus - BASE_S) * MIL
 
 
 func _miehisto_heittimella() -> void:
@@ -3467,8 +3531,8 @@ func _start_target() -> void:
 		_people.johtaja.play("Idle", 0.2)
 		_johtajan_polvi_t = -1.0
 	(_laatta.get_node("levy") as Node3D).visible = true  # kiinnityspisteen laatta ja apukeppi tulitehtävän alkaessa
-	_laatta.visible = true
-	_keppi.visible = true
+	_laatta.visible = koord()  # suorasuuntauksessa tähdätään suoraan maastoon: kiinnityspistettä ei ole
+	_keppi.visible = koord()
 	_paivita_ammuspoyta.call_deferred()
 	phase = "havainto_info"
 	_kiikari_sivu = 0.0
@@ -3509,20 +3573,39 @@ func _start_target() -> void:
 	val_s = _est_s
 	val_p = t.p
 	val_e = roundf(e_for(_est_r, val_p) / 10.0) * 10.0
-	if korotaulukko_kaytossa():  # vaikea suora-ammunta: johtaja lähtee peruslukemista ja laskee arvot itse taulukosta
+	_esisuunnattu = false
+	_esisuuntaus = false
+	if not koord():  # johtajan osoittama kohta: maamerkki maalin lähellä, etäisyys 50 m:n tarkkuudella
+		_est_r = snappedf(t.r, 50.0)
+		_est_s = t.s + (20.0 if rng.randf() < 0.5 else 30.0) * (1.0 if rng.randf() < 0.5 else -1.0)
+		_tee_maamerkki()
+	var suunnastus := 0.0 if koord() else _est_s - BASE_S
+	tube_s += _suunnastus - suunnastus  # putki ja jalat jäävät paikoilleen: miehistö kääntää ne uusiin lukemiin
+	_jalat_s += _suunnastus - suunnastus
+	_suunnastus = suunnastus
+	if not koord():  # suorasuuntaus alkaa aina peruslukemista, ja arvot korjataan iskemistä ja korotaulukosta
 		val_s = BASE_S
 		val_p = 0
 		val_e = PERUSKORO
 	if not _wear_muffs:  # ensimmäinen maali: vääpeli komentaa suojaimet päähän koko ryhmälle
 		_say("valvoja", "Kovapanosammunta alkaa, suojatkaa kuulonne!", 4.0)
 		muffs_on()
-	_narrate("Maali %d/3: %s. Kartalta suunta n. %s, etäisyys n. %d m (panos %d riittää)." % [target_i + 1, t.desc, suunta_text(_est_s), int(_est_r), int(t.p)]
-		+ (" ISKUTEHTÄVÄ: jalkaväkeä ja panssareita ryhmittyy hyökkäykseen." if _isku_tehtava else ""), 99.0)
+	if not koord():
+		_narrate("Maali %d/3: %s. Heitin suunnataan sinne peruslukemilla: sivu %s, koro %d." % [
+			target_i + 1, t.desc, suunta_text(BASE_S), int(PERUSKORO)], 99.0)
+		_say("johtaja", "Vihollinen %s kohdalla, %d m!" % [MAAMERKIT[target_i][1], int(_est_r)], 5.0)
+		if role == "johtaja":  # ryhmä suuntaa peruslukemilla jo ennen tulikomentoa
+			ordered_s = BASE_S
+			ordered_e = PERUSKORO
+			_start_lay(1.5)
+	else:
+		_narrate("Maali %d/3: %s. Kartalta suunta n. %s, etäisyys n. %d m (panos %d riittää)." % [target_i + 1, t.desc, suunta_text(_est_s), int(_est_r), int(t.p)]
+			+ (" ISKUTEHTÄVÄ: jalkaväkeä ja panssareita ryhmittyy hyökkäykseen." if _isku_tehtava else ""), 99.0)
 	if sulku():
 		_narrate("Maali %d/3, SULKU: vihollinen lähtee %d m:n päästä juoksemaan kohti heitintä. TJ johtaa tulen sen eteen. Pysäytä hyökkäys ennen %d metriä, kranaatteja on %d." % [
 			target_i + 1, int(t.r), int(Sulku.RAJA), Sulku.KRANAATTEJA], 99.0)
 	_set_cam("wide")
-	if role == "suuntaaja":
+	if role == "suuntaaja" and koord():
 		_say("johtaja", "Maali näkyy. Kohta tulee komento, ole valmiina.", 3.0)
 
 
@@ -4501,7 +4584,7 @@ func _part_text(id: String) -> String:
 ## Suuntain ja apukeppi tulevat näkyviin, kun ensimmäistä suuntausta aletaan tehdä.
 func _nayta_suuntain() -> void:
 	(_parts["suuntain"] as Node3D).visible = true
-	_keppi.visible = true
+	_keppi.visible = koord()
 
 
 ## NPC-suuntaaja suuntaa heittimen käsketyille arvoille. Miehistö toistaa komennot aina oikein: väärin toistettu
@@ -4716,11 +4799,22 @@ var _nagged := false
 func _npc_command() -> void:
 	var t: Dictionary = TARGETS[target_i]
 	_queue.clear()
+	if not koord() and _cmd_new and not _esisuunnattu:  # ensin peruslukemilla johtajan osoittamaan kohtaan
+		_esisuunnattu = true
+		_esisuuntaus = true
+		_cmd_same = false
+		_queue_tail = []
+		ordered_s = BASE_S
+		ordered_e = PERUSKORO
+		_dial_e_on = true
+		_queue.append(["suunta", "Peruslukemilla suuntaa, %s, koro %d!" % [suunta_text(BASE_S), int(PERUSKORO)], "suuntaaja"])
+		_next_part(0.8)
+		return
 	var new_s := ordered_s
 	var new_e := ordered_e
 	if _cmd_new:
 		ordered_p = _panos_matkalle(_kohde.length())
-		new_s = _est_s
+		new_s = BASE_S  # suorasuuntaus: sivu aina 30-00 ja koro etäisyyden mukaan; muuten arvot tulevat laskijalta alempana
 		new_e = roundf(e_for(_est_r, ordered_p) / 10.0) * 10.0
 		_queue.append(["varoitus", "TULIKOMENTOJA!", "suuntaaja"])
 		_queue.append(["ammus", panos_cmd(ordered_p) + "!", "ammusmies"])
@@ -4829,6 +4923,8 @@ func _step_text() -> String:
 	match _lay_step:
 		0:
 			return "1/3 Rummut: aseta suuntaimeen sivu %s (←→) ja koro %d (↑↓). Shift nopea. %s = valmis." % [suunta_text(ordered_s), int(ordered_e), Settings.action_key("interact")]
+		1 when not koord():  # suorasuuntaus
+			return "2/3 Suuntaa: käännä putkea ←→, kunnes risti on korostetussa tähtäyspisteessä (%s). Shift nopea. %s = valmis." % [String(MAAMERKIT[target_i][0]).to_lower(), Settings.action_key("interact")]
 		1:
 			return "2/3 Suuntaa: käännä putkea ←→, kunnes risti ja apukeppi ovat yhtä kaukana laatan keskustasta. Shift nopea. %s = valmis." % Settings.action_key("interact")
 	return "3/3 Kuplat (oikeasti apusuuntaajan työ): tuo kupla keskelle (↑↓ koro, ←→ sivu, Shift nopea). %s = VALMIS." % Settings.action_key("interact")
@@ -4905,7 +5001,7 @@ func report_ready() -> void:
 	if absf(dial_e - ordered_e) > 0.5:
 		bad.append("kororumpu väärin, pitää olla %d" % int(ordered_e))
 	if pic.acc <= 95.0:
-		bad.append("ei suunnattu tasan: risti ja apukeppi eri etäisyydellä laatasta, putki liikaa %s" % ("oikealla" if ds > 0.0 else "vasemmalla"))
+		bad.append(("ei suunnattu tasan: risti ja apukeppi eri etäisyydellä laatasta, putki liikaa %s" if koord() else "risti ei ole tähtäyspisteessä, putki liikaa %s") % ("oikealla" if ds > 0.0 else "vasemmalla"))
 	if absf(de) > 2.0:
 		bad.append("koro %s" % ("liian suuri" if de > 0.0 else "liian pieni"))
 	if absf(tilt) > 2.5:
@@ -4927,6 +5023,10 @@ func report_ready() -> void:
 	_lay_pen = 0.0
 	_say("suuntaaja", "VALMIS!", 2.0)
 	phase = "kasky"
+	if _esisuuntaus:  # heitin on peruslukemilla maalin suunnassa: nyt tulikomento, koro etäisyyden mukaan
+		_esisuuntaus = false
+		_after(1.2, _npc_command)
+		return
 	_valmis = true
 	if sulku():
 		_sulku.pelaaja_valmis()
@@ -5006,7 +5106,7 @@ func ohita_isku() -> void:
 		var paikka: Vector3 = MUUT_RYHMAT[nro] if MUUT_RYHMAT.has(nro) else Vector3.ZERO
 		var ammuttu := _series.filter(func(sr: Array) -> bool: return sr[4] == nro).size()
 		for i in ISKU_N - ammuttu:
-			var kasky := ground_at(ordered_s, range_of(ordered_e, ordered_p))
+			var kasky := _kasketty_paikka()
 			_series.append([_iskemapiste(ordered_s, range_of(ordered_e, ordered_p), paikka), _siirretty(kasky, paikka), false, false, nro])
 			if nro == OMA_RYHMA:
 				_shots += 1
@@ -5048,7 +5148,7 @@ func _ryhma_ampuu(nro: int, id: int) -> void:
 	var paikka: Vector3 = MUUT_RYHMAT[nro]
 	Sfx.play("krh_lahto", -10.0 if not _wear_muffs else -16.0, rng.randf_range(0.85, 0.95))
 	var to := _iskemapiste(ordered_s, range_of(ordered_e, ordered_p), paikka)
-	_series.append([to, _siirretty(ground_at(ordered_s, range_of(ordered_e, ordered_p)), paikka), false, false, nro])
+	_series.append([to, _siirretty(_kasketty_paikka(), paikka), false, false, nro])
 	_lennata(_muzzle() + paikka, to, ordered_s, range_of(ordered_e, ordered_p), ordered_e, nro)
 	_diag("KRH ryhmä %d laukaus maali %d: suunta %.0f korotus %.0f panos %d -> paikka %s" % [nro, target_i + 1, ordered_s,
 		ordered_e, ordered_p, to.snapped(Vector3.ONE * 0.1)])
@@ -5061,9 +5161,15 @@ static func _siirretty(p: Vector3, paikka: Vector3) -> Vector3:
 	return q
 
 
-## Iskemä suunnasta (piirua) ja kantamasta (m), ryhmän paikasta laskettuna: sää (vain sääsanoman kanssa) ja
+## Käskettyjen arvojen osoittama kohta maastossa.
+func _kasketty_paikka() -> Vector3:
+	return ground_at(ordered_s + _suunnastus, range_of(ordered_e, ordered_p))
+
+
+## Iskemä sivulukemasta (piirua) ja kantamasta (m), ryhmän paikasta laskettuna: sää (vain sääsanoman kanssa) ja
 ## tehoammunnassa satunnaishajonta. Kerta-ammunnassa kranaatti putoaa arvojen ja suuntauksen osoittamaan kohtaan.
 func _iskemapiste(s_eff: float, r_eff: float, paikka := Vector3.ZERO) -> Vector3:
+	s_eff += _suunnastus
 	if _rounds >= 2:
 		r_eff += rng.randfn(0.0, HAJONTA_MATKA) * hajonta
 		s_eff += rng.randfn(0.0, HAJONTA_SIVU) * hajonta
@@ -5165,7 +5271,7 @@ func _shoot(viimeinen := true) -> void:
 	var s_eff := tube_s + tilt * 0.9
 	var r_eff := range_of(tube_e, ordered_p)
 	var to := _iskemapiste(s_eff, r_eff)
-	_series.append([to, ground_at(ordered_s, range_of(ordered_e, ordered_p)), false, false, OMA_RYHMA])
+	_series.append([to, _kasketty_paikka(), false, false, OMA_RYHMA])
 	_siirra_kaukometsa(to)
 	_lennata(m, to, s_eff, r_eff, tube_e)
 	_diag("KRH laukaus %d maali %d: suunta %.1f korotus %.1f panos %d kallistus %.1f -> osuma suunta %.1f, kantama %.1f m, paikka %s" % [
@@ -5251,7 +5357,12 @@ func _impact(at: Vector3) -> void:
 	_last_obs = "Osuma %s, %s" % [("%d piirua %s" % [int(roundf(absf(lat) / 5.0) * 5.0), "vasemmalla" if lat < 0.0 else "oikealla"])
 		if absf(lat) * MIL * matka >= 10.0 else "suunnassa", ("PITKÄ, n. %d m" % int(roundf(dr / 10.0) * 10.0)) if dr > 0.0 else ("LYHYT, n. %d m" % int(roundf(-dr / 10.0) * 10.0))]
 	if dist <= HIT_R:
-		_last_obs = "MAALISSA! (%d m maalista)" % int(dist)
+		_last_obs = "MAALISSA! (%d m maalista)" % int(dist) if koord() else "MAALISSA!"
+	elif not koord():
+		_last_obs = pituushavainto(dr)
+	if not koord():
+		_obs_sarja = ""  # edellisen sarjan havainto väistyy uuden iskemän tieltä
+		_obs_korjaus = ""
 	_diag("KRH osuma maali %d: sivu %.1f piirua, etäisyysvirhe %.1f m, maalista %.1f m" % [target_i + 1, lat, dr, dist])
 
 
@@ -5296,8 +5407,17 @@ func _series_poikkeama() -> Vector2:
 	return Vector2(d.dot(oikea), d.dot(u))
 
 
-## Tähystys: mihin sarja osui (10 m:n tarkkuudella). Johtaja tähystää itse, joten korjausta ei kerrota valmiina:
-## havainnosta johtaja laskee uudet ampuma-arvot pöytäkirjaan. Maalissa (HIT_R) kerrotaan tehoammunnasta.
+## Suorasuuntauksen havainto iskemästä: montako metriä lyhyt tai pitkä (10 m:n tarkkuus, vaikealla silmämääräinen arvio
+## 50 m:n tarkkuudella). Sivua ei kerrota: johtaja mittaa sen piirukiikarilla tai sormilla.
+func pituushavainto(ero: float) -> String:
+	var m := int(snappedf(absf(ero), 50.0 if vaikea() else 10.0))
+	if m == 0:
+		return "Iskemät etäisyydeltään kohdallaan."
+	return "Iskemät %s%d m %s." % ["noin " if vaikea() else "", m, "pitkät" if ero > 0.0 else "lyhyet"]
+
+
+## Tähystys: mihin sarja osui. Suorasuuntauksessa johtaja tähystää itse ja saa vain pituushavainnon, tulenjohdon
+## havainto on 10 m:n tarkkuudella. Havainnosta lasketaan uudet ampuma-arvot pöytäkirjaan. Maalissa (HIT_R) kerrotaan tehoammunnasta.
 func _tahysta() -> void:
 	var p := _series_poikkeama()
 	var msr := _tahtays_sr()
@@ -5311,10 +5431,8 @@ func _tahysta() -> void:
 	osat.append("%d m %s" % [pyorista.call(p.x), "oikealle" if p.x > 0.0 else "vasempaan"] if absf(p.x) >= 10.0 else "suunnassa")
 	osat.append("%d m %s" % [pyorista.call(p.y), "pitkäksi" if p.y > 0.0 else "lyhyeksi"] if absf(p.y) >= 10.0 else "etäisyys oikein")
 	_obs_sarja = "Osumat osuivat " + " ja ".join(osat) + "."
-	var arvio := int(roundf(absf(p.y) / 50.0) * 50.0)  # silmämääräinen arvio etäisyydestä, 50 m:n tarkkuudella
-	_obs_karkea = "Iskemät noin %d m %s." % [arvio, "pitkät" if p.y > 0.0 else "lyhyet"] if arvio > 0 else "Iskemät etäisyydeltään kohdallaan."
-	if korotaulukko_kaytossa():  # vaikealla johtaja saa vain karkean arvion
-		_obs_sarja = _obs_karkea
+	if not koord():
+		_obs_sarja = pituushavainto(p.y)
 	_obs_korjaus = ("Sulku osui ryhmään" if sulku() else "MAALISSA, tehoammuntaan") if etaisyys <= HIT_R else ""  # korjauksen laskee johtaja itse havainnosta
 	_diag("KRH tähystys maali %d: sivu %.0f m, etäisyys %.0f m%s" % [target_i + 1, p.x, p.y, ", maalissa" if etaisyys <= HIT_R else ""])
 
@@ -6485,8 +6603,9 @@ func _cut_summary() -> void:
 		var hitq := clampf(1.0 - miss / 15.0, 0.0, 1.0)
 		l.pts = clampf(0.7 * float(l.lay_pts) + 30.0 * hitq, 0.0, 100.0)
 		l["hitq"] = hitq
-	_cut_stats = "%s: %d %s. Kaatui %d, maalissa kaatuneita yhteensä %d/%d. Lähin osuma %d m ryhmän keskeltä.\nSuuntaus: tarkkuus %d %%, osumat keskimäärin %.1f m käskyn mukaisesta pisteestä." % [
-		"Joukkueen sarja" if joukkue() else "Sarja", _series.size(), "laukaus" if _series.size() == 1 else "laukausta", total - before, total, _jokot[target_i].size(), int(nearest), int(acc), miss]
+	_cut_stats = "%s: %d %s. Kaatui %d, maalissa kaatuneita yhteensä %d/%d.%s\nSuuntaus: tarkkuus %d %%, osumat keskimäärin %.1f m käskyn mukaisesta pisteestä." % [
+		"Joukkueen sarja" if joukkue() else "Sarja", _series.size(), "laukaus" if _series.size() == 1 else "laukausta", total - before, total, _jokot[target_i].size(),
+		"" if role == "johtaja" and not koord() else " Lähin osuma %d m ryhmän keskeltä." % int(nearest), int(acc), miss]
 	_diag("KRH sarja maali %d: laukauksia %d, kaatui %d (yht. %d/%d), lähin %.1f m, käskystä %.1f m, tarkkuus %.0f %%" % [
 		target_i + 1, _series.size(), total - before, total, _jokot[target_i].size(), nearest, miss, acc])
 
@@ -7159,7 +7278,7 @@ func _fit_tiukka(dir: Vector3, origo: Vector3, pts: Array, frac: float, fov: flo
 func _lentokamera() -> void:
 	var fl: Array = _flying[0]  # ensimmäisenä lähtenyt
 	var alku := _muzzle()
-	var maali := ground_at(ordered_s, range_of(ordered_e, ordered_p))
+	var maali := _kasketty_paikka()
 	var laki := lakikorkeus(alku.distance_to(maali), fl[7])
 	var eteen := Vector3(maali.x - alku.x, 0, maali.z - alku.z).normalized()
 	var keski := (alku + maali) * 0.5
@@ -7176,7 +7295,7 @@ func _lentokamera() -> void:
 func _draw_lento(s: Vector2, k: float) -> void:
 	var mitta := s / Vector2(_vp.size)
 	var kerma := Color(1.0, 0.95, 0.8)
-	var maali := ground_at(ordered_s, range_of(ordered_e, ordered_p))
+	var maali := _kasketty_paikka()
 	if not _cam.is_position_behind(maali):
 		var mq := _cam.unproject_position(maali) * mitta
 		_view.draw_arc(mq, 9.0 * k, 0.0, TAU, 24, kerma, 2.0 * k, true)
@@ -7364,7 +7483,8 @@ func _kiikari_silma() -> Vector3:
 	return ground_at(tj.x, tj.y) + Vector3(0, 2.0, 0)
 
 
-## Vaikean tason kiikarin lukemat: etäisyys silmästä maaliin ja iskemään (m, 5 m:n tarkkuus; -1 = ei ristikon kohdalla)
+## Kiikarin lukemat: etäisyys silmästä maaliin ja iskemään (m, 5 m:n tarkkuus; -1 = ei ristikon kohdalla; suorasuuntauksessa
+## maalin etäisyys näkyy aina, koska korotaulukkoa luetaan sillä)
 ## ja sivukorjaus (piirua, + oikealle), joka siirtää ristikon kohdalla olevan iskemän maaliin.
 func kiikari_lukemat() -> Dictionary:
 	var silma := _kiikari_silma()
@@ -7380,7 +7500,7 @@ func kiikari_lukemat() -> Dictionary:
 		if ero <= lahin:
 			lahin = ero
 			iskema = Vector2(d.x, d.z).length()
-	return {"maali": snappedf(Vector2(maaliin.x, maaliin.z).length(), 5.0) if absf(_kiikari_sivu) <= MITTARI_KEILA else -1.0,
+	return {"maali": snappedf(Vector2(maaliin.x, maaliin.z).length(), 5.0) if not koord() or absf(_kiikari_sivu) <= MITTARI_KEILA else -1.0,
 		"iskema": snappedf(iskema, 5.0) if iskema >= 0.0 else -1.0, "sivu": -roundf(_kiikari_sivu)}
 
 
@@ -7392,7 +7512,7 @@ func oikeat_arvot(p: int) -> Vector2:
 	var r: float = m.y - _tuuli.dot(eteen) * TUULI_AJO - _ilma_siirto(m.y)
 	if r > range_of(E_MAX, p) or r < range_of(E_MIN, p):
 		return Vector2.ZERO
-	return Vector2(roundf(m.x - _tuuli.dot(oik) * TUULI_AJO / m.y / MIL), roundf(e_for(r, p)))
+	return Vector2(roundf(m.x - _tuuli.dot(oik) * TUULI_AJO / m.y / MIL - _suunnastus), roundf(e_for(r, p)))
 
 
 ## Vihje oikeasta korjauksesta: muutos viimeksi ammuttuihin arvoihin ja uudet arvot.
@@ -7417,7 +7537,10 @@ func _update_cam(delta: float) -> void:
 		_cam.fov = SCOPE_FOV
 		# Kollimaattori on kallistettu niin, että laatan keskusta (pallot, 1 m maasta 20 m päässä) osuu vaakaristikkoon.
 		var pitch := atan2(LAATTA_Y - _scope_eye.y, LAATTA_D)
-		_cam.global_transform = Transform3D(Basis.from_euler(Vector3(pitch, scope_yaw(), 0.0)), _scope_eye + _stage.global_position)
+		if not koord():
+			var d := _tahtayspiste - _suuntaimen_silma()
+			pitch = atan2(d.y, Vector2(d.x, d.z).length())
+		_cam.global_transform = Transform3D(Basis.from_euler(Vector3(pitch, scope_yaw(), 0.0)), _suuntaimen_silma() + _stage.global_position)
 		return
 	_cam.near = 0.05
 	if _sormimitta != null and not (_kiikari_hold and sormitila()):
@@ -7527,7 +7650,7 @@ func _draw_ui() -> void:
 	if _note_t > 0.0 and _note != "":
 		var nx := 280.0 * k
 		_draw_box(Rect2(nx, 14 * k, s.x - nx - nx, 0), _note, k)
-	if _obs_sarja != "" and phase in ["havainto", "kasky", "ammunta"] and _kiikari_hold and (not vaikea() or korotaulukko_kaytossa()):  # koord.menetelmässä TJ ilmoittaa itse
+	if _obs_sarja != "" and phase in ["havainto", "kasky", "ammunta"] and _kiikari_hold and not (vaikea() and koord()):  # koord.menetelmässä TJ ilmoittaa itse
 		_draw_havainto(s, k)
 	_taso_leike.visible = kirja_auki() and laskija
 	if kirja_auki():
@@ -7555,9 +7678,7 @@ func _draw_ui() -> void:
 		_draw_result(s, k)
 
 
-## Tähystyksen tulos ruudun vasempaan alalaitaan, näppäinohjeen yläpuolelle: pelkkä havainto siitä, mihin osumat
-## osuivat ("Osumat osuivat 20 m oikealle ja 30 m pitkäksi"); korjauksen laskee johtaja itse pöytäkirjaan. Jää näkyviin
-## koko komennon ajaksi, jotta johtaja ehtii laskea uudet ampuma-arvot.
+## Mittaväline, johon F vaihtaa seuraavaksi.
 func seuraava_mittatapa() -> int:
 	return (_mittatapa + 1) % Sormimitta.TAVAT.size()
 
@@ -7567,10 +7688,12 @@ func sormitila() -> bool:
 	return _mittatapa > 0 and not koord()
 
 
+## Tähystyksen tulos tilanneruudun alle: pelkkä havainto (_tahysta), korjauksen laskee johtaja itse pöytäkirjaan. Jää
+## näkyviin koko komennon ajaksi, jotta johtaja ehtii laskea uudet ampuma-arvot.
 func _draw_havainto(s: Vector2, k: float) -> void:
 	var font := ThemeDB.fallback_font
 	var leveys := minf(400.0 * k, s.x * 0.34)
-	var havainto := _wrap_lines(_obs_karkea if sormitila() else _obs_sarja, leveys - 32 * k, int(17 * k))
+	var havainto := _wrap_lines(_obs_sarja, leveys - 32 * k, int(17 * k))
 	var rivit := havainto + (_wrap_lines(_obs_korjaus, leveys - 32 * k, int(20 * k)) if _obs_korjaus != "" else [])
 	var korkeus := (34 + rivit.size() * 24) * k
 	var r := Rect2(14 * k, 146 * k, leveys, korkeus)  # tilanneruudun (270 x 130) alapuolella, ei näppäinohjeen alla
@@ -7805,9 +7928,11 @@ func _kirja_solut(c: Dictionary, ed: Dictionary) -> Array:
 	var ks := "" if ed.is_empty() else ("%+d" % int(c.s - ed.s) if absf(c.s - ed.s) > 0.5 else "–")
 	var ke := "" if ed.is_empty() else ("%+d" % int(c.e - ed.e) if absf(c.e - ed.e) > 0.5 else "–")
 	var korj := ""
-	# Vaikealla metriset korjaukset eivät ole lomakkeella valmiina: johtaja päättelee itse, mitä sivu ja koro
-	# tekevät maastossa (tutustumistasolla ne lasketaan tähän helpotuksena).
-	if not ed.is_empty() and not vaikea():
+	# Vaikealla metriset korjaukset eivät ole lomakkeella valmiina, vain sivun muistisääntö: OILI = sivua lisätty,
+	# VAPO = sivua vähennetty (tutustumistasolla metrit lasketaan tähän helpotuksena).
+	if not ed.is_empty() and vaikea():
+		korj = "–" if absf(c.s - ed.s) <= 0.5 else ("OILI" if c.s > ed.s else "VAPO")
+	elif not ed.is_empty():
 		var r: float = range_of(c.e, int(c.p))
 		var sivu_m: float = (float(c.s) - float(ed.s)) * r * MIL
 		var matka_m: float = r - range_of(ed.e, int(ed.p))
@@ -7822,10 +7947,9 @@ func _kirja_solut(c: Dictionary, ed: Dictionary) -> Array:
 		"IX" if int(c.n) == ISKU_N else ROOMAN[clampi(int(c.n), 0, 5)]]
 
 
-## Tulikomentopöytäkirja A4-lomakkeena vaakaan ruudun keskellä: otsikko ja taulukko annetuista komennoista sekä
-## täytettävä rivi, jonka valittu solu on korostettu. Ei aputekstejä: ↑/↓ muuttaa lukua, ←/→ siirtää, Enter hyväksyy.
+## Onko pöytäkirjassa korotaulukko: suorasuuntauksen johtajalla kummallakin vaikeustasolla.
 func korotaulukko_kaytossa() -> bool:
-	return vaikea() and role == "johtaja" and not koord()
+	return role == "johtaja" and not koord()
 
 
 ## Korotaulukon solu: koro, jolla panos p kantaa matkan m, tai "–".
@@ -7857,6 +7981,8 @@ func _draw_korotaulukko(r: Rect2, k: float) -> void:
 			_view.draw_string(font, Vector2(r.position.x + nimi_w + j * sw, y), teksti, HORIZONTAL_ALIGNMENT_CENTER, sw, int(14 * k), musta)
 
 
+## Tulikomentopöytäkirja A4-lomakkeena vaakaan ruudun keskellä: otsikko ja taulukko annetuista komennoista sekä
+## täytettävä rivi, jonka valittu solu on korostettu. Ei aputekstejä: ↑/↓ muuttaa lukua, ←/→ siirtää, Enter hyväksyy.
 func _draw_kirja(s: Vector2, k: float, vain_luku := false) -> void:
 	var font := ThemeDB.fallback_font
 	_view.draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.6))
@@ -8365,13 +8491,21 @@ func _draw_sight(s: Vector2, k: float) -> void:
 		if v % 50 == 0:
 			_view.draw_string(font, c + Vector2(v * ppm - 20 * k, 24 * k), "%d" % absi(v), HORIZONTAL_ALIGNMENT_CENTER, 40 * k, int(12 * k), hair)
 	var pic := sight_picture()
-	for item in [["laatta", pic.L]]:  # laatta kuvan ulkopuolella: nuoli reunaan (apukeppi löytyy laatan vierestä)
+	for item in [["laatta" if koord() else String(MAAMERKIT[target_i][0]).to_lower(), pic.L]]:  # laatta kuvan ulkopuolella: nuoli reunaan (apukeppi löytyy laatan vierestä)
 		var px: float = item[1] * ppm
 		if absf(px) > rad - 20 * k:
 			var sx := -signf(px)  # kuva on peilattu (_update_cam): laatta näkyy toisella puolella
 			var tipp := c + Vector2(sx * (rad - 20 * k), -40 * k)
 			_view.draw_colored_polygon(PackedVector2Array([tipp, tipp + Vector2(-sx * 18 * k, -10 * k), tipp + Vector2(-sx * 18 * k, 10 * k)]), Color(1.0, 0.85, 0.3))
 			_view.draw_string(font, tipp + Vector2(-sx * 22 * k - (70 * k if sx > 0 else 0), 5 * k), item[0], HORIZONTAL_ALIGNMENT_LEFT, 70 * k, int(13 * k), Color(1.0, 0.9, 0.5))
+	var tx := -float(pic.L) * ppm  # peilattu kuten nuoli
+	if not koord() and absf(tx) <= rad - 20 * k:  # johtajan osoittama tähtäyspiste: samaan suunnataan myös korjaukset
+		var tp := c + Vector2(tx, 0)
+		var kelta := Color(1.0, 0.85, 0.3, 0.7 + 0.3 * sin(_t * 5.0))
+		_view.draw_arc(tp, 26 * k, 0, TAU, 48, Color(0, 0, 0, 0.7), 5.0 * k, true)
+		_view.draw_arc(tp, 26 * k, 0, TAU, 48, kelta, 3.0 * k, true)
+		_view.draw_string_outline(font, tp + Vector2(-100, -36) * k, MAAMERKIT[target_i][0], HORIZONTAL_ALIGNMENT_CENTER, 200 * k, int(14 * k), 6, Color.BLACK)
+		_view.draw_string(font, tp + Vector2(-100, -36) * k, MAAMERKIT[target_i][0], HORIZONTAL_ALIGNMENT_CENTER, 200 * k, int(14 * k), Color(1.0, 0.85, 0.3))
 	# Käsky ylhäällä, nuppien arvot ja tarkkuus alhaalla.
 	var top := Rect2(c.x - 250 * k, s.y - 150 * k, 500 * k, 92 * k)
 	MG.kentta(_view, top, k)
@@ -8390,7 +8524,7 @@ func _draw_sight(s: Vector2, k: float) -> void:
 	# silmällä, kuten suuntaimen takana oikeasti. Turvakulman ylitys näkyy silti punaisena: se on turvallisuusasia.
 	var rivi := "SIVU %s   KORO %d" % [suunta_text(tube_s), int(roundf(tube_e))]
 	if not vaikea():
-		rivi += "   risti–laatta %.1f  laatta–keppi %.1f" % [absf(pic.c_l), absf(pic.l_a)]
+		rivi += "   risti–laatta %.1f  laatta–keppi %.1f" % [absf(pic.c_l), absf(pic.l_a)] if koord() else "   risti–tähtäyspiste %.1f" % absf(pic.c_l)
 	_view.draw_string(font, Vector2(x0, top.position.y + 50 * k), rivi, HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * k), Color(1.0, 0.35, 0.3) if unsafe else Color(0.92, 0.92, 0.86))
 	if not vaikea():
 		_view.draw_string(font, Vector2(x0, top.position.y + 76 * k), "TARKKUUS %d %%" % int(acc), HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * k), acc_col)
@@ -8530,10 +8664,11 @@ func _draw_binoculars(s: Vector2, k: float) -> void:
 		_view.draw_line(Vector2(c.x, c.y - 30 * pm), Vector2(c.x, y), col, 1.5)
 	if not sormitila():  # sormimitan nimi on sen reunamerkkien päällä
 		_view.draw_string(font, Vector2(c.x - 200 * k, s.y - 70 * k), "TULENJOHTO" if koord() else "KIIKARI  (piiruasteikko)", HORIZONTAL_ALIGNMENT_CENTER, 400 * k, int(15 * k), Color(0.95, 0.9, 0.7))
-	if vaikea() and (not sormitila() or _vihje):
+	if vaikea() or not koord():
 		_draw_kiikarin_lukemat(c, rad)
-	# Vaikealla poikkeama mitataan itse, joten valmis havainto kertoo vain osuman maaliin.
-	if _last_obs != "" and phase in ["havainto", "kasky", "ammunta"] and not _impacts.is_empty() and ((not vaikea() and not sormitila()) or _last_obs.begins_with("MAALISSA")):
+	# Suorasuuntauksessa iskemän hetkellä pituusvirhe (sarjan jälkeen se on TÄHYSTYS-laatikossa). Tulenjohdon näkymässä
+	# vaikealla poikkeama mitataan itse, joten havainto kertoo vain osuman maaliin.
+	if _last_obs != "" and phase in ["havainto", "kasky", "ammunta"] and not _impacts.is_empty() and (_obs_sarja == "" if not koord() else not vaikea() or _last_obs.begins_with("MAALISSA")):
 		_view.draw_string_outline(font, Vector2(0, s.y - 96 * k), _last_obs, HORIZONTAL_ALIGNMENT_CENTER, s.x, int(22 * k), 6, Color.BLACK)
 		_view.draw_string(font, Vector2(0, s.y - 96 * k), _last_obs, HORIZONTAL_ALIGNMENT_CENTER, s.x, int(22 * k), Color(1.0, 0.92, 0.6))
 
@@ -8554,14 +8689,16 @@ func _draw_sormimitta(s: Vector2, k: float, pm: float) -> void:
 	_view.draw_string(font, Vector2(0, y - 24 * k), teksti, HORIZONTAL_ALIGNMENT_CENTER, s.x, koko, Color(1.0, 0.92, 0.6))
 
 
-## Etäisyysmittari, sivukorjaus ja vihje näkökentän alaosassa (vaikea). Mitat säteestä: mahtuu myös pystyruutuun.
+## Maalin etäisyys, vaikealla myös sivukorjaus ja vihje, näkökentän alaosassa. Iskemän etäisyys vain tulenjohdolle. Mitat säteestä: mahtuu myös pystyruutuun.
 func _draw_kiikarin_lukemat(c: Vector2, rad: float) -> void:
 	var font := ThemeDB.fallback_font
 	var l := kiikari_lukemat()
 	var matka := func(m: float) -> String: return "%d m" % int(m) if m >= 0.0 else "---"
 	var sivu := "0" if l.sivu == 0.0 else "%s %d" % ["O" if l.sivu > 0.0 else "V", int(absf(l.sivu))]
-	var rivit := [] if sormitila() else ["ETÄISYYS  maali %s   iskemä %s" % [matka.call(l.maali), matka.call(l.iskema)], "SIVUKORJAUS  %s" % sivu]
-	if _vihje:
+	var rivit := ["ETÄISYYS  maali %s" % matka.call(l.maali) + ("   iskemä %s" % matka.call(l.iskema) if koord() else "")]
+	if vaikea() and not sormitila():
+		rivit.append("SIVUKORJAUS  %s" % sivu)
+	if _vihje and vaikea():
 		rivit.append(vihje_teksti())
 	for i in rivit.size():
 		var koko := _mahtuva(rivit[i], int(rad * 0.062), rad * 2.0)

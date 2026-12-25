@@ -85,7 +85,8 @@ func _vihje_osuu(peli: Node, ti: int) -> void:
 	peli.set("val_p", int(m.p))
 
 
-## Iskemä 60 piirua oikealla ja 40 m pitkä (tähystäjästä katsottuna): lukemat näkyvät vasta ristikon ollessa kohdalla.
+## Iskemä 60 piirua oikealla ja 40 m pitkä (tähystäjästä katsottuna): iskemän etäisyys näkyy vasta ristikon ollessa
+## kohdalla, samoin maalin TJ:n näkymässä. Suorasuuntauksessa maalin etäisyys näkyy aina.
 func _lukemat(peli: Node, ti: int) -> void:
 	var m: Dictionary = G.TARGETS[ti]
 	var silma: Vector3 = peli.call("_kiikari_silma")
@@ -98,7 +99,8 @@ func _lukemat(peli: Node, ti: int) -> void:
 	_ok(absf(l.maali - d.length()) <= 2.5 and l.iskema < 0.0 and l.sivu == 0.0, "ristikko maalissa: %s" % l)
 	peli.set("_kiikari_sivu", 60.0)
 	l = peli.call("kiikari_lukemat")
-	_ok(l.maali < 0.0 and absf(l.iskema - d.length() - 40.0) <= 2.5 and l.sivu == -60.0, "ristikko iskemässä: %s" % l)
+	var maali_ok: bool = absf(l.maali - d.length()) <= 2.5 if peli.get("menetelma") == "suora" else l.maali < 0.0
+	_ok(maali_ok and absf(l.iskema - d.length() - 40.0) <= 2.5 and l.sivu == -60.0, "ristikko iskemässä: %s" % l)
 
 
 ## MGRS-luku takaisin tason pisteeksi (m heittimestä).
@@ -129,7 +131,7 @@ func _koordinaatit(peli: Node) -> void:
 ## Sivu- ja pituuskorjaus: TJ:n komennon suunta on oikea, sen mukaan korjattu neula osuu maaliin ja havainto on sanottu
 ## tähystäjän suunnista (suorasuuntauksessa heittimeltä, koordinaattimenetelmässä tulenjohdolta).
 func _korjaukset(peli: Node) -> void:
-	peli.set("taso", "tutustuminen")  # tarkka havainto; vaikean karkea arvio testataan _taulukko-funktiossa
+	peli.set("taso", "tutustuminen")  # tulenjohdon tarkka havainto
 	for menetelma: String in ["suora", "koord"]:
 		peli.set("menetelma", menetelma)
 		for ti in G.TARGETS.size():
@@ -145,15 +147,17 @@ func _korjaukset(peli: Node) -> void:
 				peli.set("_series", [[at, at, true, true, G.OMA_RYHMA]])
 				peli.call("_tahysta")
 				var t: String = peli.get("_obs_sarja")
+				if menetelma == "suora":  # vain pituusvirhe, ei sivua
+					_ok(t == "Iskemät 40 m %s." % ("pitkät" if suunta.y > 0.0 else "lyhyet"), "suora maali %d: %s" % [ti + 1, t])
+					continue
 				_ok(("30 m oikealle" if suunta.x > 0.0 else "30 m vasempaan") in t and ("40 m pitkäksi" if suunta.y > 0.0 else "40 m lyhyeksi") in t, "%s maali %d: %s" % [menetelma, ti + 1, t])
-				if menetelma == "koord":
-					peli.set("_hit", false)
-					peli.call("_tj_korjaa")
-					var k: Vector2 = peli.get("_korjaus")
-					var ots: float = peli.get("_tahystyssuunta")
-					var oikea_s := G.kartta_suunta(G.taso_piste(m.s, m.r) - (peli.get("_tj") as Vector2))
-					_ok(absf(wrapf(ots - oikea_s, -3000.0, 3000.0)) <= 5.0 and fmod(ots, 10.0) == 0.0, "maali %d: tähystyssuunta %s" % [ti + 1, G.suunta_text(ots)])
-					_ok(signf(k.x) == -signf(suunta.x) and signf(k.y) == -signf(suunta.y), "maali %d: %s" % [ti + 1, peli.call("korjaus_teksti")])
+				peli.set("_hit", false)
+				peli.call("_tj_korjaa")
+				var k: Vector2 = peli.get("_korjaus")
+				var ots: float = peli.get("_tahystyssuunta")
+				var oikea_s := G.kartta_suunta(G.taso_piste(m.s, m.r) - (peli.get("_tj") as Vector2))
+				_ok(absf(wrapf(ots - oikea_s, -3000.0, 3000.0)) <= 5.0 and fmod(ots, 10.0) == 0.0, "maali %d: tähystyssuunta %s" % [ti + 1, G.suunta_text(ots)])
+				_ok(signf(k.x) == -signf(suunta.x) and signf(k.y) == -signf(suunta.y), "maali %d: %s" % [ti + 1, peli.call("korjaus_teksti")])
 		if menetelma != "koord":
 			continue
 		for ti in G.TARGETS.size():  # ilmoituksesta korjauksilla maaliin, tuulessa
@@ -281,21 +285,33 @@ func _hajonta(peli: Node) -> void:
 	peli.set("_teho", false)
 
 
-## Panoksella 0 koro = etäisyys; vaikea suora-ammunta alkaa peruslukemista, kerta-ammunta on hajonnaton ja
-## johtaja saa karkean etäisyysarvion.
+## Panoksella 0 koro = etäisyys; suora-ammunta alkaa peruslukemista, kerta-ammunta on hajonnaton ja
+## johtaja saa vain pituushavainnon.
 func _taulukko(peli: Node) -> void:
 	_ok(G.range_of(320.0, 0) == 320.0 and G.e_for(555.0, 0) == 555.0, "panos 0: koro = etäisyys")
 	_ok(G.taulukon_koro(400.0, 0) == "400" and G.taulukon_koro(900.0, 0) == "–" and G.taulukon_koro(600.0, 1) != "–", "korotaulukko")
 	peli.set("menetelma", "suora")
 	peli.set("role", "johtaja")
-	peli.set("target_i", 0)
-	peli.call("_start_target")
-	_ok(peli.get("val_s") == 3000.0 and peli.get("val_p") == 0 and peli.get("val_e") == 500.0, "vaikea suora alkaa peruslukemista")
+	for taso: String in ["tutustuminen", "vaikea"]:
+		peli.set("taso", taso)
+		for ti in [2, 1, 0]:
+			peli.set("target_i", ti)
+			var putki: float = float(peli.get("tube_s")) + float(peli.get("_suunnastus"))
+			peli.call("_start_target")
+			_ok(peli.get("val_s") == 3000.0 and peli.get("val_p") == 0 and peli.get("val_e") == 500.0, "%s suora alkaa peruslukemista" % taso)
+			var ohi := float(G.TARGETS[ti].s) - 3000.0 - float(peli.get("_suunnastus"))
+			_ok(absf(ohi) <= G.EST_SIVU, "peruslukema 30-00 maalialueella (%.0f piirua)" % ohi)
+			_ok(is_equal_approx(putki, float(peli.get("tube_s")) + float(peli.get("_suunnastus"))), "suunnastus ei hypäytä putkea")
+			_ok(peli.call("korotaulukko_kaytossa"), "korotaulukko tasolla %s" % taso)
+	var ed := {"p": 1, "s": 3000.0, "e": 500.0, "n": 1}
+	for rivi: Array in [[3040.0, "OILI"], [2960.0, "VAPO"], [3000.0, "–"]]:
+		var solu: String = (peli.call("_kirja_solut", {"p": 1, "s": rivi[0], "e": 480.0, "n": 1}, ed) as Array)[0]
+		_ok(solu == rivi[1], "vaikean korjaussarake sivulla %d: %s" % [int(rivi[0]), solu])
 	var m: Dictionary = G.TARGETS[0]
 	var lyhyt := G.ground_at(m.s, m.r - 110.0)
 	peli.set("_series", [[lyhyt, lyhyt, true, true, G.OMA_RYHMA]])
 	peli.call("_tahysta")
-	_ok(peli.get("_obs_sarja") == "Iskemät noin 100 m lyhyet." and peli.get("_obs_karkea") == peli.get("_obs_sarja"), String(peli.get("_obs_sarja")))
+	_ok(peli.get("_obs_sarja") == "Iskemät noin 100 m lyhyet.", String(peli.get("_obs_sarja")))
 	peli.set("hajonta", 1.0)
 	peli.set("_tuuli", Vector3.ZERO)
 	peli.set("_rounds", 1)
@@ -404,7 +420,7 @@ func _kaanto(peli: Node) -> void:
 	await _odota(0.1)
 	_paina("hint", false)
 	_ok(peli.get("_vihje"), "H näyttää vihjeen")
-	for tapa: int in [1, 2, 3, 0]:
+	for tapa: int in [1, 2, 0]:
 		_paina("fingers", true)
 		await _odota(0.1)
 		_paina("fingers", false)

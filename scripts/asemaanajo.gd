@@ -3,8 +3,9 @@ extends Node
 ## ryhmä juoksee sinne vasta nyt. Kaksi asiaa tapahtuu yhtä aikaa. Heittimen johtaja vie pelkän kiinnityspisteseipään
 ## etumaastoon, siirtyy seiväs kädessä sivuttain oikeaan kohtaan ja iskee sen maahan. Samalla poteroon juoksevat
 ## vuorollaan 1) apusuuntaaja vastimen kanssa ja lyö sen paikalleen, 2) suuntaaja tuen kanssa, asettaa sen
-## ja antaa apusuuntaajalle, 3) lataaja putken kanssa: putki vastimeen ja kiinni tukeen, 4) panostaja kranaattilaatikoiden luo. Kiinnityspisteen laatta ja
-## apukeppi tulevat näkyviin vasta, kun tulitehtävä alkaa (peli: _start_target), suuntain ensimmäisessä suuntauksessa.
+## ja antaa apusuuntaajalle, 3) lataaja putken kanssa: putki vastimeen ja kiinni tukeen, 4) panostaja kranaattilaatikoiden luo.
+## Suorasuuntauksessa kiinnityspistettä ei ole: johtaja juoksee suoraan paikalleen.
+## Koordinaattimenetelmässä laatta ja apukeppi tulevat näkyviin vasta, kun tulitehtävä alkaa (peli: _start_target), suuntain ensimmäisessä suuntauksessa.
 
 const B := preload("res://scripts/build.gd")
 
@@ -44,6 +45,7 @@ var _tapahtumat: Array = []  # [aika, Callable], aikajärjestyksessä
 var _otteet := {}  # rooli -> pitääkö kädet nyt jossakin
 var _valmis := false
 var _laatta: Node3D
+var _kiinnityspiste := true  # johtaja vie seipään (ei suorasuuntauksessa)
 var _edesta := false  # kamera näyttää etumaaston
 
 
@@ -56,7 +58,8 @@ func aloita(game: Node) -> void:
 		_lahto[osa] = [n.transform, _keskikohta(n)]
 		n.visible = false
 	_laatta = peli.get("_laatta")
-	_laatta.visible = true
+	_kiinnityspiste = peli.call("koord")
+	_laatta.visible = _kiinnityspiste
 	(_laatta.get_node("levy") as Node3D).visible = false  # laatta ja apukeppi vasta tulitehtävän alkaessa
 	for r: String in REITIT.keys() + ["johtaja"]:
 		(peli.get("_people")[r] as Node3D).visible = true
@@ -79,13 +82,14 @@ func aloita(game: Node) -> void:
 		[11.6, aani.bind("rattle", -6.0, 1.5)],
 		[11.7, sano.bind("lataaja", "Putki vastimessa ja tuessa!", "Putki kiinnitetään tukeen.")],
 	]
-	_tapahtumat += [
-		[0.3, sano.bind("johtaja", "", "Johtaja vie kiinnityspisteseipään etumaastoon.")],
-		[6.4, sano.bind("johtaja", "", "Johtaja siirtyy seiväs kädessä sivuttain.")],
-		[11.3, sano.bind("johtaja", "Siinä!", "")],
-		[SEIVASISKUT[0], _iske_seivas], [SEIVASISKUT[1], _iske_seivas], [SEIVASISKUT[2], _iske_seivas],
-		[13.9, sano.bind("johtaja", "Kiinnityspiste pystyssä!", "")],
-	]
+	if _kiinnityspiste:
+		_tapahtumat += [
+			[0.3, sano.bind("johtaja", "", "Johtaja vie kiinnityspisteseipään etumaastoon.")],
+			[6.4, sano.bind("johtaja", "", "Johtaja siirtyy seiväs kädessä sivuttain.")],
+			[11.3, sano.bind("johtaja", "Siinä!", "")],
+			[SEIVASISKUT[0], _iske_seivas], [SEIVASISKUT[1], _iske_seivas], [SEIVASISKUT[2], _iske_seivas],
+			[13.9, sano.bind("johtaja", "Kiinnityspiste pystyssä!", "")],
+		]
 	_tapahtumat.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	_aseta()
 
@@ -267,7 +271,7 @@ func _aseta_keppi() -> void:
 	var jo: Node3D = (peli.get("_people") as Dictionary).johtaja
 	var seivas: Node3D = _laatta.get_node("seivas")
 	if jo.has_meta("kiikari"):
-		(jo.get_meta("kiikari") as Node3D).visible = t >= KESTO
+		(jo.get_meta("kiikari") as Node3D).visible = t >= KESTO or not _kiinnityspiste
 	jo.rotation.x = 0.0  # iskun nojaus asetetaan lopuksi: seiväs lasketaan pystyasennosta
 	if t >= KESTO:
 		seivas.position = Vector3.ZERO
@@ -283,6 +287,10 @@ func _aseta_keppi() -> void:
 	peli.set("_cam_eye", Vector3(5.5, 5.5, 8.0))
 	peli.set("_cam_look", Vector3(0, 0.2, -8.0))
 	peli.set("_cam_fov", 52.0)
+
+	if not _kiinnityspiste:
+		_kulje(jo, [[0.8, Vector3(-0.8, 0, 4.6)], [3.0, Vector3(-1.5, 0, 1.4)]], Vector3.ZERO)
+		return
 
 	# Johtaja on seipään takana kasvot heittimeen: seiväs on koko ajan hänen edessään, myös kun se isketään maahan.
 	var juuri := _laatta.transform * Vector3(0, 0, SEIVAS_Z)
@@ -314,7 +322,7 @@ func _aseta_keppi() -> void:
 
 ## Johtajan otteet seipäästä: rooli -> [kämmenten keskikohta, puoliväli sivulle (maailmassa)].
 func _kepin_otteet() -> Dictionary:
-	if t >= 13.8:
+	if t >= 13.8 or not _kiinnityspiste:
 		return {}
 	var jo: Node3D = (peli.get("_people") as Dictionary).johtaja
 	var seivas := _laatta.get_node("seivas") as Node3D
