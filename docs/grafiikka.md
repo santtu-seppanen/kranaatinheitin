@@ -262,7 +262,7 @@ tasolla, siitä nouseva kapea ja tiivis multapatsas ja sen jatkeena korkea, vaal
 nokassaan sieneksi ja ajautuu tuulessa. Tulipallosta sinkoaa hehkuvia kipinäviiruja ja tummia kappaleita kaarina.
 Savupylväs jää näkymään tähystykseen, joten iskemän erottaa kiikarilla kaukaakin.
 
-**Harjoituksen johtajan oranssi takki.** Vääpeli erottuu ryhmästä oranssista huomiotakista: paidan materiaali on
+**Harjoituksen johtajan oranssi takki.** Vänrikki erottuu ryhmästä oranssista huomiotakista: paidan materiaali on
 `looks.gd huomiotakki_material` (sama kangasvarjostin kuin maastopuvulla, mutta yksivärinen oranssi ja hihassa
 heijastinnauha), housut ovat tavallista maastokuviota. Materiaali on jaettu, ei hahmokohtainen. Takki korvaa
 aiemman heijastinliivin, joka oli erillisistä paloista rakennettu kappale hahmon päällä eikä istunut vartalolle.

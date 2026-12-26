@@ -128,8 +128,12 @@ const LAATTA_Y := 1.0  # laatan keskikorkeus maasta (kepin nokassa), pallot ylö
 const LAATTA_YAW := 0.03  # suuntaimesta laattaan (kameran rotation.y; 0 = eteen -Z)
 const SCOPE_FOV := 6.0
 ## Hahmot: nimi, rooli. Pelaajan rooli korvaa NPC:n samassa paikassa.
-const NPC_NAMES := {"johtaja": "Alikersantti Juntunen", "suuntaaja": "Huotari", "lataaja": "Pasanen", "ammusmies": "Korhonen", "apusuuntaaja": "Leinonen",
-	"valvoja": "Vääpeli Kyllönen"}
+const NPC_NAMES := {"johtaja": "Juntunen", "laskija": "Heikkinen", "suuntaaja": "Huotari", "lataaja": "Pasanen", "ammusmies": "Korhonen", "apusuuntaaja": "Leinonen",
+	"valvoja": "Kyllönen"}
+## Arvomerkki nimen perässä: kulmien määrä (alikersantti 2, korpraali 1) tai vänrikin ruusuke. Heitinmiehellä
+## (sotamies) ei ole merkkiä.
+const RUUSUKE := -1
+const KULMAT := {"johtaja": 2, "laskija": 2, "suuntaaja": 1, "valvoja": RUUSUKE}
 const M91 := Looks.M91  # maastopuvun värit (looks.gd paistaa niistä kuvion)
 const OLIVE := Color(0.27, 0.3, 0.19)
 const STEEL := Color(0.2, 0.23, 0.18)
@@ -3391,7 +3395,7 @@ func advance() -> void:
 			_finish(false)
 
 
-## Vääpeli komentaa suojaimet päähän ensimmäisen maalin alussa (kovapanosammunta alkaa); pelaaja ei pue niitä itse.
+## Vänrikki komentaa suojaimet päähän ensimmäisen maalin alussa (kovapanosammunta alkaa); pelaaja ei pue niitä itse.
 func muffs_on() -> void:
 	if _wear_muffs:
 		return
@@ -3598,7 +3602,7 @@ func _start_target() -> void:
 		val_s = BASE_S
 		val_p = 0
 		val_e = PERUSKORO
-	if not _wear_muffs:  # ensimmäinen maali: vääpeli komentaa suojaimet päähän koko ryhmälle
+	if not _wear_muffs:  # ensimmäinen maali: vänrikki komentaa suojaimet päähän koko ryhmälle
 		_say("valvoja", "Kovapanosammunta alkaa, suojatkaa kuulonne!", 4.0)
 		muffs_on()
 	if not koord():
@@ -6790,7 +6794,7 @@ func _show_result() -> void:
 	_set_cam("wide")
 	_people.valvoja.position = Vector3(-1.4, 0, 2.2)
 	_people.valvoja.rotation.y = 0.5
-	_bubbles.clear()  # vääpelin kommentti tulosruudussa
+	_bubbles.clear()  # vänrikin kommentti tulosruudussa
 	_diag("KRH tulos: rooli %s, arvosana %s, pisteet %.0f" % [role, grade(), score()])
 	Sfx.play("sot_virveli" if grade() != "Uusinta ensi kertauksessa" else "sot_tappio", -3.0)
 
@@ -6828,21 +6832,21 @@ func _finish(quit: bool) -> void:
 
 
 # --- Ruotu: harjoituksen johto puhuttaa ryhmän -------------------------------------------------------------------
-## Jokaisen tulitehtävän jälkeen ryhmä menee riviin ja vääpeli sanoo sanottavansa; kolmannen jälkeen loppuruotu, jossa
+## Jokaisen tulitehtävän jälkeen ryhmä menee riviin ja vänrikki sanoo sanottavansa; kolmannen jälkeen loppuruotu, jossa
 ## hyvin mennyt harjoitus palkitaan mitalilla (laskemisesta, johtamisesta tai suuntaamisesta) ja huono päättyy huutoon. Ennen tässä
 ## oli kiikarinäkymä seuraavaan maaliin, mutta ampuma-alueen kyltti osui näkölinjalle eikä maalia näkynyt.
 ## Rivi on maavallin (r 3,3 m) takana avoimella kankaalla: maa on tasainen (kumpareet ovat sivuilla ja kauempana),
 ## lähin puu on 14 m:n päässä ja aukio on toisella puolella (-9, 9). Hahmojen etusuunta on -Z, joten rivi
-## kääntyy PI (kasvot +Z, vääpeliin päin) ja vääpeli 0 (kasvot riviin päin).
+## kääntyy PI (kasvot +Z, vänrikkiin päin) ja vänrikki 0 (kasvot riviin päin).
 const RUOTU_Z := 5.2
 const RUOTU_DX := 0.95  # väli rivissä (m)
-const RUOTU_VALVOJA := Vector3(0.0, 0.0, 7.6)  # vääpeli rivin edessä
-const RUOTU_LAHELLA := 1.15  # loppuruodussa vääpeli astuu näin lähelle pelaajaa (z-ero)
+const RUOTU_VALVOJA := Vector3(0.0, 0.0, 7.6)  # vänrikki rivin edessä
+const RUOTU_LAHELLA := 1.15  # loppuruodussa vänrikki astuu näin lähelle pelaajaa (z-ero)
 const MITALI_RAJA := "Hyvä"  # tästä arvosanasta ylöspäin mitali, muuten huutia
 ## Mitalin paikka rintakehän pinnalla (Looks._align_chest -kehys, sama kuin maastopuvun rintataskuilla): hahmon vasen
 ## rinnus taskujen yläpuolella. Hahmon vasen on -X ja rinnan etupuoli -Z.
 const MITALI_AT := Vector3(-0.085, 0.052, -0.016)
-const MITALI_GAP := 0.85  # vääpeli ylettyy kiinnittämään mitalin tältä etäisyydeltä
+const MITALI_GAP := 0.85  # vänrikki ylettyy kiinnittämään mitalin tältä etäisyydeltä
 var _ruotu_id := 0
 var _mitali := ""  # "laskenta", "johtaminen" tai "suuntaus", kun mitali on annettu
 
@@ -6852,7 +6856,7 @@ func _oma() -> String:
 	return "laskija" if laskija else role
 
 
-## Rivin järjestys vasemmalta oikealle: pelaaja oikeaan reunaan, jotta vääpeli päätyy loppuruodussa hänen eteensä.
+## Rivin järjestys vasemmalta oikealle: pelaaja oikeaan reunaan, jotta vänrikki päätyy loppuruodussa hänen eteensä.
 func _ruotu_order() -> Array:
 	if laskija:
 		return ["ammusmies", "lataaja", "apusuuntaaja", "suuntaaja", "johtaja", "laskija"]
@@ -6926,7 +6930,7 @@ func _last_pts() -> float:
 	return _results[-1].pts if not _results.is_empty() else 0.0
 
 
-## Rivin ja vääpelin pisteet kameran rajaukseen (jalat ja päälaki).
+## Rivin ja vänrikin pisteet kameran rajaukseen (jalat ja päälaki).
 func _ruotu_points(only: Array = []) -> Array:
 	var pts: Array = []
 	for r: String in (only if not only.is_empty() else _ruotu_order() + ["valvoja"]):
@@ -6938,7 +6942,7 @@ func _ruotu_points(only: Array = []) -> Array:
 	return pts
 
 
-## Ruotu tulitehtävien välissä: rivi, vääpelin kommentti ja jatko seuraavaan maaliin (E ohittaa).
+## Ruotu tulitehtävien välissä: rivi, vänrikin kommentti ja jatko seuraavaan maaliin (E ohittaa).
 func _start_ruotu() -> void:
 	if _done:
 		return
@@ -6980,7 +6984,7 @@ func _end_ruotu() -> void:
 
 # --- Loppuruotu: mitali tai huuti --------------------------------------------------------------------------------
 
-## Harjoituksen päätös: ryhmä riviin, vääpeli astuu pelaajan eteen ja joko kiinnittää mitalin rintaan (arvosana
+## Harjoituksen päätös: ryhmä riviin, vänrikki astuu pelaajan eteen ja joko kiinnittää mitalin rintaan (arvosana
 ## vähintään MITALI_RAJA) tai huutaa niin että tukka pölisee. Lopuksi tulosruutu (_show_result). E ohittaa.
 func _start_loppuruotu() -> void:
 	if _done:
@@ -7005,7 +7009,7 @@ func _start_loppuruotu() -> void:
 			_huuti(id))
 
 
-## Vääpeli astuu rivin eteen pelaajan kohdalle, kasvot pelaajaan.
+## Vänrikki astuu rivin eteen pelaajan kohdalle, kasvot pelaajaan.
 func _valvoja_pelaajan_eteen(gap := 1.9) -> void:
 	var v: Node3D = _people.get("valvoja")
 	var me: Node3D = _people.get(_oma())
@@ -7043,7 +7047,7 @@ func _mitali_seremonia(id: int) -> void:
 			_show_result())
 
 
-## Huuti: vääpeli astuu kiinni pelaajaan, huutaa isoilla kirjaimilla, kamera tärisee ja sylki lentää.
+## Huuti: vänrikki astuu kiinni pelaajaan, huutaa isoilla kirjaimilla, kamera tärisee ja sylki lentää.
 func _huuti(id: int) -> void:
 	var huudot := [
 		"MITÄ TÄMÄ OLI, RESERVILÄINEN?!",
@@ -7051,7 +7055,7 @@ func _huuti(id: int) -> void:
 		"RINNE ON YHÄ PYSTYSSÄ JA NIIN OOT SÄKIN!",
 	]
 	_valvoja_pelaajan_eteen(RUOTU_LAHELLA)
-	_set_cam("huuti")  # rajaus vasta kun vääpeli on astunut kiinni
+	_set_cam("huuti")  # rajaus vasta kun vänrikki on astunut kiinni
 	for i in huudot.size():
 		_after(0.2 + i * 2.1, func() -> void:
 			if id != _ruotu_id:
@@ -7079,7 +7083,7 @@ func _huuti(id: int) -> void:
 			_show_result())
 
 
-## Sylkipisarat vääpelin suusta pelaajaa kohti (pienet vaaleat pilvet, lyhyt elinikä).
+## Sylkipisarat vänrikin suusta pelaajaa kohti (pienet vaaleat pilvet, lyhyt elinikä).
 func _sylki() -> void:
 	var v: Node3D = _people.get("valvoja")
 	var me: Node3D = _people.get(_oma())
@@ -7167,7 +7171,7 @@ func _ruotu_paa(r: String) -> Vector3:
 	return ch.to_global(ch.bone_position("Head")) + Vector3(0, 0.06, 0)
 
 
-## Pelaajan ja vääpelin pään välinen kohta (lähikuvan katsepiste).
+## Pelaajan ja vänrikin pään välinen kohta (lähikuvan katsepiste).
 func _ruotu_parin_keskus() -> Vector3:
 	var me: Node3D = _people.get(_oma())
 	var v: Node3D = _people.get("valvoja")
@@ -7211,11 +7215,11 @@ func _set_cam(mode: String) -> void:
 			_fit(Vector3(0.5, 0.75, 1.0), Vector3(-0.5, 0.7, -0.6), _heitin_points() + [Vector3(-1.5, 1.9, 1.4), Vector3(1.05, 0.0, 0.75)], 0.8, 50.0, true)
 		"suuntaaja":
 			_fit_suuntaaja()
-		"ruotu":  # koko rivi ja vääpeli sivusta vinosti, heitinasema rivin takana
+		"ruotu":  # koko rivi ja vänrikki sivusta vinosti, heitinasema rivin takana
 			_fit(Vector3(1.0, 0.42, 0.75), _ruotu_keskus(), _ruotu_points(), 0.78, 42.0, true)
-		"ruotu_lahi":  # pelaaja ja vääpeli kahden kuvassa: kamera rivin jatkeelta, jolloin muu rivi jää pelaajan taakse
+		"ruotu_lahi":  # pelaaja ja vänrikki kahden kuvassa: kamera rivin jatkeelta, jolloin muu rivi jää pelaajan taakse
 			_fit(Vector3(1.0, 0.16, 0.06), _ruotu_parin_keskus(), _ruotu_parin_pisteet(), 0.86, 38.0, true)
-		"huuti":  # olan yli: vääpelin pää etualalla oikealla, pelaajan kasvot keskellä
+		"huuti":  # olan yli: vänrikin pää etualalla oikealla, pelaajan kasvot keskellä
 			var mh := _ruotu_paa(_oma())
 			var vh := _ruotu_paa("valvoja")
 			var taakse := (vh - mh).normalized()
@@ -7223,7 +7227,7 @@ func _set_cam(mode: String) -> void:
 			_cam_eye = vh + taakse * 0.26 + sivu * 0.52 + Vector3(0, 0.07, 0)
 			_cam_look = mh
 			_cam_fov = 42.0
-		"ruotu_mitali":  # mitali rinnassa lähikuvassa: rinta osoittaa vääpeliin (+Z), kamera viistosti sen puolelta
+		"ruotu_mitali":  # mitali rinnassa lähikuvassa: rinta osoittaa vänrikkiin (+Z), kamera viistosti sen puolelta
 			var mp := _mitali_pos()
 			_fit(Vector3(1.0, 0.12, 0.8), mp, [mp + Vector3(0, 0.16, 0), mp - Vector3(0, 0.16, 0),
 				mp + Vector3(0.16, 0, 0), mp - Vector3(0.16, 0, 0)], 0.8, 35.0, true)
@@ -7858,7 +7862,9 @@ func _draw_bubble(r: String, text: String, s: Vector2, k: float) -> void:
 	for l in lines:
 		w = maxf(w, font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
 	var who := _speaker(r)
-	w = maxf(w, font.get_string_size(who, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * k)).x)
+	var who_w := font.get_string_size(who, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * k)).x
+	var kulmat: int = KULMAT.get(r, 0)
+	w = maxf(w, who_w + (20 * k if kulmat != 0 else 0.0))
 	var bw := w + 28 * k
 	var bh := lines.size() * fs * 1.3 + 30 * k
 	var rr := Rect2(tip.x - bw * 0.5, tip.y - bh - 10 * k, bw, bh)
@@ -7895,11 +7901,33 @@ func _draw_bubble(r: String, text: String, s: Vector2, k: float) -> void:
 	var ink := Color(0.12, 0.1, 0.08)
 	MG.box(_view, rr, Color.WHITE, int(12 * k), int(3 * k), ink, 2)
 	_view.draw_string(font, rr.position + Vector2(12 * k, 17 * k), who, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * k), Color(0.45, 0.32, 0.12))
+	if kulmat != 0:
+		_draw_arvomerkki(Rect2(rr.position + Vector2(17 * k + who_w, 5 * k), Vector2(15, 15) * k), kulmat)
 	for i in lines.size():
 		_view.draw_string(font, rr.position + Vector2(14 * k, 20 * k + (i + 1) * fs * 1.25), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
 
 
 var _bubble_rects: Array = []
+
+
+## Maastopuvun arvomerkki oliivinvihreällä laatalla: keltaiset ylöspäin osoittavat kulmat tai ruusuke.
+func _draw_arvomerkki(r: Rect2, kulmat: int) -> void:
+	_view.draw_rect(r, Color(0.24, 0.26, 0.13))
+	var u := r.size.x / 15.0
+	if kulmat == RUUSUKE:
+		var keski := r.get_center()
+		for i in 8:
+			_view.draw_circle(keski + Vector2.from_angle(TAU * i / 8.0) * 4.0 * u, 1.9 * u, Color(1.0, 0.8, 0.18), true, -1.0, true)
+		_view.draw_circle(keski, 3.4 * u, Color(1.0, 0.8, 0.18), true, -1.0, true)
+		_view.draw_arc(keski, 2.4 * u, 0.0, TAU, 16, Color(0.4, 0.28, 0.05), 0.8 * u, true)
+		return
+	for i in kulmat:
+		var y := r.position.y + r.size.y * 0.5 + (i - (kulmat - 1) * 0.5) * 5.0 * u
+		var vasen := r.position.x + 2.0 * u
+		var oikea := r.end.x - 2.0 * u
+		var keski := r.position.x + r.size.x * 0.5
+		_view.draw_polyline(PackedVector2Array([Vector2(vasen, y + 1.5 * u), Vector2(keski, y - 1.5 * u), Vector2(oikea, y + 1.5 * u)]),
+			Color(1.0, 0.8, 0.18), 2.6 * u, true)
 
 
 func _speaker(r: String) -> String:
@@ -8090,9 +8118,11 @@ func _draw_kirja(s: Vector2, k: float, vain_luku := false) -> void:
 		_draw_korotaulukko(Rect2(x0, paperi.end.y - m - 88 * k, lev, 88 * k), k)
 	var ilmoitus := "" if vain_luku else _tm.ilmoitus()
 	if ilmoitus != "":
-		taulukko_k = 30.0 * k
-		_view.draw_string(font, Vector2(x0, paperi.end.y - m), ilmoitus, HORIZONTAL_ALIGNMENT_LEFT, -1,
-			_mahtuva(ilmoitus, int(18 * k), lev), muste)
+		var rivit_i := ilmoitus.split("\n")
+		taulukko_k = (6.0 + 24.0 * rivit_i.size()) * k
+		for i in rivit_i.size():
+			_view.draw_string(font, Vector2(x0, paperi.end.y - m - (rivit_i.size() - 1 - i) * 24 * k), rivit_i[i], HORIZONTAL_ALIGNMENT_LEFT, -1,
+				_mahtuva(rivit_i[i], int(18 * k), lev), muste)
 	var rivi_k := minf(62 * k, (paperi.end.y - m - y0 - otsake - taulukko_k) / maxf(1.0, rivit))
 	var xs: Array[float] = [x0]
 	for sar: Array in KIRJA_SARAKKEET:
@@ -8826,7 +8856,7 @@ func _sorted_x(pts: PackedVector2Array) -> PackedVector2Array:
 
 func _draw_rike(s: Vector2, k: float) -> void:
 	var font := ThemeDB.fallback_font
-	var r := Rect2(s.x * 0.18, s.y - 250 * k, s.x * 0.64, 120 * k)  # alhaalla: vääpelin kupla jää näkyviin
+	var r := Rect2(s.x * 0.18, s.y - 250 * k, s.x * 0.64, 120 * k)  # alhaalla: vänrikin kupla jää näkyviin
 	MG.box(_view, r, Color(0.55, 0.04, 0.03, 0.92), int(14 * k), int(6 * k), Color(1.0, 0.85, 0.3), 3)
 	_view.draw_string(font, r.position + Vector2(0, 52 * k), "SEIS! AMMUNTA KESKEYTETTY", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(38 * k), Color(1, 0.97, 0.9))
 	var ls := _wrap_lines("%s. Tulitoiminnan valvoja tulee paikalle: harjoitus hylätään." % _rike, r.size.x - 40 * k, int(17 * k))
@@ -8846,10 +8876,10 @@ func _draw_result(s: Vector2, k: float) -> void:
 			parts.append("%d (%d %%)" % [int(l.pts), int(l.get("acc", 0.0))])
 		suuntaukset = _wrap_lines("Suuntaukset, pisteet (tarkkuus): " + ", ".join(parts), leveys, int(16 * k))
 	var palkinto := _wrap_lines(reward_text(), leveys, int(17 * k))
-	var cl := _wrap_lines("%s: \"%s Kuulosuojaimet pois ja putki puhtaaksi, sitte saa hernekeittoa.\"" % [NPC_NAMES.valvoja, COMMENTS[grade()]],
+	var cl := _wrap_lines("\"%s Kuulosuojaimet pois ja putki puhtaaksi, sitte saa hernekeittoa.\"" % COMMENTS[grade()],
 		leveys, int(17 * k))
 	r.size.y = (132 + 28 * _results.size() + (22 * suuntaukset.size() + 6 if role == "suuntaaja" else 0) + 23 * palkinto.size()
-		+ 24 + 23 * cl.size() + 8) * k
+		+ 24 + 23 * (cl.size() + 1) + 8) * k
 	MG.kentta(_view, r, k)
 	_view.draw_string(font, r.position + Vector2(0, 46 * k), "KERTAUSHARJOITUS: %s" % _role_name("laskija" if laskija else role).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(26 * k), Color(1.0, 0.88, 0.5))
 	_view.draw_string(font, r.position + Vector2(0, 90 * k), "Arvosana: %s  (%d / 100)" % [grade(), int(score())], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(30 * k),
@@ -8873,13 +8903,17 @@ func _draw_result(s: Vector2, k: float) -> void:
 	for rivi in palkinto:
 		_view.draw_string(font, Vector2(r.position.x + 30 * k, y + 8 * k), rivi, HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * k), Color(1.0, 0.9, 0.55))
 		y += 23 * k
+	var sanoja := _speaker("valvoja")
+	_view.draw_string(font, Vector2(r.position.x + 30 * k, y + 24 * k), sanoja, HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * k), Color(1.0, 0.88, 0.5))
+	var sanoja_w := font.get_string_size(sanoja, HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * k)).x
+	_draw_arvomerkki(Rect2(Vector2(r.position.x + 36 * k + sanoja_w, y + 10 * k), Vector2(17, 17) * k), KULMAT.valvoja)
 	for j in cl.size():
-		_view.draw_string(font, Vector2(r.position.x + 30 * k, y + (24 + j * 23) * k), cl[j], HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * k), Color(0.85, 0.95, 1.0))
+		_view.draw_string(font, Vector2(r.position.x + 30 * k, y + (47 + j * 23) * k), cl[j], HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * k), Color(0.85, 0.95, 1.0))
 
 
 ## Palkintorivi tulosruutuun.
 func reward_text() -> String:
 	if grade() == "Hylätty":
-		return "Ei mitalia. Vääpeli merkitsee uusinnan ensi kertaukseen. Varusteet palautetaan varusvarastoon."
+		return "Ei mitalia. Vänrikki merkitsee uusinnan ensi kertaukseen. Varusteet palautetaan varusvarastoon."
 	var mit := "Mitali %s. " % {"laskenta": "laskemisesta", "johtaminen": "johtamisesta"}.get(_mitali, "suuntaamisesta") if _mitali != "" else ""
 	return "%sHarjoitus suoritettu. Varusteet palautetaan varusvarastoon." % mit

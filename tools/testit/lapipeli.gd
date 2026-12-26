@@ -121,7 +121,7 @@ func _aja() -> void:
 				peli.set("tilt", 0.0)
 				peli.call("lay_confirm")
 			"ruotu", "loppuruotu":
-				# Ruodussa vääpeli puhuu ja kiinnittää mitalin omilla ajastimillaan: odotetaan rauhassa ja
+				# Ruodussa vänrikki puhuu ja kiinnittää mitalin omilla ajastimillaan: odotetaan rauhassa ja
 				# kiirehditään vasta, jos mitään ei tapahdu 20 sekuntiin.
 				if jumi > 60:
 					peli.call("advance")

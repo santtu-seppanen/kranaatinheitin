@@ -2,8 +2,9 @@ extends RefCounted
 ## Heittimenjohtajan merkit ja tulimuodot. LATAA tulee jo tulikomennossa: johtajan käsi on valmiiksi sivulla ja ryhmä
 ## vie kranaatin putken suulle. Pelaaja antaa itse käsimerkit HUOMIO ja TULTA (kumpikin Enterillä).
 ## Komento-osa AMPUKAA: ammutaan niin nopeasti kuin pystytään. Komento-osa LATAA: ladataan ja odotetaan lupaa
-## (yhteislaukaus tai tuloaika). Koordinaattimenetelmässä laskija huutaa ampuma-arvot ja tulimuodon, ja
-## johtaja kirjaa arvot pöytäkirjaan; ampumiskomentoa hän ei päätä itse. Muiden roolien pelissä johtaja on tietokone, eikä tätä käytetä.
+## (yhteislaukaus tai tuloaika). Koordinaattimenetelmässä laskija huutaa ampuma-arvot, ja johtaja kirjaa ne
+## pöytäkirjaan. Ampumiskomennon ja tulimuodon antaa joukkueenjohtaja, joka on harjoituksen johtaja (valvoja): heittimen
+## johtaja ei päätä niitä itse. Muiden roolien pelissä johtaja on tietokone, eikä tätä käytetä.
 ##
 ## Sarjan ensimmäisen laukauksen merkit antaa johtaja, loput lähtevät niin nopeasti kuin ehditään. Yhteislaukaus
 ## (yhteislaukaustehtävän joka laukaus ja iskun viimeinen) tahdistetaan joukkueenjohtajan komentoon.
@@ -20,7 +21,7 @@ const TULOAJAN_ENNAKKO := 40.0  # komennon alusta TULTA-hetkeen (s): kirjaaminen
 var peli  # kranaatinheitin_game.gd
 var muoto := "normaali"  # tämän tulitehtävän tulimuoto
 var kello := 0.0  # harjoituksen kello (s), näytetään alkaen 12.00.00
-var arvot := {}  # laskijan ilmoittamat {p, s, e, n}: n = ampumiskomento
+var arvot := {}  # {p, s, e} laskijalta, n = joukkueenjohtajan ampumiskomento
 var lento := 0.0  # laskijan ilmoittama lentoaika (s), tuloaikatehtävässä
 var tuloaika := 0.0
 var odotettu := ""  # merkki, jota laukaus odottaa: "huomio", "tulta" tai "" (ei odota)
@@ -99,33 +100,39 @@ static func kellonaika(t: float) -> String:
 	return "%02d.%02d.%02d" % [s / 3600 % 24, s / 60 % 60, s % 60]
 
 
-## Laskija huutaa ampuma-arvot komennon alussa (koordinaattimenetelmä).
+## Komennon alussa laskija huutaa ampuma-arvot ja joukkueenjohtaja ampumiskomennon (koordinaattimenetelmä).
 func laskija_kaskee() -> void:
 	var la: Vector2 = peli.laskijan_arvot()
 	arvot = {"p": peli._panos_matkalle((peli._kohde as Vector2).length()), "s": la.x, "e": la.y}
 	if peli._hit and not peli._cmd_new and not peli.sulku():  # tehoammunta vanhoilla arvoilla
 		arvot = {"p": peli.ordered_p, "s": peli.ordered_s, "e": peli.ordered_e}
 	arvot["n"] = peli.val_n  # _begin_command on laskenut käskyn koon
-	peli._say("laskija", "Panos %d, sivu %s, koro %d. %s!" % [arvot.p, peli.suunta_text(arvot.s), int(arvot.e), kaskyn_muoto()], 6.0)
+	peli._say("laskija", "Panos %d, sivu %s, koro %d." % [arvot.p, peli.suunta_text(arvot.s), int(arvot.e)], 6.0)
+	var komento := "%s!" % kaskyn_muoto()
+	for b: Array in peli._bubbles:  # esim. "Maalissa! Nyt isku!" jää näkyviin komennon eteen
+		if b[0] == "valvoja":
+			komento = "%s %s" % [b[1], komento]
+			break
+	peli._say("valvoja", komento, 6.0)
 	if muoto == "tuloaika":
 		lento = roundf(peli.lentoaika(peli.range_of(arvot.e, arvot.p), arvot.e))
 		tuloaika = ceilf((kello + TULOAJAN_ENNAKKO + lento) / 5.0) * 5.0
 		peli._narrate("TULENJOHTO: Tuloaika %s!   LASKIJA: lentoaika %d s." % [kellonaika(tuloaika), int(lento)], 12.0)
 
 
-## Laskijan käskemä tulimuoto ja ampumiskomento, esim. "TULOAIKA, KERRAN LATAA" tai "ISKU, AMPUKAA".
+## Joukkueenjohtajan käskemä tulimuoto ja ampumiskomento, esim. "TULOAIKA, KERRAN LATAA" tai "ISKU, AMPUKAA".
 func kaskyn_muoto() -> String:
 	var nimi: String = {"sulku": "ESTE, ", "tuloaika": "TULOAIKA, ", "yhteislaukaus": "YHTEISLAUKAUS, "}.get(muoto, "")
 	return nimi + String(peli.ampumiskomento(arvot.n)).trim_suffix("!")
 
 
-## Laskijan ilmoitus pöytäkirjan alalaitaan.
+## Laskijan ja joukkueenjohtajan ilmoitukset pöytäkirjan alalaitaan.
 func ilmoitus() -> String:
 	if arvot.is_empty():
 		return ""
-	var t := "Laskija: panos %d, sivu %s, koro %d, %s" % [arvot.p, peli.suunta_text(arvot.s), int(arvot.e), kaskyn_muoto()]
+	var t := "Laskija: panos %d, sivu %s, koro %d      Joukkueenjohtaja: %s" % [arvot.p, peli.suunta_text(arvot.s), int(arvot.e), kaskyn_muoto()]
 	if muoto == "tuloaika":
-		t += "      Tuloaika %s, lentoaika %d s      Kello %s" % [kellonaika(tuloaika), int(lento), kellonaika(kello)]
+		t += "\nTuloaika %s, lentoaika %d s      Kello %s" % [kellonaika(tuloaika), int(lento), kellonaika(kello)]
 	return t
 
 

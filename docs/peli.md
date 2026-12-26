@@ -2,7 +2,7 @@
 
 ## Kulku
 
-1. **Varustus.** Ryhmä on alusta asti M91-maastopuvussa ja kypärässä, suojaimet kaulalla. Kun ensimmäinen tulitehtävä alkaa, vääpeli
+1. **Varustus.** Ryhmä on alusta asti M91-maastopuvussa ja kypärässä, suojaimet kaulalla. Kun ensimmäinen tulitehtävä alkaa, vänrikki
    komentaa "Kovapanosammunta alkaa, suojatkaa kuulonne!" ja suojaimet menevät päähän.
 2. **Vaikeustaso, menetelmä ja rooli.** Ensin vaikeustaso (tutustuminen tai vaikea, ks. alla), sitten suorasuuntaus,
    koordinaattimenetelmä tai koordinaattimenetelmä joukkueena ja lopuksi heittimenjohtaja, suuntaaja tai (koordinaattimenetelmässä) laskija.
@@ -50,16 +50,19 @@
    suuntaimessa; jos laatta on kuvan ulkopuolella, reunan nuoli näyttää sen suunnan. Aloitusnäkymässä näkyy koko
    heitinasema: maavallin sisällä heittimenjohtaja, suuntaaja, lataaja ja panostaja, jonka vieressä ammuslaatikon
    kannella on tulitehtävän 5 kranaattia panostettuna (kranaatti häviää, kun lataaja ottaa sen). Laskija seisoo
-   tuliasematasonsa ääressä vallin ulkopuolella huutomatkan päässä, ja harjoituksen johtaja (vääpeli,
+   tuliasematasonsa ääressä vallin ulkopuolella huutomatkan päässä, ja harjoituksen johtaja (vänrikki,
    oranssi huomiotakki) seuraa tilannetta laskijan vieressä. Ruodussa laskijakin on rivissä.
+   Nimetyt henkilöt näkyvät sukunimellä, ja nimen perässä on arvomerkki: harjoituksen johtaja on vänrikki (yksi
+   ruusuke), heittimenjohtaja ja laskija alikersantteja (kaksi kulmaa), suuntaaja korpraali (yksi kulma) ja muut
+   heitinmiehiä (ei merkkiä).
 5. **Ruotu.** Tehtävien välissä ryhmä riviin; lopuksi mitali (laskijalle, johtajalle tai suuntaajalle sen mukaan, mitä
    pelattiin) tai huutia arvosanan mukaan. Laskijalla on sääsanoman laskemiseen 4 minuuttia lisäaikaa, ja yliaika vie
-   enintään 20 pistettä: jos arvot olivat tarkat, vääpeli kehuu niitä ja huomauttaa vain ajasta.
+   enintään 20 pistettä: jos arvot olivat tarkat, vänrikki kehuu niitä ja huomauttaa vain ajasta.
 
 ## Tulimuodot
 
 Koordinaattimenetelmässä (yhdellä heittimellä ja joukkueena) jokaisen tulitehtävän alussa arvotaan tulimuoto.
-Suuntaajalla ja laskijalla se on **normaali** (haarukointi ja tehoammunta), **isku** tai **este**, ja vääpeli ilmoittaa
+Suuntaajalla ja laskijalla se on **normaali** (haarukointi ja tehoammunta), **isku** tai **este**, ja vänrikki ilmoittaa
 iskun ja esteen tehtävän alussa. Heittimenjohtajalla kolme tehtävää saavat kukin eri muodon, ja joukkueenjohtaja
 ilmoittaa komento-osan:
 
@@ -74,13 +77,14 @@ Suorasuuntauksessa on vain normaali.
 
 ## Heittimenjohtajan merkit
 
-Heittimenjohtajana annat sarjan ensimmäiselle laukaukselle merkit **LATAA**, **HUOMIO** ja **TULTA**, kukin Enterillä,
-kun suuntaaja on VALMIS. LATAA lähettää kranaatin putken suulle, ja se pidetään siinä TULTA-merkkiin asti. Sarjan loput
+**LATAA** tulee jo tulikomennossa: heittimenjohtaja on valmiiksi LATAA-asennossa, ja kun suuntaaja on VALMIS, ryhmä vie
+kranaatin putken suulle ja pitää sen siinä TULTA-merkkiin asti. Heittimenjohtajana annat sarjan ensimmäiselle
+laukaukselle merkit **HUOMIO** ja **TULTA**, kumpikin Enterillä. Sarjan loput
 lähtevät niin nopeasti kuin ehditään; yhteislaukauksessa ja iskun viimeisessä laukauksessa merkit annetaan erikseen.
 Sarjan jälkeen johtaja ilmoittaa joukkueenjohtajalle esim. "TOINEN AMPUNUT KOLME KERTAA". Iskua ei voi johtajana
 ohittaa.
 
-Ajoitusvirhe vähentää tehtävän pisteitä, ja vääpeli sanoo syyn. Sallittu poikkeama (tutustuminen / vaikea): AMPUKAA
+Ajoitusvirhe vähentää tehtävän pisteitä, ja vänrikki sanoo syyn. Sallittu poikkeama (tutustuminen / vaikea): AMPUKAA
 4 / 2,5 s kranaatin ehdittyä suulle, tuloaika ±4 / ±2 s, yhteislaukaus ±1 / ±0,6 s. Esteessä TULTA-merkki
 pysäyttää sekuntikellon. Tutustumistasolla ohjerivi näyttää seuraavan merkin nimen, mutta ei hetkeä. Luvut ovat pelin
 omia.
@@ -125,7 +129,8 @@ sivu ja koro tekevät maastossa, esim. "oik. 30 / pid. 50" metreinä), panos,
 perussuunta (aina 1), sivu, koro, sivu- ja korokorjaus edelliseen, valmius- ja ampumiskomento ("2 KE AM" = kaksi
 kertaa ampukaa) ja a-kulutus. Ensimmäinen komento on kirjattu valmiiksi peruslukemista ja lähtee vasta
 Enterillä. Seuraava rivi on edellisen kopio, jota korjataan: ←/→ siirtyy solusta toiseen (panos, sivu, koro, ampumiskomento), ↑/↓ muuttaa lukua (sivu ja
-koro piiru kerrallaan, Shift 10 piirua, ampumiskomento 1–5) ja Enter hyväksyy solun; viimeinen Enter antaa komennon.
+koro piiru kerrallaan, Shift 10 piirua, ampumiskomento 1–5; koordinaattimenetelmässä ampumiskomento tulee joukkueenjohtajalta
+eikä sitä muuteta) ja Enter hyväksyy solun; viimeinen Enter antaa komennon.
 Johtaja huutaa osat järjestyksessä (vanhoilla arvoilla vain muuttuneet) ja väärin toistetun korjataan heti. Komento
 on "suuntaa, lataa, ampukaa": heitin ampuu, kun suuntaaja on VALMIS. Kranaatteja on 5 tulitehtävää kohden.
 Kiikari toimii lomakkeen päällä. Lomakkeessa ei ole aputekstejä.
@@ -180,8 +185,9 @@ iskemä näkyy ja kuuluu vain sillä hetkellä kun se tapahtuu, joten se on täh
 Roolin valintaa ennen valitaan menetelmä. Suorasuuntauksessa johtaja tähystää itse kiikarilla (Välilyönti / KIIKARI)
 ja roolit ovat johtaja ja suuntaaja. Koordinaattimenetelmässä heittimenjohtaja ei tähystä eikä korjaa: tulenjohto (TJ)
 ilmoittaa paikkansa (noin 300 m maalin sivulla) ja maalin koordinaatit, ja laskija korjaa tulen. Pelattavat roolit ovat
-heittimenjohtaja, suuntaaja ja laskija. Heittimenjohtajana kirjaat laskijan huutamat arvot pöytäkirjaan (väärin kirjattu
-arvo on komentovirhe), annat komennon ryhmälle ja näytät merkit; muissa rooleissa johtaja on NPC. Laskijalla on kiikarin tilalla TJ-nappi,
+heittimenjohtaja, suuntaaja ja laskija. Heittimenjohtajana laskija huutaa sinulle ampuma-arvot, ja kirjaat ne
+pöytäkirjaan (väärin kirjattu arvo on komentovirhe). Ampumiskomennon ja tulimuodon antaa joukkueenjohtaja eli
+harjoituksen johtaja (vänrikki Kyllönen), joten niitä et päätä itse. Annat komennon ryhmälle ja näytät merkit; muissa rooleissa johtaja on NPC. Laskijalla on kiikarin tilalla TJ-nappi,
 josta näkee, mitä tulenjohto näkee.
 
 ### Koordinaattimenetelmä joukkueena
