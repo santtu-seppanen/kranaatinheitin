@@ -8158,16 +8158,90 @@ func _draw_korotaulukko(r: Rect2, k: float) -> void:
 			_view.draw_string(font, Vector2(r.position.x + nimi_w + j * sw, y), teksti, HORIZONTAL_ALIGNMENT_CENTER, sw, int(14 * k), musta)
 
 
-## Tulikomentopöytäkirja A4-lomakkeena vaakaan ruudun keskellä: otsikko ja taulukko annetuista komennoista sekä
+const KIRJA_REUNA := 190.0  # (px, 720p) vihkon kummallekin puolelle jäävä tila: sekuntikello mahtuu viereen
+
+
+## Vanha nidottu vihko, jonka taite on yläreunassa: edellinen sivu pilkottaa taitteen yli, taitteessa on ompeleet,
+## paperin reunat ovat kuluneet ja tahraiset, alakulmissa hiirenkorvat ja sivulla painetun lomakkeen kaksoisreunus.
+func _draw_vihko(r: Rect2, k: float) -> void:
+	var paperin := Color(0.89, 0.87, 0.80)
+	var reunan := Color(0.45, 0.38, 0.27)
+	var muste := Color(0.2, 0.18, 0.15, 0.55)
+	# Kansi ja alemmat sivut pilkottavat sivuilta ja alta.
+	MG.box(_view, Rect2(r.position.x - 7 * k, r.position.y - 4 * k, r.size.x + 14 * k, r.size.y + 12 * k),
+		Color(0.36, 0.32, 0.25), int(9 * k), int(12 * k))
+	for i: int in [3, 2, 1]:
+		var sivu := Rect2(r.position.x - i * 1.5 * k, r.position.y, r.size.x + i * 3.0 * k, r.size.y + i * 2.0 * k)
+		_view.draw_rect(sivu, paperin.darkened(0.08 + 0.03 * i))
+		_view.draw_rect(sivu, Color(reunan, 0.5), false, 1.0)
+	# Edellinen sivu taitteen yläpuolella: kapenee kauemmas, näkyvissä painetun taulukon alaosa.
+	var h := 30.0 * k
+	var yla := r.position.y - h
+	var edellinen := PackedVector2Array([Vector2(r.position.x + 16 * k, yla), Vector2(r.end.x - 16 * k, yla),
+		Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.position.y)])
+	_view.draw_colored_polygon(edellinen, paperin.darkened(0.07))
+	edellinen.append(edellinen[0])
+	_view.draw_polyline(edellinen, Color(reunan, 0.6), 1.0, true)
+	for i in 14:
+		var x := r.position.x + 30 * k + i * (r.size.x - 60 * k) / 13.0
+		_view.draw_line(Vector2(x, yla), Vector2(x, r.position.y - 9 * k), Color(muste, 0.3), 1.0)
+	_view.draw_line(Vector2(r.position.x + 26 * k, r.position.y - 9 * k), Vector2(r.end.x - 26 * k, r.position.y - 9 * k), Color(muste, 0.4), 1.2 * k)
+	# Sivu: reunat hieman epätasaiset ja kulmat pyöristyneet (sama joka piirrolla), alakulmat taitettu.
+	var oik := 30.0 * k
+	var vas := 18.0 * k
+	var kulmat: Array[Vector2] = [r.position + Vector2(0, 2 * k), r.position + Vector2(3 * k, 0), Vector2(r.end.x - 3 * k, r.position.y),
+		Vector2(r.end.x, r.position.y + 2 * k), r.end - Vector2(0, oik), r.end - Vector2(oik, 0),
+		Vector2(r.position.x + vas, r.end.y), Vector2(r.position.x, r.end.y - vas)]
+	var muoto := PackedVector2Array()
+	for i in kulmat.size():
+		var a := kulmat[i]
+		var b := kulmat[(i + 1) % kulmat.size()]
+		var normaali := (b - a).orthogonal().normalized()
+		var paloja := maxi(1, int(a.distance_to(b) / (40 * k)))
+		muoto.append(a)
+		for p in range(1, paloja):
+			muoto.append(a.lerp(b, float(p) / paloja) + normaali * sin(i * 7.3 + p * 2.9) * 1.1 * k)
+	_view.draw_colored_polygon(muoto, paperin)
+	muoto.append(muoto[0])
+	_view.draw_polyline(muoto, Color(reunan, 0.12), 9.0 * k, true)  # likaiset reunat
+	_view.draw_polyline(muoto, Color(reunan, 0.7), 1.2, true)
+	for i in 70:  # ruskeat pilkut
+		var p := r.position + Vector2(fposmod(sin(i * 12.9898) * 43758.5453, 1.0), fposmod(sin(i * 78.233) * 24634.6345, 1.0)) \
+			* (r.size - Vector2(48, 48) * k) + Vector2(24, 24) * k
+		_view.draw_circle(p, (0.7 + 1.6 * fposmod(i * 0.37, 1.0)) * k, Color(reunan, 0.22))
+	# Taitteen varjo ja ompeleet.
+	for i in 6:
+		_view.draw_rect(Rect2(r.position.x, r.position.y + i * 2.0 * k, r.size.x, 2.0 * k), Color(0.25, 0.18, 0.08, 0.17 * (1.0 - i / 6.0)))
+	_view.draw_line(r.position, Vector2(r.end.x, r.position.y), Color(reunan, 0.8), 1.5 * k)
+	for osuus: float in [0.22, 0.5, 0.78]:
+		var p := Vector2(r.position.x + r.size.x * osuus, r.position.y)
+		for reika: float in [-20.0, 20.0]:
+			_view.draw_circle(p + Vector2(reika, 0) * k, 2.2 * k, Color(0.25, 0.2, 0.13))
+		_view.draw_line(p + Vector2(-20, 0.5) * k, p + Vector2(20, 0.5) * k, Color(0.55, 0.47, 0.33), 2.6 * k, true)
+		_view.draw_line(p + Vector2(-20, -0.5) * k, p + Vector2(20, -0.5) * k, Color(0.93, 0.89, 0.76), 1.0 * k, true)
+	# Painetun lomakkeen kaksoisreunus.
+	_view.draw_rect(r.grow(-13 * k), muste, false, 1.6 * k)
+	_view.draw_rect(r.grow(-17 * k), muste, false, 1.0)
+	for korva: Array in [[r.end - Vector2(0, oik), r.end - Vector2(oik, 0), r.end - Vector2(oik - 2 * k, oik - 4 * k)],
+			[Vector2(r.position.x + vas, r.end.y), Vector2(r.position.x, r.end.y - vas), Vector2(r.position.x + vas - k, r.end.y - vas + 2 * k)]]:
+		var a: Vector2 = korva[0]
+		var b: Vector2 = korva[1]
+		var c: Vector2 = korva[2]
+		_view.draw_colored_polygon(PackedVector2Array([a, b, c + Vector2(0, -4) * k]), Color(0, 0, 0, 0.16))
+		_view.draw_colored_polygon(PackedVector2Array([a, b, c]), paperin.darkened(0.1))
+		_view.draw_polyline(PackedVector2Array([a, c, b, a]), Color(reunan, 0.7), 1.0, true)
+
+
+## Tulikomentopöytäkirja vihkon sivuna vaakaan ruudun keskellä: otsikko ja taulukko annetuista komennoista sekä
 ## täytettävä rivi, jonka valittu solu on korostettu. Ei aputekstejä: ↑/↓ muuttaa lukua, ←/→ siirtää, Enter hyväksyy.
 func _draw_kirja(s: Vector2, k: float, vain_luku := false) -> void:
 	var font := ThemeDB.fallback_font
 	_view.draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.6))
-	var lev_max := s.x - (600.0 if kosketus else 60.0) * k  # puhelimella nuoliristi ja Enter jäävät sivuille
-	var w := minf(lev_max, (s.y - 24 * k) * 1.414)
-	var paperi := Rect2(s.x * 0.5 - w * 0.5, s.y * 0.5 - w / 1.414 * 0.5, w, w / 1.414)
-	MG.box(_view, paperi, Color(0.98, 0.98, 0.96), int(3 * k), int(10 * k))
-	_draw_sekuntikello(Vector2(minf(paperi.end.x + 74 * k, s.x - 78 * k), paperi.position.y + 80 * k), 54 * k, k)
+	var lev_max := s.x - (600.0 if kosketus else KIRJA_REUNA * 2.0) * k  # puhelimella nuoliristi ja Enter jäävät sivuille
+	var w := minf(lev_max, (s.y - 64 * k) * 1.414)
+	var paperi := Rect2(s.x * 0.5 - w * 0.5, s.y * 0.5 - w / 1.414 * 0.5 + 14 * k, w, w / 1.414)  # ylle jää edellinen sivu
+	_draw_vihko(paperi, k)
+	_draw_sekuntikello(Vector2(minf(paperi.end.x + 92 * k, s.x - 78 * k), paperi.position.y + 80 * k), 54 * k, k)
 	var muste := MG.NOTE_INK
 	var musta := Color(0.12, 0.12, 0.12)
 	var m := 26 * k
