@@ -69,20 +69,20 @@ func piilota() -> void:
 	_tapa = 0
 
 
-## Oikean käden ote: suoria sormea etusormesta alkaen suorina, muut koukussa ja peukalo kämmenen päällä. Kaksi tai useampi
+## Käden lr ote: suoria sormea etusormesta alkaen suorina, muut koukussa ja peukalo kämmenen päällä. Kaksi tai useampi
 ## suora sormi tuodaan yhteen (lepoasennossa ne harottavat). Myös osoittava käsi (asemaanajo.gd).
-static func sormet(ch: Node3D, suoria: int) -> void:
+static func sormet(ch: Node3D, suoria: int, lr := "_r") -> void:
 	var kehykset := Nivelet.frames(ch)
 	var kierrot := {}
 	for s in SORMET.size():
 		for k: String in KOUKKU:
-			var i: int = ch.skeleton.find_bone("%s_%s_r" % [SORMET[s], k])
+			var i: int = ch.skeleton.find_bone("%s_%s%s" % [SORMET[s], k, lr])
 			var sivulle: float = HAROTUS[s] if s < suoria and suoria > 1 and k == "01" else 0.0
 			kierrot[i] = _kierto(kehykset[i], 0.0 if s < suoria else KOUKKU[k], sivulle)
 	for k in 2:
-		var i: int = ch.skeleton.find_bone("thumb_0%d_r" % (k + 2))
+		var i: int = ch.skeleton.find_bone("thumb_0%d%s" % [k + 2, lr])
 		kierrot[i] = _kierto(kehykset[i], PEUKALO[k], 0.0)
-	ch.set_grip("_r", kierrot)
+	ch.set_grip(lr, kierrot)
 
 
 const PEUKALO := [35.0, 45.0]  # nivelten 02 ja 03 koukistus

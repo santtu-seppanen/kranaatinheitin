@@ -4697,6 +4697,7 @@ func _step_world(delta: float) -> void:
 	if _flash != null:
 		_flash_t -= delta
 		_flash.visible = _flash_t > 0.0
+		_flash.light_energy = SUULIEKKI * maxf(0.0, _flash_t / 0.16)  # hiipuu, ei sammu kerralla
 
 
 ## Räjähdys lähellä: eloon jääneet juoksevat iskukohdasta poispäin 8–16 m (ryhmän alueen sisällä) ja jatkavat sitten.
@@ -5249,6 +5250,9 @@ func _muzzle() -> Vector3:
 	return _heitin.to_global(PIVOT + _tube_dir() * (TUBE_L + 0.005))
 
 
+const SUULIEKKI := 1.6  # valon voima: kirkkaampi värjäsi suuntaajan ja apusuuntaajan välähtäen keltaisiksi
+
+
 ## Laukaus: suuliekki ja valo, savu putken suulta, kameran tärähdys ja pamaus (kuulosuojaimet vaimentavat). Osuman paikka
 ## suunnasta ja korotuksesta: s_eff = suunta + kallistus (sivukuplan virhe), kantama range_of(korotus).
 func _shoot(viimeinen := true) -> void:
@@ -5262,14 +5266,14 @@ func _shoot(viimeinen := true) -> void:
 	if _flash == null:
 		_flash = OmniLight3D.new()
 		_flash.light_color = Color(1.0, 0.75, 0.35)
-		_flash.light_energy = 6.0
-		_flash.omni_range = 6.0
+		_flash.omni_range = 4.0
 		_stage.add_child(_flash)
-	_flash.global_position = m + d * 0.2
+	_flash.global_position = m + d * 0.5
+	_flash.light_energy = SUULIEKKI
 	_flash_t = 0.16
-	_puff(m + d * 0.15, Color(1.0, 0.78, 0.35), 0.15, 0.5, 0.12, Vector3.ZERO, true)
-	for i in 6:
-		_puff(m + d * (0.2 + i * 0.12), Color(0.78, 0.78, 0.75), 0.08, 1.1 + i * 0.15, 0.7, d * 1.0 + Vector3(rng.randf_range(-0.3, 0.3), 0.3, rng.randf_range(-0.3, 0.3)))
+	_puff(m + d * 0.3, Color(1.0, 0.78, 0.35), 0.06, 0.12, 0.16, d * 2.0, true)
+	for i in 6:  # savu nousee nopeasti ylös: miesten kohdalla sen tasot leikkaisivat kypärät ja vilkkuisivat
+		_puff(m + d * (0.35 + i * 0.16), Color(0.78, 0.78, 0.75), 0.08, 1.1 + i * 0.15, 0.4, d * 2.4 + Vector3(rng.randf_range(-0.3, 0.3), 0.3, rng.randf_range(-0.3, 0.3)))
 	_people.suuntaaja.play("Crouch_Idle", 0.12)
 	var s_eff := tube_s + tilt * 0.9
 	var r_eff := range_of(tube_e, ordered_p)

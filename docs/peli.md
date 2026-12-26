@@ -9,12 +9,12 @@
    Valinta tehdään ←/→ ja vahvistetaan Enterillä, tai napautetaan (klikataan) korttia. Muut roolit hoitaa NPC-miehistö, joka toistaa komennot oikein:
    harjoituksen virheet tulevat pelaajan omista komennoista ja suuntauksesta.
 3. **Asemaanajo** (`scripts/asemaanajo.gd`). Alkuvalikossa tuliasema on tyhjä. Kun harjoituksen johtaja käskee asemaan,
-   heittimen johtaja ja panostaja juoksevat ensin: johtaja osoittaa vastimen paikan, ja panostaja kyykistyy
-   osoittamaan sitä. Koordinaattimenetelmässä johtaja lähtee sitten viemään puna-valkoista kiinnityspisteseivästä
+   heittimen johtaja ja panostaja juoksevat ensin: johtaja osoittaa vastimen paikan, ja panostaja jää
+   näyttämään sitä kenkä vastimen kohdalla ja rintama perussuuntaan. Koordinaattimenetelmässä johtaja lähtee sitten viemään puna-valkoista kiinnityspisteseivästä
    etumaastoon, siirtyy sivuttain kohdalle ja iskee sen maahan; suorasuuntauksessa hän siirtyy paikalleen. Apusuuntaaja
-   tuo vastimen panostajan osoittamaan kohtaan ja lyö sen paikalleen, suuntaaja tuo tuen ja antaa sen apusuuntaajalle, ja
+   tuo vastimen panostajan näyttämään kohtaan ja lyö sen paikalleen, suuntaaja tuo tuen ja antaa sen apusuuntaajalle, ja
    lataaja tuo putken vastimeen ja tukeen. Laatta ja apukeppi (vain koordinaattimenetelmä) tulevat näkyviin
-   tulitehtävän alkaessa ja suuntain ensimmäisessä suuntauksessa. Kestää 21 s, koordinaattimenetelmässä 28 s; Enter
+   tulitehtävän alkaessa ja suuntain ensimmäisessä suuntauksessa. Panostajalla on juostessa lapio. Kestää 17 s, koordinaattimenetelmässä 22 s; Enter
    ohittaa.
 4. **Kolme tulitehtävää:** haarukointi puupinon luona, toinen suunta tynnyreillä ja kiireellinen tehtävä
    pressutaululla. Jokaisen sarjan jälkeen nähdään osumat maalissa ja kaatuneet hahmomaalit.
