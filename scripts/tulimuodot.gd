@@ -1,8 +1,9 @@
 extends RefCounted
-## Heittimenjohtajan merkit ja tulimuodot. Pelaaja antaa itse käsimerkit LATAA, HUOMIO ja TULTA (kukin Enterillä).
+## Heittimenjohtajan merkit ja tulimuodot. LATAA tulee jo tulikomennossa: johtajan käsi on valmiiksi sivulla ja ryhmä
+## vie kranaatin putken suulle. Pelaaja antaa itse käsimerkit HUOMIO ja TULTA (kumpikin Enterillä).
 ## Komento-osa AMPUKAA: ammutaan niin nopeasti kuin pystytään. Komento-osa LATAA: ladataan ja odotetaan lupaa
-## (yhteislaukaus tai tuloaika). Koordinaattimenetelmässä laskija huutaa ampuma-arvot, ja
-## johtaja kirjaa ne pöytäkirjaan. Muiden roolien pelissä johtaja on tietokone, eikä tätä käytetä.
+## (yhteislaukaus tai tuloaika). Koordinaattimenetelmässä laskija huutaa ampuma-arvot ja tulimuodon, ja
+## johtaja kirjaa arvot pöytäkirjaan; ampumiskomentoa hän ei päätä itse. Muiden roolien pelissä johtaja on tietokone, eikä tätä käytetä.
 ##
 ## Sarjan ensimmäisen laukauksen merkit antaa johtaja, loput lähtevät niin nopeasti kuin ehditään. Yhteislaukaus
 ## (yhteislaukaustehtävän joka laukaus ja iskun viimeinen) tahdistetaan joukkueenjohtajan komentoon.
@@ -19,10 +20,10 @@ const TULOAJAN_ENNAKKO := 40.0  # komennon alusta TULTA-hetkeen (s): kirjaaminen
 var peli  # kranaatinheitin_game.gd
 var muoto := "normaali"  # tämän tulitehtävän tulimuoto
 var kello := 0.0  # harjoituksen kello (s), näytetään alkaen 12.00.00
-var arvot := {}  # laskijan ilmoittamat {p, s, e}
+var arvot := {}  # laskijan ilmoittamat {p, s, e, n}: n = ampumiskomento
 var lento := 0.0  # laskijan ilmoittama lentoaika (s), tuloaikatehtävässä
 var tuloaika := 0.0
-var odotettu := ""  # merkki, jota laukaus odottaa: "lataa", "huomio", "tulta" tai "" (ei odota)
+var odotettu := ""  # merkki, jota laukaus odottaa: "huomio", "tulta" tai "" (ei odota)
 var sakko := 0.0  # tämän tehtävän ajoitusvirheiden pisteet
 var odotus := 0.0  # tässä tehtävässä luvan odotukseen kulunut aika: ei pelaajan yliaikaa
 var botti := 0.0  # testit (auto): TULTA näin paljon (s) myöhässä, negatiivinen = heti kun merkkiin pystyy
@@ -33,7 +34,6 @@ var _kutsulla := false  # joukkueenjohtajan yhteislaukauskomento
 var _ensimmainen := false  # sarjan ensimmäinen laukaus: tuloajan odotus
 var _id := 0
 var _lataus_t := 0.0
-var _valmis_t := 0.0
 var _huomio_t := INF
 var _tulta_t := INF
 var _sanottu := 0  # yhteislaukauskomennon sanat: 1 = huomio sanottu, 2 = tulta sanottu
@@ -105,27 +105,33 @@ func laskija_kaskee() -> void:
 	arvot = {"p": peli._panos_matkalle((peli._kohde as Vector2).length()), "s": la.x, "e": la.y}
 	if peli._hit and not peli._cmd_new and not peli.sulku():  # tehoammunta vanhoilla arvoilla
 		arvot = {"p": peli.ordered_p, "s": peli.ordered_s, "e": peli.ordered_e}
-	peli._say("laskija", "Panos %d, sivu %s, koro %d!" % [arvot.p, peli.suunta_text(arvot.s), int(arvot.e)], 6.0)
+	arvot["n"] = peli.val_n  # _begin_command on laskenut käskyn koon
+	peli._say("laskija", "Panos %d, sivu %s, koro %d. %s!" % [arvot.p, peli.suunta_text(arvot.s), int(arvot.e), kaskyn_muoto()], 6.0)
 	if muoto == "tuloaika":
 		lento = roundf(peli.lentoaika(peli.range_of(arvot.e, arvot.p), arvot.e))
 		tuloaika = ceilf((kello + TULOAJAN_ENNAKKO + lento) / 5.0) * 5.0
 		peli._narrate("TULENJOHTO: Tuloaika %s!   LASKIJA: lentoaika %d s." % [kellonaika(tuloaika), int(lento)], 12.0)
 
 
+## Laskijan käskemä tulimuoto ja ampumiskomento, esim. "TULOAIKA, KERRAN LATAA" tai "ISKU, AMPUKAA".
+func kaskyn_muoto() -> String:
+	var nimi: String = {"sulku": "ESTE, ", "tuloaika": "TULOAIKA, ", "yhteislaukaus": "YHTEISLAUKAUS, "}.get(muoto, "")
+	return nimi + String(peli.ampumiskomento(arvot.n)).trim_suffix("!")
+
+
 ## Laskijan ilmoitus pöytäkirjan alalaitaan.
 func ilmoitus() -> String:
 	if arvot.is_empty():
 		return ""
-	var t := "Laskija: panos %d, sivu %s, koro %d" % [arvot.p, peli.suunta_text(arvot.s), int(arvot.e)]
+	var t := "Laskija: panos %d, sivu %s, koro %d, %s" % [arvot.p, peli.suunta_text(arvot.s), int(arvot.e), kaskyn_muoto()]
 	if muoto == "tuloaika":
 		t += "      Tuloaika %s, lentoaika %d s      Kello %s" % [kellonaika(tuloaika), int(lento), kellonaika(kello)]
 	return t
 
 
-## Heitin on suunnattu: ensimmäinen laukaus odottaa johtajan LATAA-merkkiä.
+## Heitin on suunnattu: ryhmä lataa heti, ja kranaatti odottaa suulla johtajan merkkejä.
 func aloita_sarja(id: int) -> void:
 	_id = id
-	_valmis_t = kello
 	_laukaus(peli._rounds == 1 and peli.isku(), true)
 
 
@@ -136,7 +142,10 @@ func _laukaus(viimeinen: bool, ensimmainen: bool) -> void:
 	_huomio_t = INF
 	_tulta_t = INF
 	_sanottu = 0
-	odotettu = "lataa"
+	odotettu = "huomio"
+	_lataus_t = kello
+	peli._merkki = "sivu"  # LATAA tuli jo tulikomennossa
+	peli._lataa_kranaatti()
 
 
 ## Johtajan seuraava käsimerkki (Enter).
@@ -144,11 +153,6 @@ func paina() -> void:
 	if peli.phase != "ammunta":
 		return
 	match odotettu:
-		"lataa":
-			odotettu = "huomio"
-			_lataus_t = kello
-			_merkki("sivu", "LATAA!")
-			peli._lataa_kranaatti()
 		"huomio":
 			if kello - _lataus_t < peli.SUUSSA:
 				peli._say("lataaja", "Ei oo vielä suulla!", 1.2)
@@ -244,10 +248,9 @@ func _arvioi() -> void:
 			virhe = "Iskemä %d s %s tuloajasta." % [int(roundf(absf(ero))), "myöhässä" if ero > 0.0 else "ennen"]
 			p = minf(25.0, 3.0 * absf(ero))
 	else:
-		var viive: float = kello - _valmis_t - peli.SUUSSA if _ensimmainen else ero
-		if viive > VIIVE[taso]:
-			virhe = "Komento oli AMPUKAA: tuli %d s myöhässä." % int(viive)
-			p = minf(20.0, 2.0 * viive)
+		if ero > VIIVE[taso]:
+			virhe = "Komento oli AMPUKAA: tuli %d s myöhässä." % int(ero)
+			p = minf(20.0, 2.0 * ero)
 	if virhe != "":
 		sakko += p
 		virheet.append(virhe)
@@ -261,11 +264,6 @@ func ilmoita_ammuttu() -> void:
 		"ISKUN" if peli.isku() else KERRAT[clampi(n, 1, 5) - 1]], 3.0)
 
 
-## Kranaatti pidetään suulla, kunnes TULTA.
-func pidossa() -> bool:
-	return odotettu in ["huomio", "tulta"]
-
-
 func askel(delta: float) -> void:
 	kello += delta
 	if not odottaa():
@@ -275,7 +273,7 @@ func askel(delta: float) -> void:
 		return
 	if _ensimmainen and lataa() or _kutsulla:
 		odotus += delta
-	if _kutsulla and odotettu != "lataa":
+	if _kutsulla:
 		if _tulta_t == INF and kello >= _lataus_t + peli.SUUSSA:  # kaikki ryhmät valmiina
 			_huomio_t = kello + peli.rng.randf_range(1.2, 2.5)
 			_tulta_t = _huomio_t + peli.rng.randf_range(1.5, 2.5)

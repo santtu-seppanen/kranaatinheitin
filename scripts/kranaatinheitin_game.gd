@@ -2724,7 +2724,7 @@ func _luovutuskohta() -> Transform3D:
 
 func _ojenna_kranaatti(delta: float) -> void:
 	_ojennus_t += delta
-	if _tm.pidossa():  # suulla, kunnes johtaja näyttää TULTA
+	if _tm.odottaa():  # suulla, kunnes johtaja näyttää TULTA
 		_ojennus_t = minf(_ojennus_t, SUUSSA + 0.05)
 	var ilmassa := _held != null and is_instance_valid(_held) and not _ote_irti
 	if ilmassa:
@@ -3748,7 +3748,7 @@ func _kirja_input(delta: float) -> void:
 	if Input.is_action_just_pressed("left"):  # ←/→ liikkuu rivin kentissä
 		_kentta = maxi(0, _kentta - 1)
 	if Input.is_action_just_pressed("right"):
-		_kentta = mini(KENTAT.size() - 1, _kentta + 1)
+		_kentta = mini(_kenttia() - 1, _kentta + 1)
 	var ax := (1 if _painettu("forward", delta) else 0) - (1 if _painettu("back", delta) else 0)
 	if ax == 0:
 		return
@@ -3770,6 +3770,11 @@ func _kirja_input(delta: float) -> void:
 	Sfx.play("sot_naksu", -12.0, 1.1)
 
 
+## Täytettävien kenttien määrä: koordinaattimenetelmässä ampumiskomento tulee laskijalta eikä johtaja muuta sitä.
+func _kenttia() -> int:
+	return KENTAT.size() if _tm.arvot.is_empty() else KENTAT.size() - 1
+
+
 ## Enter lomakkeessa: seuraava kenttä, viimeisessä komento.
 func johtaja_enter() -> void:
 	if not kirja_auki():
@@ -3777,7 +3782,7 @@ func johtaja_enter() -> void:
 	if laskija:
 		_taso_enter()
 		return
-	if _kentta < KENTAT.size() - 1:
+	if _kentta < _kenttia() - 1:
 		_kentta += 1
 		Sfx.play("sot_naksu", -8.0)
 	else:
@@ -3789,7 +3794,7 @@ func johtaja_enter() -> void:
 func anna_komento() -> void:
 	if _annettu or role != "johtaja" or phase != "kasky":
 		return
-	val_n = _rajaa_n(val_n)
+	val_n = _rajaa_n(val_n if _tm.arvot.is_empty() else int(_tm.arvot.n))
 	var osat: Array[String] = ["varoitus"]
 	if not _vanhat or val_p != ordered_p:
 		osat.append("ammus")
@@ -3797,7 +3802,7 @@ func anna_komento() -> void:
 		osat.append("suunta")
 	if not _vanhat or absf(val_e - ordered_e) > 0.5:
 		osat.append("korotus")
-	osat.append("isku" if val_n == ISKU_N else LATAUS_IDS[val_n - 1])
+	osat.append(_lataus_id(val_n))
 	if not _tm.arvot.is_empty() and (val_p != int(_tm.arvot.p) or absf(val_s - _tm.arvot.s) > 0.5 or absf(val_e - _tm.arvot.e) > 0.5):
 		_order_err += 1  # kirjattu eri arvo kuin laskija ilmoitti
 	_kirja.append({"p": val_p, "s": val_s, "e": val_e, "n": val_n, "la": _tm.lataa()})
@@ -4577,6 +4582,7 @@ func give(id: String) -> void:
 		"lataus":
 			_rounds = ISKU_N if id == "isku" else mini(ROUNDS_OF[id], maxi(1, kranaatteja_jaljella()))  # enintään jäljellä olevat
 			_teho = _hit
+			_merkki = "sivu"  # johtaja on valmiiksi LATAA-asennossa
 			_after(0.8, func() -> void: _say("lataaja", lataus_words(_rounds, ordered_p) + "!", 3.4))
 			if not _laying and not _valmis:  # ei uutta sivua eikä koroa: suuntaaja tarkistaa vanhat arvot ja kuplat
 				_start_lay(1.0)
@@ -4588,6 +4594,15 @@ func give(id: String) -> void:
 func _cat_name(c: String) -> String:
 	return {"varoitus": "varoitus", "ammus": "ammus ja panos", "suunta": "sivuttaissuunta", "korotus": "koro", "lataus": "ampumiskomento",
 		"laukaisu": "TULTA"}.get(c, c)
+
+
+static func _lataus_id(n: int) -> String:
+	return "isku" if n == ISKU_N else LATAUS_IDS[clampi(n, 1, 5) - 1]
+
+
+## Ampumiskomento sanoina: "KAKSI KERTAA AMPUKAA!" (tai LATAA!) tai "ISKU, AMPUKAA!".
+func ampumiskomento(n: int) -> String:
+	return _part_text(_lataus_id(n))
 
 
 func _part_text(id: String) -> String:
@@ -5071,7 +5086,7 @@ func _try_fire() -> void:
 	if sulku() and not _tm.hj():  # johtajalla sulku ammutaan hänen TULTA-merkistään
 		_sulku.laukaisu()
 	phase = "ammunta"
-	_merkki = "" if _tm.hj() else "sivu"
+	_merkki = "sivu"  # LATAA tuli tulikomennossa
 	_merkki_seuraavaan = not _tm.hj()
 	_fire_wanted = false
 	_valmis = false
@@ -7942,8 +7957,8 @@ func _draw_menetelmat(s: Vector2, k: float) -> void:
 
 
 func _draw_roles(s: Vector2, k: float) -> void:
-	var kuvaus := {"johtaja": "Laskijan arvot pöytäkirjaan, komento ryhmälle ja merkit LATAA, HUOMIO, TULTA ajallaan." if koord() else
-			"Tulikomennot pöytäkirjasta, havainnot kiikarilla, haarukointi ja merkit LATAA, HUOMIO, TULTA.",
+	var kuvaus := {"johtaja": "Laskijan arvot pöytäkirjaan, komento ryhmälle ja merkit HUOMIO, TULTA ajallaan." if koord() else
+			"Tulikomennot pöytäkirjasta, havainnot kiikarilla, haarukointi ja merkit HUOMIO, TULTA.",
 		"suuntaaja": "Suunta- ja korotusruuvi, kuplat keskelle ja VALMIS ajallaan.",
 		"laskija": "Tähystyksen koordinaatit tasolle, mittari neulaan ja ampuma-arvot mittarilta."}
 	for i in _roolit().size():
