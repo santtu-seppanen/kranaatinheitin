@@ -5021,6 +5021,7 @@ func report_ready() -> void:
 	_diag("KRH suuntaus: suunta %.1f (käsky %s, virhe %.1f), kollimaattori risti-laatta %.1f, laatta-keppi %.1f, tarkkuus %.0f %%, korotus %.1f (virhe %.1f), kallistus %.1f, aika %.1f s, pisteet %.0f%s" % [
 		tube_s, suunta_text(ordered_s), ds, pic.c_l, pic.l_a, pic.acc, tube_e, de, tilt, _lay_clock, pts, ""])
 	_lay_pen = 0.0
+	_note_t = 0.0  # suuntausvaiheen ohje pois
 	_say("suuntaaja", "VALMIS!", 2.0)
 	phase = "kasky"
 	if _esisuuntaus:  # heitin on peruslukemilla maalin suunnassa: nyt tulikomento, koro etäisyyden mukaan
@@ -5068,6 +5069,8 @@ func _try_fire() -> void:
 				_merkki_seuraavaan = true)  # viimeinen on yhteislaukaus
 		_after(viimeinen, _load_and_fire.bind(true, _sarja_id))
 		return
+	if role == "suuntaaja":  # suuntaimelta koko ryhmään: johtajan merkit ja lataaja näkyvät
+		_set_cam("johtaja")
 	var ajat := _latausajat(_rounds)
 	for n in _rounds:
 		_after(ajat[n], _load_and_fire.bind(n == _rounds - 1, _sarja_id))
@@ -6803,13 +6806,13 @@ func _line_up() -> void:
 		_release_hands(ch)
 		ch.position = Vector3(_ruotu_x(i, order.size()), 0.0, RUOTU_Z)
 		ch.rotation.y = PI
-		ch.play("Idle", 0.3)
+		ch.play("Idle", 0.0)  # kuva vaihtuu riviin: ei kyykystä nousua rivissä
 	var v: Node3D = _people.get("valvoja")
 	if v != null:
 		_release_hands(v)
 		v.position = RUOTU_VALVOJA
 		v.rotation.y = 0.0
-		v.play("Idle", 0.3)
+		v.play("Idle", 0.0)
 	var jo: Node3D = _people.get("johtaja")
 	if jo != null and jo.has_meta("kiikari"):
 		(jo.get_meta("kiikari") as Node3D).visible = false
@@ -7604,7 +7607,7 @@ func _update_hint() -> void:
 				else:
 					t = _takaisin_ohje() if kirja_auki() else "%s %s   %s" % [Settings.cap("jump"), "TJ" if koord() else "kiikari", quit]
 			else:
-				t = "%s toista komento   %s" % [Settings.cap("interact"), quit]
+				t = quit if _pending.is_empty() else "%s toista komento   %s" % [Settings.cap("interact"), quit]
 		"suuntaus":
 			t = ["←→ sivu  ↑↓ koro   %s nopea   %s seuraava   %s", "←→ käännä putkea   %s nopea   %s seuraava   %s", "kupla keskelle: ↑↓ koro  ←→ sivu   %s nopea   %s VALMIS   %s"][_lay_step] % [
 				Settings.cap("sprint"), Settings.cap("interact"), _takaisin_ohje() + quit]
@@ -7643,8 +7646,10 @@ func _draw_ui() -> void:
 		_draw_status(s, k)
 		if _sight_view():
 			_draw_sight(s, k)  # kuplat piirretään vasta tämän päälle
-			if phase == "kasky":
+			if phase == "kasky" and not _pending.is_empty():
 				_bubble_rects.append(_kaskyn_laatikko(s, k))
+	if (kirja_auki() or kirjanappi_kaytossa()) and not kosketus:
+		_bubble_rects.append(_kirjanappi_rect(k))
 	for b in _bubbles:  # suuntaimen kuvan päälle, mutta ei sen laatikoiden
 		_draw_bubble(b[0], b[1], s, k)
 	if _note_t > 0.0 and _note != "":
@@ -8375,16 +8380,6 @@ func _draw_taso(s: Vector2, k: float, sisalto := false) -> void:
 		var otsake := c + suunta * maxf(alku - 12.0 * k, 4.0 * k) + normaali * (x0 + sarake * 0.35)
 		_view.draw_string(font, otsake + Vector2(-4, 4) * k, "P%d" % pn, HORIZONTAL_ALIGNMENT_LEFT, -1, int(10 * k),
 			musta)
-	# Lukuikkuna lukupisteen (neula tai sääkorjattu kohta) kohdalla: valitun panoksen koro (tai ei kanna).
-	if mittari:
-		var dm := _varren_matka()
-		var lukema := "ei kanna"
-		if dm >= range_of(E_MIN, _mittari_panos) and dm <= range_of(E_MAX, _mittari_panos):
-			lukema = "%d" % int(roundf(e_for(dm, _mittari_panos)))
-		var ik := c + suunta * dm * ppm + normaali * (leveys + 34.0 * k)
-		MG.box(_view, Rect2(ik - Vector2(34, 11) * k, Vector2(68, 22) * k), Color(1, 1, 1, 0.95), int(4 * k), 0, kehys, 1)
-		_view.draw_string(font, ik + Vector2(-34 * k, 5 * k), "P%d: %s" % [_mittari_panos, lukema], HORIZONTAL_ALIGNMENT_CENTER,
-			68 * k, int(11 * k), musta)
 	# Korjausneliö iskemän kohdalla: läpinäkyvä korjauspaperi, joka keskeistetään korjattavaan pisteeseen (vanha neula)
 	# ja suunnastetaan TJ:ltä maaliin. Ruudukon akselit ovat tulenjohdon komennon akselit: katselinjan suunnassa
 	# pituus metreinä (J = jatka ylöspäin, L = lyhennä) ja sitä vastaan sivu piiruina (O = oikealle, V = vasempaan).
@@ -8444,6 +8439,16 @@ func _draw_taso(s: Vector2, k: float, sisalto := false) -> void:
 	# Tulenjohdon paikka (merkitty tasolle ilmoituksen mukaan).
 	_view.draw_colored_polygon(PackedVector2Array([tjp + Vector2(0, -9) * k, tjp + Vector2(-8, 6) * k, tjp + Vector2(8, 6) * k]), musta)
 	_view.draw_string(font, tjp + Vector2(10, 5) * k, "TJ", HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * k), musta)
+	# Lukuikkuna lukupisteen (neula tai sääkorjattu kohta) kohdalla: valitun panoksen koro (tai ei kanna). TJ-merkin ja korjausneliön päällä.
+	if mittari:
+		var dm := _varren_matka()
+		var lukema := "ei kanna"
+		if dm >= range_of(E_MIN, _mittari_panos) and dm <= range_of(E_MAX, _mittari_panos):
+			lukema = "%d" % int(roundf(e_for(dm, _mittari_panos)))
+		var ik := c + suunta * dm * ppm + normaali * (leveys + 34.0 * k)
+		MG.box(_view, Rect2(ik - Vector2(34, 11) * k, Vector2(68, 22) * k), Color(1, 1, 1, 0.95), int(4 * k), 0, kehys, 1)
+		_view.draw_string(font, ik + Vector2(-34 * k, 5 * k), "P%d: %s" % [_mittari_panos, lukema], HORIZONTAL_ALIGNMENT_CENTER,
+			68 * k, int(11 * k), musta)
 	# Heitin ja neula.
 	_draw_tappi(c, k)  # mittarin keskitappi: paperin läpi vaneriin
 	var n: Vector2 = ruutu.call(_neula)
@@ -8529,8 +8534,8 @@ func _draw_sight(s: Vector2, k: float) -> void:
 	_view.draw_string(font, Vector2(x0, top.position.y + 50 * k), rivi, HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * k), Color(1.0, 0.35, 0.3) if unsafe else Color(0.92, 0.92, 0.86))
 	if not vaikea():
 		_view.draw_string(font, Vector2(x0, top.position.y + 76 * k), "TARKKUUS %d %%" % int(acc), HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * k), acc_col)
-	if phase == "kasky":  # komento näkyy suoraan, suuntaaja toistaa sen itse
-		var msg := "Johtaja: %s" % (_pending[1] if not _pending.is_empty() else "…")
+	if phase == "kasky" and not _pending.is_empty():  # komento näkyy suoraan, suuntaaja toistaa sen itse
+		var msg := "Johtaja: %s" % _pending[1]
 		var mr := _kaskyn_laatikko(s, k)
 		MG.kentta(_view, mr, k)
 		_view.draw_string(font, mr.position + Vector2(0, 27 * k), msg, HORIZONTAL_ALIGNMENT_CENTER, mr.size.x, int(18 * k), Color(1.0, 0.9, 0.5))
