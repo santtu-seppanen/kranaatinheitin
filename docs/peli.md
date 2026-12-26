@@ -58,9 +58,32 @@
 
 ## Tulimuodot
 
-Koordinaattimenetelmässä (yhdellä heittimellä ja joukkueena) jokaisen tulitehtävän alussa arvotaan tasan tulimuoto:
-**normaali** (haarukointi ja tehoammunta), **isku** tai **sulku**. Vääpeli ilmoittaa iskun ja sulun tehtävän alussa.
+Koordinaattimenetelmässä (yhdellä heittimellä ja joukkueena) jokaisen tulitehtävän alussa arvotaan tulimuoto.
+Suuntaajalla ja laskijalla se on **normaali** (haarukointi ja tehoammunta), **isku** tai **este**, ja vääpeli ilmoittaa
+iskun ja esteen tehtävän alussa. Heittimenjohtajalla kolme tehtävää saavat kukin eri muodon, ja joukkueenjohtaja
+ilmoittaa komento-osan:
+
+| Tulimuoto | Komento-osa | Milloin TULTA |
+|---|---|---|
+| normaali, este | AMPUKAA | heti, kun kranaatti on suulla |
+| isku | AMPUKAA | heti; viimeinen yhteislaukauksena joukkueenjohtajan "TULTA"-komennosta |
+| tuloaika | LATAA | tuloaika − laskijan ilmoittama lentoaika (kello tilanneruudussa) |
+| yhteislaukaus (joukkue) | LATAA | jokainen laukaus joukkueenjohtajan "TULTA"-komennosta |
+
 Suorasuuntauksessa on vain normaali.
+
+## Heittimenjohtajan merkit
+
+Heittimenjohtajana annat sarjan ensimmäiselle laukaukselle merkit **LATAA**, **HUOMIO** ja **TULTA**, kukin Enterillä,
+kun suuntaaja on VALMIS. LATAA lähettää kranaatin putken suulle, ja se pidetään siinä TULTA-merkkiin asti. Sarjan loput
+lähtevät niin nopeasti kuin ehditään; yhteislaukauksessa ja iskun viimeisessä laukauksessa merkit annetaan erikseen.
+Sarjan jälkeen johtaja ilmoittaa joukkueenjohtajalle esim. "TOINEN AMPUNUT KOLME KERTAA". Iskua ei voi johtajana
+ohittaa.
+
+Ajoitusvirhe vähentää tehtävän pisteitä, ja vääpeli sanoo syyn. Sallittu poikkeama (tutustuminen / vaikea): AMPUKAA
+4 / 2,5 s kranaatin ehdittyä suulle, tuloaika ±4 / ±2 s, yhteislaukaus ±1 / ±0,6 s. Esteessä TULTA-merkki
+pysäyttää sekuntikellon. Tutustumistasolla ohjerivi näyttää seuraavan merkin nimen, mutta ei hetkeä. Luvut ovat pelin
+omia.
 
 ## Isku
 
@@ -79,7 +102,7 @@ aikapisteiden vähennystä.
 ## Tulikomento
 
 ```
-TULIKOMENTOJA! – ENSIMMÄINEN <panos> – <sivuttaissuunta> – <koro> – <N> KERTAA LATAA! – HUOMIO, TULTA!
+TULIKOMENTOJA! – ENSIMMÄINEN <panos> – <sivuttaissuunta> – <koro> – <N> KERTAA AMPUKAA! (tai LATAA!) – LATAA – HUOMIO – TULTA!
 ```
 
 Sivuttaissuunta kirjoitetaan kahtena lukuna väliviivalla ("31-50" = 3150 piirua) ja sanotaan satojen osa lukuna ja
@@ -88,6 +111,7 @@ pieni koro = putki pystyssä, suuri koro = matalampi putki, joka ampuu kauemmas 
 suurin kantama).
 Suuntaaja toistaa suunnan ja koron, panostaja panoksen ja lataaja latauksen.
 
+**AMPUKAA** tarkoittaa, että ammutaan niin nopeasti kuin pystytään, **LATAA**, että ladataan ja odotetaan lupaa.
 Johtaja antaa laukaisun myös kädellä, polvillaan: **LATAA** oikea käsi sivulla, **HUOMIO** käsi ylös, kun kranaatti on suulla
 ja miehistö valmis (lataaja laskee vasemman kätensä tuelle), ja **TULTA** käsi alas, jolloin lataaja päästää kranaatin ja
 tukee heitintä molemmin käsin. Koordinaattimenetelmässä johtaja pysyy polvillaan, suorasuuntauksessa hän nousee sarjan
@@ -156,7 +180,8 @@ iskemä näkyy ja kuuluu vain sillä hetkellä kun se tapahtuu, joten se on täh
 Roolin valintaa ennen valitaan menetelmä. Suorasuuntauksessa johtaja tähystää itse kiikarilla (Välilyönti / KIIKARI)
 ja roolit ovat johtaja ja suuntaaja. Koordinaattimenetelmässä heittimenjohtaja ei tähystä eikä korjaa: tulenjohto (TJ)
 ilmoittaa paikkansa (noin 300 m maalin sivulla) ja maalin koordinaatit, ja laskija korjaa tulen. Pelattavat roolit ovat
-suuntaaja ja laskija; johtaja on NPC, joka huutaa laskijan arvot miehistölle. Laskijalla on kiikarin tilalla TJ-nappi,
+heittimenjohtaja, suuntaaja ja laskija. Heittimenjohtajana kirjaat laskijan huutamat arvot pöytäkirjaan (väärin kirjattu
+arvo on komentovirhe), annat komennon ryhmälle ja näytät merkit; muissa rooleissa johtaja on NPC. Laskijalla on kiikarin tilalla TJ-nappi,
 josta näkee, mitä tulenjohto näkee.
 
 ### Koordinaattimenetelmä joukkueena
@@ -170,21 +195,21 @@ Lentonäkymään on merkitty kaikki kolme heitintä ja kunkin kranaatin viereen 
 korjaa iskemien keskipisteestä, ja tehoammuntaan siirrytään, kun keskipiste on alle 15 m maalista. Tilanneruutu kertoo, mitä
 ryhmät 1 ja 3 tekevät. Kunkin ryhmän laukaus lähtee satunnaisella viiveellä, joten iskemien järjestys ja välit vaihtelevat.
 
-### Sulku
+### Este
 
-Sulku on koordinaattimenetelmän tulimuoto (ks. Tulimuodot). Vihollisryhmä (12 hahmoa) nousee juoksuhaudoista ja juoksee syöksyin kohti heitintä (`scripts/sulku.gd`). Komennot kulkevat
-kuten muissakin koordinaattimenetelmän tehtävissä, ja joukkueena kaikki kolme ryhmää ampuvat sulun. Ero on ajassa:
+Este on koordinaattimenetelmän tulimuoto (ks. Tulimuodot). Vihollisryhmä (12 hahmoa) nousee juoksuhaudoista ja juoksee syöksyin kohti heitintä (`scripts/sulku.gd`). Komennot kulkevat
+kuten muissakin koordinaattimenetelmän tehtävissä, ja joukkueena kaikki kolme ryhmää ampuvat esteen. Ero on ajassa:
 
 - **Ennakko.** TJ johtaa tulen reitin pisteeseen, johon ryhmä ehtii ennakkoajan kuluttua (laskijalla 49 s, vaikealla 42 s;
-  suuntaajalla 64 ja 56 s). Ensin tulevat sulun koordinaatit, sitten korjaukset (TUKOM) edellisen sulun iskemistä
+  suuntaajalla 64 ja 56 s). Ensin tulevat esteen koordinaatit, sitten korjaukset (TUKOM) edellisen esteen iskemistä
   seuraavaan ennakkopisteeseen. Tilanneruutu näyttää ryhmän etäisyyden ja jäljellä olevan ajan.
 - **Sekuntikello.** Vain pelaajan aika ratkaisee. Kello lähtee TJ:n ilmoituksesta ja pysähtyy laskijan komentoon
-  (suuntaajalla VALMIIseen). Laskijalla se on tason vieressä: vihreä sektori on aika, jossa sulku ehtii ajoissa.
-- **Laukaus.** Sulku on 3 kranaattia, ja se ammutaan heti, kun pelaaja on valmis: miehistö ei odota. Ajoissa valmistunut
-  sulku osuu ryhmään. Miehistön aika on vakio, joten peli kuljettaa ryhmän sen aikana sulkuun, vaikka pelaaja olisi
+  (suuntaajalla VALMIIseen). Laskijalla se on tason vieressä: vihreä sektori on aika, jossa este ehtii ajoissa.
+- **Laukaus.** Este on 3 kranaattia, ja se ammutaan heti, kun pelaaja on valmis: miehistö ei odota. Ajoissa valmistunut
+  este osuu ryhmään. Miehistön aika on vakio, joten peli kuljettaa ryhmän sen aikana esteeseen, vaikka pelaaja olisi
   etuajassa. Lentoaika lisätään TJ:n ennakkoon.
-- **Myöhästyminen.** Myöhästynyt sulku ammutaan silti, ja se putoaa myöhästymisen verran ryhmän taakse. TJ korjaa
-  iskemistä uuteen sulkuun ja antaa 10 s pidemmän ennakon (enintään +30 s).
+- **Myöhästyminen.** Myöhästynyt este ammutaan silti, ja se putoaa myöhästymisen verran ryhmän taakse. TJ korjaa
+  iskemistä uuteen esteeseen ja antaa 10 s pidemmän ennakon (enintään +30 s).
 - **Panos.** Alle noin 350 m:n panos 1 ei enää sovi, vaan on vaihdettava panokseen 0.
 - **Loppu.** Hyökkäys on torjuttu, kun 75 % ryhmästä on kaatunut. Tehtävä epäonnistuu, jos ryhmä pääsee 200 m:n päähän
   (läpimurto) tai 15 kranaattia loppuu. Laskija saa torjutusta 70–100 pistettä sen mukaan, kuinka kauas hyökkäys pysähtyi,
@@ -195,8 +220,8 @@ aikana. Vaikealla syöksyt ovat pidempiä. Sääsanomaa ei ole. Luvut ovat pelin
 
 ### Hyökkäyksen ajoneuvot ja maasto
 
-Iskussa ja sulussa jalkaväen mukana on kaksi panssarivaunua ja kuorma-auto (`scripts/vaunut.gd`). Iskussa ne ovat
-ryhmittyneinä maalialueella, sulussa panssarit ajavat hyökkäystietä ja jalkaväki etenee metsässä sen kummallakin puolella: toinen vaunu hieman
+Iskussa ja esteessä jalkaväen mukana on kaksi panssarivaunua ja kuorma-auto (`scripts/vaunut.gd`). Iskussa ne ovat
+ryhmittyneinä maalialueella, esteessä panssarit ajavat hyökkäystietä ja jalkaväki etenee metsässä sen kummallakin puolella: toinen vaunu hieman
 edellä, toinen rinnalla sivustaa suojaamassa ja kuorma-auto perässä. Tielle jääneet hylyt kierretään. Lähiosuma
 pysäyttää kuorma-auton (moottori) tai sytyttää sen perän (auto jatkaa), ja toinen räjäyttää sen, mutta kevyt heitin ei tee panssarille juuri mitään: sirpaleet kilisevät kyljestä ja suora
 osuma jättää jäljen. Ajoneuvot eivät vaikuta pisteisiin eivätkä siihen, milloin hyökkäys on torjuttu.
@@ -205,7 +230,7 @@ osuma jättää jäljen. Ajoneuvot eivät vaikuta pisteisiin eivätkä siihen, m
 
 Lentoaika lasketaan korosta ja etäisyydestä (paraabeli ilman ilmanvastusta, 600 m:ssä noin 16 s). Lento näytetään
 kaukaa sivulta takaviistosta niin, että heitin ja maali ovat kuvassa; kaikkien heittimien kranaatit näkyvät taivaalla
-suurennettuina. Tavallisessa sarjassa ja sulussa (1–5 kranaattia) siirrytään maalialueelle heti, kun kaikki kranaatit
+suurennettuina. Tavallisessa sarjassa ja esteessä (1–5 kranaattia) siirrytään maalialueelle heti, kun kaikki kranaatit
 ovat lähteneet, ja loppulento hypätään yli. Iskussa siirrytään juuri ennen ensimmäistä iskemää. Aika ei kulu pelaajan
 suoritukseen silloin, kun kranaatit ovat ilmassa.
 
@@ -321,7 +346,7 @@ Lataus ennen kuin heitin on suunnattu ja suuntaaminen turvakulman
 
 ```sh
 tools/testit/tarkista.sh                                        # skriptit, taukovalikko, kosketusnapit ja läpipeli
-tools/testit/tarkista.sh --sulku                                # sulkuläpipelit, vain pyydettäessä: epäonnistuvat satunnaisesti
+tools/testit/tarkista.sh --sulku                                # esteläpipelit, vain pyydettäessä: epäonnistuvat satunnaisesti
 godot ./ -- --lapipeli=johtaja --kuvat=/tmp/vaiheet             # koko harjoitus läpi, kuva jokaisesta vaiheesta
 godot ./ -- --lapipeli=johtaja --vaikea                         # läpipeli vaikealla tasolla
 godot --headless ./ -- --lapipeli=suuntaaja --nopeus=3          # suuntaajana, kolminkertaisella nopeudella; muut muunnelmat (--kiikari, --huti, --katso, --rike, --uusi) lapipeli.gd:ssä
@@ -329,7 +354,7 @@ godot --headless ./ -- --tuhotesti                              # ajoneuvot vaur
 godot --headless ./ -- --kiikaritesti                           # kiikarin kääntö, vaikean tason lukemat ja vihje, hajonta
 godot ./ -- --taukotesti                                        # taukovalikko
 godot ./ -- --kosketustesti                                     # puhelimen kosketusnapit
-godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta (--vaikea: vaikea taso, --sormet[=1–3]: sormimitta, --kirja: pöytäkirja/taso auki, --koord: koordinaattimenetelmä, --joukkue: joukkueena, --sulku: sulku, --tj: TJ/kiikari)
+godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta (--vaikea: vaikea taso, --sormet[=1–3]: sormimitta, --kirja: pöytäkirja/taso auki, --koord: koordinaattimenetelmä, --joukkue: joukkueena, --sulku: este, --tj: TJ/kiikari)
 godot ./ -- --shot=kuva.png --rooli=johtaja --etene --rajahdys    # kuva iskemästä (iskemän hetkeä ei voi ajoittaa --odota-sekunneilla)
 godot ./ -- --mittaa=5                                          # ruutuaika, piirtokutsut, hahmojen asennonlaskenta
 ```
@@ -337,7 +362,7 @@ godot ./ -- --mittaa=5                                          # ruutuaika, pii
 ## Traileri
 
 `tools/traileri/tee_traileri.sh` kuvaa pelistä noin kahden minuutin trailerin (`export/traileri.mp4`, ei gitissä): asemaanmeno,
-laskenta, johtaminen, suuntaus ja tulikomennot (kerran ampukaa, neljä kertaa ampukaa, isku, sulku) vaikutuksineen.
+laskenta, johtaminen, suuntaus ja tulikomennot (kerran ampukaa, neljä kertaa ampukaa, isku, este) vaikutuksineen.
 
 - `kuvaaja.gd` ajaa oikeaa peliä ohjatuin kameroin (`godot ./ -- --traileri=isku`) Godotin videotallennukseen ja tulostaa
   leikkausmerkit. Lähikuvissa putken suusavua on ohennettu ja lentoaikaa kelattu; muuten kuva on pelistä.

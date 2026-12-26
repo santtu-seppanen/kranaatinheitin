@@ -105,7 +105,7 @@ func _shot_mode() -> void:
 		var m := "koord" if role == "laskija" or "--koord" in OS.get_cmdline_user_args() else "suora"
 		if "--joukkue" in OS.get_cmdline_user_args():
 			m = "joukkue"
-		for muoto: String in ["normaali", "isku", "sulku"]:  # --sulku, --isku, --normaali: tulimuoto arvonnan sijaan
+		for muoto: String in ["normaali", "isku", "sulku", "tuloaika", "yhteislaukaus"]:  # --sulku, --isku, --tuloaika...: tulimuoto arvonnan sijaan
 			if "--" + muoto in OS.get_cmdline_user_args():
 				m = "joukkue" if m == "joukkue" else "koord"
 				game.set("tulimuoto_pakotus", [muoto, muoto, muoto])
@@ -127,6 +127,8 @@ func _shot_mode() -> void:
 					game.call("anna_komento")
 				else:
 					game.call("johtaja_enter")
+			elif game.get("_tm").odottaa():
+				game.get("_tm").paina()
 			else:
 				game.call("advance")
 			await get_tree().create_timer(1.6).timeout

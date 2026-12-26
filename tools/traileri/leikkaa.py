@@ -71,7 +71,7 @@ TEKSTIT = [
     ("komento", 18, 0.0, 2.8, {"otsikko": "KERRAN AMPUKAA!", "ala": "Haarukointi: tähystä iskemä ja korjaa"}),
     ("komento", 20, 0.0, 4.2, {"otsikko": "NELJÄ KERTAA AMPUKAA!", "ala": "Tehoammunta: sarja maaliin"}),
     ("komento", 24, 0.0, 5.5, {"otsikko": "ISKU, AMPUKAA!", "ala": "Kolme heitintä, 27 kranaattia niin nopeasti kuin pystytään"}),
-    ("komento", 29, 0.1, 5.4, {"otsikko": "SULKU!", "ala": "Tuli etenevän vihollisen eteen, ajoissa"}),
+    ("komento", 29, 0.1, 5.4, {"otsikko": "ESTE!", "ala": "Tuli etenevän vihollisen eteen, ajoissa"}),
     ("lopetus", 32, 0.4, 7.2, {}),
 ]
 
@@ -92,7 +92,7 @@ PUHE = [
     (24, 0.0, "johtaja", "Isku! Ampukaa!"),
     (24, 1.6, "lataaja", "Lataan iskun ensimmäisellä!"),
     (25, 0.6, "johtaja", "Huomio, tulta!"),
-    (29, 0.1, "johtaja", "Sulku! Kolme kertaa ampukaa!"),
+    (29, 0.1, "johtaja", "Este! Kolme kertaa ampukaa!"),
     (30, 0.6, "johtaja", "Huomio, tulta!"),
     (31, 5.4, "johtaja", "Tuli seis! Tehtävä päättyi."),
 ]

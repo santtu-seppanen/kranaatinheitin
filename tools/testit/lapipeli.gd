@@ -82,6 +82,7 @@ func _aja() -> void:
 				peli.call("valitse_menetelma", "joukkue" if _lippu("joukkue") else "koord" if rooli == "laskija" or _lippu("sulku") or _lippu("sekoitus") or _lippu("koord") else "suora")
 			"rooli":
 				peli.set("tulimuoto_pakotus", _muodot())
+				peli.get("_tm").botti = -1.0 if _lippu("ennakko") else 8.0 if _lippu("hidas") else 0.0
 				if _lippu("myohassa"):
 					peli.set("hajonta", 0.0)  # mitataan myöhästymistä, ei satunnaishajontaa
 				peli.call("choose", rooli)
@@ -101,7 +102,9 @@ func _aja() -> void:
 			"pystytys":
 				jumi = 0  # asemaanajo katsotaan loppuun (noin 30 s)
 			"ammunta":  # joukkueen isku kestää hetken: katsotaan --katso-ajossa, muuten ohitetaan
-				if peli.call("isku"):
+				if peli.get("_tm").hj() and (peli.get("_tm").odottaa() or peli.call("isku")):
+					jumi = 0  # tuloaikaa odotetaan pitkään, eikä johtaja voi ohittaa iskua (ODOTA rajaa koko ajon)
+				elif peli.call("isku"):
 					if _lippu("katso"):
 						jumi = 0
 						_isku_kaari = _isku_kaari or peli.get("_cam_mode") == "lento"
@@ -123,6 +126,8 @@ func _aja() -> void:
 				if jumi > 60:
 					peli.call("advance")
 			"tulos":
+				if _lippu("hj"):
+					_tarkista_ajoitus(peli)
 				print("TESTI tulos: arvosana %s, pisteet %.0f, mitali '%s', kaatuneita %d/%d" % [peli.call("grade"),
 					peli.call("score"), peli.get("_mitali"), _kaatuneet(peli),
 					(peli.get("_results") as Array).reduce(func(n: int, r: Dictionary) -> int: return n + int(r.of), 0)])
@@ -229,7 +234,13 @@ func _komenna(peli: Node) -> void:
 		return
 	# Tähdätään oikein (maalin todelliset luvut), jotta osumat, kaatuvat hahmomaalit ja palkinto tulevat ajetuiksi.
 	# Komento vihkosta (anna_komento), sitten Enter: korjaus väärin toistettuun tai VALMIIN jälkeen tuli.
-	if not peli.get("_annettu"):
+	if not peli.get("_annettu") and not (peli.get("_tm").arvot as Dictionary).is_empty():  # koord: laskijan arvot
+		var a: Dictionary = peli.get("_tm").arvot
+		peli.set("val_p", a.p)
+		peli.set("val_s", a.s)
+		peli.set("val_e", a.e)
+		peli.call("anna_komento")
+	elif not peli.get("_annettu"):
 		var maali: Dictionary = G.TARGETS[int(peli.get("target_i"))]
 		peli.set("val_s", 2600.0 if _lippu("rike") else (float(maali.s) - float(peli.get("_suunnastus")) + (100.0 if _lippu("huti") else 0.0)))
 		peli.set("val_p", int(maali.p))  # suorasuuntauksen lomake alkaa peruslukemista
@@ -241,10 +252,20 @@ func _komenna(peli: Node) -> void:
 		peli.call("johtaja_enter")
 
 
+## Heittimenjohtajan merkit: ajallaan annetuista ei virheitä, ennakoiduista ja myöhäisistä on.
+func _tarkista_ajoitus(peli: Node) -> void:
+	var virheet: Array = peli.get("_tm").virheet
+	print("TESTI ajoitusvirheitä %d: %s" % [virheet.size(), " | ".join(virheet)])
+	if (_lippu("ennakko") or _lippu("hidas")) == virheet.is_empty():
+		_vika("ajoitusvirheet väärin")
+
+
 ## Kolmen tulitehtävän tulimuodot: testi ei riipu arvonnasta.
 func _muodot() -> Array:
 	if _lippu("sulku"):
 		return ["sulku", "sulku", "sulku"]
+	if _lippu("hj"):  # heittimenjohtajan tulimuodot (--koord tai --joukkue)
+		return ["yhteislaukaus" if _lippu("joukkue") else "normaali", "isku", "tuloaika"]
 	if _lippu("sekoitus"):
 		return ["sulku", "isku", "normaali"]
 	if _lippu("joukkue"):  # molemmat: iskutehtävä ja tavallinen tehoammunta

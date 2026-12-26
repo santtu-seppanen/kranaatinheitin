@@ -20,7 +20,8 @@ const LISAMIEHET := 6  # maalin kuuden vakiohahmon lisäksi
 const JUOKSU := 3.3  # m/s
 const JAKSO := 7.0  # syöksy ja suojautuminen yhteensä (s)
 const SYOKSY := {"tutustuminen": 3.0, "vaikea": 4.5}  # juoksun osuus jaksosta (s)
-const ENNAKKO := {"laskija": {"tutustuminen": 49.0, "vaikea": 42.0}, "suuntaaja": {"tutustuminen": 64.0, "vaikea": 56.0}}
+const ENNAKKO := {"laskija": {"tutustuminen": 49.0, "vaikea": 42.0}, "johtaja": {"tutustuminen": 49.0, "vaikea": 42.0},
+	"suuntaaja": {"tutustuminen": 64.0, "vaikea": 56.0}}
 const KOMENTOAIKA := 9.0  # laskijan komennosta VALMIIseen (s)
 const LOPPUKOMENTO := 4.6  # suuntaajan VALMIISTA laukaisuun (s)
 const LISAAIKA := 10.0  # myöhästymisen jälkeen TJ antaa pidemmän ennakon
@@ -99,6 +100,8 @@ func lahtoaika() -> float:
 
 ## Miehistön vakioaika pelaajan suorituksen jälkeen (s).
 func _miehiston_aika() -> float:
+	if peli._tm.hj():  # kello pysähtyy TULTA-merkkiin; kranaatti on silloin jo suulla (PAASTO latauksen alusta)
+		return -(peli.PAASTO - 0.1)
 	return KOMENTOAIKA if peli.laskija else LOPPUKOMENTO
 
 
@@ -113,8 +116,8 @@ func pelaajan_aika() -> float:
 
 
 func tilanne() -> String:
-	if _pelaaja_valmis or peli.phase == "ammunta":
-		return "Sulku ajallaan" if myohassa <= 0.0 else "Sulku myöhässä %d s" % ceili(myohassa)
+	if _pelaaja_valmis or (peli.phase == "ammunta" and not peli._tm.odottaa()):
+		return "Este ajallaan" if myohassa <= 0.0 else "Este myöhässä %d s" % ceili(myohassa)
 	var t := aikaraja() - pelaajan_aika()
 	return "Aikaa: %d s" % ceili(t) if t > 0.0 else "Myöhässä: %d s" % ceili(-t)
 
@@ -274,7 +277,7 @@ func _sijoita_tj() -> void:
 
 ## Valitsee seuraavan sulun ennakkoajan päästä, kuitenkin ennen läpimurtorajaa.
 func _valitse() -> void:
-	var t: float = kello + ENNAKKO["laskija" if peli.laskija else "suuntaaja"][peli.taso] + _lento(kello) + _lisa  # ennakko + lentoaika
+	var t: float = kello + ENNAKKO["laskija" if peli.laskija else "johtaja" if peli._tm.hj() else "suuntaaja"][peli.taso] + _lento(kello) + _lisa  # ennakko + lentoaika
 	while t > kello and paikka(t).y < RAJA + 12.0:
 		t -= 0.5
 	sulku_t = t
@@ -354,7 +357,7 @@ func pelaaja_valmis() -> void:
 
 ## Laukaus lähtee heti: ryhmä on siinä, missä sen kuuluu tällä pelaajan ajalla olla.
 func laukaisu() -> void:
-	kello = lahtoaika() + myohassa
+	kello = lahtoaika() + myohassa + (peli.PAASTO - 0.1 if peli._tm.hj() else 0.0)
 	_liikuta(1000.0, false)
 	ammuttu = true
 	osumat.clear()
@@ -373,7 +376,7 @@ func askel(delta: float) -> void:
 		kello += delta
 	if kello > 0.0:
 		_liikuta(delta * (5.0 if kelaa else 1.0), kay and fmod(kello, JAKSO) < float(SYOKSY[peli.taso]))
-	if not peli.phase in ["kasky", "suuntaus"]:
+	if not (peli.phase in ["kasky", "suuntaus"] or peli._tm.odottaa()):
 		return
 	if etaisyys() <= RAJA:
 		paata("läpimurto")
@@ -471,8 +474,8 @@ func paata(miten: String) -> void:
 	peli._note_t = 0.0
 	peli._set_cam("wide")
 	peli._say("valvoja" if peli.role == "johtaja" else "johtaja", {"torjuttu": "TULI SEIS! Hyökkäys torjuttu, loput perääntyvät.",
-		"läpimurto": "TULI SEIS! Vihollinen pääsi läpi sulusta.",
-		"ammukset loppu": "TULI SEIS! Kranaatit loppuivat, sulku ei pitänyt."}[miten], 3.5)
+		"läpimurto": "TULI SEIS! Vihollinen pääsi läpi esteestä.",
+		"ammukset loppu": "TULI SEIS! Kranaatit loppuivat, este ei pitänyt."}[miten], 3.5)
 	peli._after(3.0, func() -> void:
 		for jk: Array in peli._jokot[peli.target_i]:
 			if not jk[1]:

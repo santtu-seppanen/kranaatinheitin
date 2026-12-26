@@ -64,10 +64,11 @@ func _asettele() -> void:
 		var p := e + Vector2.from_angle(deg_to_rad(kulma)) * 160 * k
 		return Rect2(p - Vector2(40, 40) * k, Vector2(80, 80) * k)
 	var lomake: bool = game != null and game.call("kirja_auki")
+	var y := maxf(142.0, float(game.get("_status_ala")) + 6.0) if game != null else 142.0  # tilanneruudun alle
 	if game != null and game.call("kirjanappi_kaytossa"):
-		_napit.append(["poytakirja", Rect2(96 * k, 142 * k, 64 * k, 64 * k)])  # tauon vieressä
+		_napit.append(["poytakirja", Rect2(96 * k, y * k, 64 * k, 64 * k)])  # tauon vieressä
 	if game != null and game.call("voi_palata"):
-		_napit.append(["takaisin", Rect2(174 * k, 142 * k, 64 * k, 64 * k)])
+		_napit.append(["takaisin", Rect2(174 * k, y * k, 64 * k, 64 * k)])
 	if (ruuvit and phase == "suuntaus") or lomake:  # nopeutus: suuntaajan ruuvit, johtajan lomakkeen luvut
 		_napit.append(["sprint", kaari.call(240.0)])
 	if game != null and game.call("_saa_nakyvissa"):  # laskennan ohjeet

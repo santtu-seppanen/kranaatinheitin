@@ -41,7 +41,9 @@ elif [ "$1" = "--sulku" ]; then
 --nopeus=3 --lapipeli=laskija --sulku --vaikea
 --nopeus=3 --lapipeli=laskija --sulku --myohassa
 --nopeus=8 --lapipeli=laskija --sulku --huti
---nopeus=3 --lapipeli=laskija --joukkue --sulku"
+--nopeus=3 --lapipeli=laskija --joukkue --sulku
+--nopeus=3 --lapipeli=johtaja --koord --sulku
+--nopeus=3 --lapipeli=johtaja --joukkue --sulku --vaikea"
 else  # pisimmät ensin, jottei pitkä ajo jää yksin loppuun
 	ajot="--nopeus=3 --lapipeli=laskija --joukkue --korjaa --katso
 --nopeus=3 --lapipeli=johtaja
@@ -50,6 +52,10 @@ else  # pisimmät ensin, jottei pitkä ajo jää yksin loppuun
 --nopeus=3 --lapipeli=johtaja --kiikari
 --nopeus=3 --lapipeli=johtaja --kiikari --vaikea
 --nopeus=3 --lapipeli=johtaja --kiikari --sormet
+--nopeus=3 --lapipeli=johtaja --hj --koord
+--nopeus=3 --lapipeli=johtaja --hj --joukkue
+--nopeus=3 --lapipeli=johtaja --hj --koord --ennakko
+--nopeus=3 --lapipeli=johtaja --hj --joukkue --hidas --vaikea
 --nopeus=3 --lapipeli=laskija
 --nopeus=3 --lapipeli=laskija --korjaa
 --nopeus=3 --lapipeli=laskija --vaikea

@@ -19,7 +19,8 @@ Ensimmäisellä kerralla ja aina kun pull tuo uusia kuvia tai ääniä, aja ensi
 - Turvallisuusrikkeet (lataus ennen suuntausta, suunta turvakulman ulkopuolelle)
   keskeyttävät harjoituksen.
 - **Joukkueena**: koordinaattimenetelmässä laskijan arvoilla voi ampua kolme heitinryhmää, joista kaksi on tietokoneen ohjaamia.
-- **Tulimuodot**: koordinaattimenetelmässä arvotaan joka tehtävään normaali, isku tai sulku (juoksevaan viholliseen).
+- **Tulimuodot**: koordinaattimenetelmässä arvotaan joka tehtävään esim. isku, este, tuloaika tai yhteislaukaus.
+- **Merkit**: heittimenjohtajana näytät itse LATAA, HUOMIO ja TULTA käskyn mukaiseen aikaan.
 - Vaikeustaso valitaan alussa: **tutustuminen** (opastettu) tai **vaikea** (helpotukset pois).
 
 Pelin kulku, komentosanat ja ohjaus: `docs/peli.md`. Grafiikan ja hahmojen ratkaisut: `docs/grafiikka.md`.

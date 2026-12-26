@@ -213,11 +213,11 @@ gl_compatibility`):
 
 ## Hyökkäysmaasto
 
-- **Tiet.** Jokaisella maalilla on oma hyökkäystie (`hyokkaystie`): maalialueen läpi (`Korpi.TIE`) ja sulun reittiä pitkin
+- **Tiet.** Jokaisella maalilla on oma hyökkäystie (`hyokkaystie`): maalialueen läpi (`Korpi.TIE`) ja esteen reittiä pitkin
   poikittaiselle metsätielle. Tiet ovat kapeita metsäteitä (`shaders/tie.gdshader`): kaksi soraista ajouraa, heinää keskellä
   ja epätasainen reuna, joka sulautuu metsänpohjaan.
 - **Metsä.** Ampumasektorin puut (`_sektorin_metsa`) jäävät heittimeltä maaliin vievän näkölinjan alle (`_puun_katto`), joten
-  maalit näkyvät kiikarilla. Sulussa heittimeltä ei tähystetä, joten tien varteen lisätään täysikasvuista metsää
+  maalit näkyvät kiikarilla. Esteessä heittimeltä ei tähystetä, joten tien varteen lisätään täysikasvuista metsää
   (`_sulun_metsa`), ja tulenjohdon edestä piilotetaan näkölinjan puut (`_raivaa_nako`).
 - **Kulku.** Jalkaväki kiertää rungot, kivet ja kannot (`sulku.gd _kierra`).
 
