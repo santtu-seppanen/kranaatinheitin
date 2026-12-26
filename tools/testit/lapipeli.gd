@@ -82,7 +82,6 @@ func _aja() -> void:
 				peli.call("valitse_menetelma", "joukkue" if _lippu("joukkue") else "koord" if rooli == "laskija" or _lippu("sulku") or _lippu("sekoitus") or _lippu("koord") else "suora")
 			"rooli":
 				peli.set("tulimuoto_pakotus", _muodot())
-				peli.get("_tm").kaikki_pakotus = 1 if _lippu("hidas") else 0  # yhteislaukauksen molemmat tavat
 				peli.get("_tm").botti = -1.0 if _lippu("ennakko") else 8.0 if _lippu("hidas") else 0.0
 				if _lippu("myohassa"):
 					peli.set("hajonta", 0.0)  # mitataan myöhästymistä, ei satunnaishajontaa

@@ -5153,7 +5153,7 @@ func iskua_katsotaan() -> bool:
 
 ## Iskun ohitus: ampumatta olevat ja ilmassa olevat kranaatit merkitään saman tien maahan ja siirrytään iskemiin.
 func ohita_isku() -> void:
-	if phase != "ammunta" or not isku() or _tm.hj():  # johtaja komentaa viimeisen itse: ei ohitusta
+	if phase != "ammunta" or not isku() or _tm.hj():  # johtajan isku näytetään kokonaan
 		return
 	_sarja_id += 1
 	_yhteis = 0
@@ -5254,7 +5254,7 @@ func _load_and_fire(viimeinen: bool, id: int) -> void:
 	if _done or id != _sarja_id:
 		return
 	_lataa_kranaatti()
-	if viimeinen and isku() and not _tm.hj():
+	if viimeinen and isku():  # pelaajan ollessa johtaja merkit tulevat tässäkin itsestään
 		_yhteislaukaus(id)
 		return
 	if _merkki_seuraavaan:
@@ -5275,12 +5275,12 @@ func _load_and_fire(viimeinen: bool, id: int) -> void:
 	_after(PAASTO, _irti.bind(viimeinen, id))
 
 
-var _yhteis := 0  # tietokonejohtajan yhteislaukaus: 1 = kranaatti suulla, odotetaan HUOMIO:ta, 2 = odotetaan TULTA:a
+var _yhteis := 0  # iskun yhteislaukaus: 1 = kranaatti suulla, odotetaan HUOMIO:ta, 2 = odotetaan TULTA:a
 
 
-## Yhteislaukaus (iskun viimeinen), kun johtaja on tietokone: kun kranaatti on suulla, joukkueenjohtaja komentaa
-## HUOMIO, heittimet toistavat sen, ja vasta sitten tulee TULTA, jonka kaikki toistavat. (Pelaaja johtajana:
-## tulimuodot.gd.)
+## Iskun viimeinen yhteislaukaus: kun kranaatti on suulla, joukkueenjohtaja komentaa HUOMIO, heittimet toistavat sen, ja
+## vasta sitten tulee TULTA, jonka kaikki toistavat. (Pelaaja johtajana komentaa yhteislaukaustehtävän ensimmäisen
+## laukauksen itse: tulimuodot.gd.)
 func _yhteislaukaus(id: int) -> void:
 	_yhteis = 1
 	_merkki = "sivu"
@@ -7782,6 +7782,8 @@ func _draw_ui() -> void:
 		_bubble_rects.append(_kirjanappi_rect(k))
 	if _kello_nakymassa():
 		var kc := Vector2(90 * k, (_status_ala + 90.0) * k) if kosketus else Vector2(s.x - 90 * k, 92 * k)
+		if kosketus and role == "johtaja":
+			kc = _laskijan_kellon_paikka(s, k)
 		_draw_sekuntikello(kc, 54 * k, k)
 		_bubble_rects.append(Rect2(kc - Vector2(78, 72) * k, Vector2(156, 184) * k))
 	for b in _bubbles:  # suuntaimen kuvan päälle, mutta ei sen laatikoiden
@@ -8240,8 +8242,12 @@ func _draw_kirja(s: Vector2, k: float, vain_luku := false) -> void:
 	var lev_max := s.x - (600.0 if kosketus else KIRJA_REUNA * 2.0) * k  # puhelimella nuoliristi ja Enter jäävät sivuille
 	var w := minf(lev_max, (s.y - 64 * k) * 1.414)
 	var paperi := Rect2(s.x * 0.5 - w * 0.5, s.y * 0.5 - w / 1.414 * 0.5 + 14 * k, w, w / 1.414)  # ylle jää edellinen sivu
+	var kc := Vector2(minf(paperi.end.x + 92 * k, s.x - 78 * k), paperi.position.y + 80 * k)
+	if kosketus:  # kello on laskijan kellon kohdalla, ja paperi väistää sitä tarvittaessa vasemmalle
+		kc = _laskijan_kellon_paikka(s, k)
+		paperi.position.x = minf(paperi.position.x, kc.x - 90 * k - w)
 	_draw_vihko(paperi, k)
-	_draw_sekuntikello(Vector2(minf(paperi.end.x + 92 * k, s.x - 78 * k), paperi.position.y + 80 * k), 54 * k, k)
+	_draw_sekuntikello(kc, 54 * k, k)
 	var muste := MG.NOTE_INK
 	var musta := Color(0.12, 0.12, 0.12)
 	var m := 26 * k
@@ -8560,7 +8566,7 @@ func _draw_tietolaatikko(paperi: Rect2, k: float) -> void:
 	for i in rivit.size():
 		_view.draw_string(font, r.position + Vector2(8, 18 + i * 16) * k, rivit[i], HORIZONTAL_ALIGNMENT_LEFT, -1,
 			_mahtuva(rivit[i], int(12 * k), r.size.x - 16 * k), Color(0.1, 0.1, 0.1))
-	_draw_sekuntikello(Vector2(r.position.x + r.size.x * 0.5, r.end.y + 82 * k), 54 * k, k)
+	_draw_sekuntikello(_laskijan_kellon_paikka(_size(), k), 54 * k, k)
 
 
 ## Tuliasemataso: koordinaattiruudukko (100 m), heitin, neula ja mittari (puoliympyrä heittimen kohdalla, siitä nouseva
@@ -8580,20 +8586,32 @@ func _draw_taso_leike() -> void:
 	_view = vanha
 
 
+## Tuliasematason paperi: keskelle, kapealla ruudulla vasemmalle sen verran, että tietolaatikko mahtuu viereen.
+## Zoomattu alue on samassa kuvasuhteessa, joten paperi ei muutu.
+func _tason_paperi(s: Vector2, k: float) -> Rect2:
+	var h := s.y - (TASO_KANSI + TASO_ETUREUNA) * k
+	var w := TASO_ALUE.size.x * (h - 70 * k) / TASO_ALUE.size.y + 40 * k
+	var x := maxf(36 * k, minf(s.x * 0.5 - w * 0.5, s.x - w - (TIETO_LEVEYS + 50.0) * k))
+	return Rect2(x, TASO_KANSI * k, w, h)
+
+
+## Laskijan sekuntikellon keskipiste: tason viereisen tietolaatikon alla. Puhelimella heittimenjohtajan kello on samassa.
+func _laskijan_kellon_paikka(s: Vector2, k: float) -> Vector2:
+	var paperi := _tason_paperi(s, k)
+	var korkeus := (12 + tietolaatikon_rivit().size() * 16) * k
+	return Vector2(paperi.end.x + (42 + TIETO_LEVEYS * 0.5) * k, paperi.position.y + korkeus + 82 * k)
+
+
 func _draw_taso(s: Vector2, k: float, sisalto := false) -> void:
 	var font := ThemeDB.fallback_font
 	if not sisalto:
 		_view.draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.6))
-	var h := s.y - (TASO_KANSI + TASO_ETUREUNA) * k
 	var alue := TASO_ALUE
 	if _on_korjaus and _taso_vaihe != MITTARI:  # korjatessa zoomaus iskemään (vanha neula keskellä); mittarille koko taso
 		alue = Rect2(_vanha_neula - TASO_ALUE.size * 0.25, TASO_ALUE.size * 0.5)
 	_taso_alue = alue
-	var ppm := (h - 70 * k) / alue.size.y
-	var w := alue.size.x * ppm + 40 * k
-	# Keskelle, kapealla ruudulla vasemmalle sen verran, että tietolaatikko mahtuu viereen.
-	var x := maxf(36 * k, minf(s.x * 0.5 - w * 0.5, s.x - w - (TIETO_LEVEYS + 50.0) * k))
-	var paperi := Rect2(x, TASO_KANSI * k, w, h)
+	var paperi := _tason_paperi(s, k)
+	var ppm := (paperi.size.y - 70 * k) / alue.size.y
 	if not sisalto:
 		_draw_rasia(paperi, k)
 		MG.box(_view, paperi, Color(0.98, 0.98, 0.97), int(2 * k), int(4 * k))

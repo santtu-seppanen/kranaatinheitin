@@ -69,20 +69,19 @@ ilmoittaa komento-osan:
 | Tulimuoto | Komento-osa | Milloin TULTA |
 |---|---|---|
 | normaali, este | AMPUKAA | heti, kun kranaatti on suulla |
-| isku | AMPUKAA | heti; viimeinen yhteislaukauksena joukkueenjohtajan "TULTA"-komennosta |
+| isku | AMPUKAA | heti (vain ensimmäinen laukaus; loput lähtevät itsestään, viimeinen yhteislaukauksena) |
 | tuloaika | LATAA | tuloaika − laskijan ilmoittama lentoaika (kello tilanneruudussa) |
-| yhteislaukaus (joukkue) | LATAA | ensimmäinen laukaus joukkueenjohtajan "TULTA"-komennosta ja loput omaan tahtiin, tai jokainen laukaus komennosta (arvotaan) |
+| yhteislaukaus (joukkue) | LATAA | ensimmäinen laukaus joukkueenjohtajan "TULTA"-komennosta, loput heti, kun ehdit komentaa |
 
 Suorasuuntauksessa on vain normaali.
 
 ## Heittimenjohtajan merkit
 
 **LATAA** tulee jo tulikomennossa: heittimenjohtaja on valmiiksi LATAA-asennossa, ja kun suuntaaja on VALMIS, ryhmä vie
-kranaatin putken suulle ja pitää sen siinä TULTA-merkkiin asti. Heittimenjohtajana annat sarjan ensimmäiselle
-laukaukselle merkit **HUOMIO** ja **TULTA**, kumpikin Enterillä. Sarjan loput
-lähtevät niin nopeasti kuin ehditään; iskun viimeisessä laukauksessa
-merkit annetaan erikseen. Yhteislaukaustehtävässä ensimmäinen laukaus on aina yhteislaukaus, ja joukkueenjohtaja kertoo
-tehtävän alussa, ammutaanko loput omaan tahtiin vai annetaanko jokaisen merkit erikseen.
+kranaatin putken suulle ja pitää sen siinä TULTA-merkkiin asti. Heittimenjohtajana annat merkit **HUOMIO** ja **TULTA**,
+kumpikin Enterillä. 1–5 kranaatin sarjassa annat ne jokaiselle laukaukselle niin nopeasti kuin ehdit. Iskussa ja
+esteessä annat ne vain ensimmäiselle, ja loput lähtevät itsestään. Yhteislaukaustehtävässä vain ensimmäinen laukaus on
+yhteislaukaus.
 
 **Yhteislaukaus** käskee aina joukkueen- tai harjoituksenjohtaja (vänrikki), myös kun pelaaja on laskija tai suuntaaja:
 kun kranaatti on suulla, vänrikki komentaa "HUOMIO!", kaikki heittimet huutavat "HUOMIO!", ja vasta sitten tulee
@@ -100,7 +99,7 @@ omia.
 
 Kello mittaa aikaa komennon alusta. Vihreä sektori on tavoiteaika ja punainen sen ylitys; ilman tavoiteaikaa koko
 kehä on vihreä. Laskijalla kello on aina tuliasematason vieressä ja heittimenjohtajalla pöytäkirjan vieressä ja
-ampumanäkymässä, suorasuuntauksessa myös suuntaajalla.
+ampumanäkymässä, suorasuuntauksessa myös suuntaajalla. Puhelimella heittimenjohtajan kello on samassa kohdassa kuin laskijan.
 
 | Tilanne | Tavoiteaika | Kello pysähtyy |
 |---|---|---|
@@ -144,8 +143,8 @@ Suuntaaja toistaa suunnan ja koron, panostaja panoksen ja lataaja latauksen.
 Johtaja antaa laukaisun myös kädellä, polvillaan: **LATAA** oikea käsi sivulla, **HUOMIO** käsi ylös, kun kranaatti on suulla
 ja miehistö valmis (siihen asti lataaja pitää kranaattia molemmin käsin, ja vasta nyt vasen käsi laskeutuu tuelle), ja **TULTA** käsi alas, jolloin lataaja päästää kranaatin ja
 tukee heitintä molemmin käsin. Koordinaattimenetelmässä johtaja pysyy polvillaan, suorasuuntauksessa hän nousee sarjan
-jälkeen tähystämään. Merkki annetaan sarjan ensimmäiselle
-laukaukselle (loput ammutaan niin nopeasti kuin ehditään) ja iskussa myös viimeiselle yhteislaukaukselle.
+jälkeen tähystämään. Merkki annetaan 1–5 kranaatin
+sarjassa jokaiselle laukaukselle, iskussa ja esteessä vain ensimmäiselle (ks. Heittimenjohtajan merkit).
 
 ### Tulikomentopöytäkirja (johtaja)
 
