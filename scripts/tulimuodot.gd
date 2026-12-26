@@ -7,7 +7,8 @@ extends RefCounted
 ## johtaja ei päätä niitä itse. Muiden roolien pelissä johtaja on tietokone, eikä tätä käytetä.
 ##
 ## Sarjan ensimmäisen laukauksen merkit antaa johtaja, loput lähtevät niin nopeasti kuin ehditään. Yhteislaukaus
-## (yhteislaukaustehtävän joka laukaus ja iskun viimeinen) tahdistetaan joukkueenjohtajan komentoon.
+## (yhteislaukaustehtävän ensimmäinen tai arvonnan mukaan joka laukaus, sekä iskun viimeinen) tahdistetaan joukkueenjohtajan komentoon: hän komentaa
+## HUOMIO, heittimet toistavat, ja TULTA tulee vasta, kun kaikki (pelaajan oma mukaan lukien) ovat huutaneet.
 
 const MUODOT := ["normaali", "isku", "sulku", "tuloaika"]  # joukkueena lisäksi "yhteislaukaus"
 const LATAA_MUODOT := ["tuloaika", "yhteislaukaus"]
@@ -32,6 +33,9 @@ var virheet: Array = []  # ajoitusvirheiden selitykset (testi)
 var _muodot: Array = []
 var _viimeinen := false
 var _kutsulla := false  # joukkueenjohtajan yhteislaukauskomento
+## Yhteislaukaustehtävässä arvotaan, käsketäänkö kaikki laukaukset vai vain ensimmäinen (loput omaan tahtiin).
+var kaikki := false
+var kaikki_pakotus := -1  # testit: 0 = vain ensimmäinen, 1 = kaikki, -1 = arvotaan
 var _ensimmainen := false  # sarjan ensimmäinen laukaus: tuloajan odotus
 var _id := 0
 var _lataus_t := 0.0
@@ -84,12 +88,15 @@ func aloita_tehtava(m: String) -> void:
 	odotus = 0.0
 	odotettu = ""
 	arvot = {}
+	if m == "yhteislaukaus":
+		kaikki = kaikki_pakotus == 1 if kaikki_pakotus >= 0 else peli.rng.randf() < 0.5
 
 
 ## Joukkueenjohtajan käsky tulitehtävän alussa.
 func kasky() -> String:
 	return {"tuloaika": "Tuloaika-ammunta, komento-osa LATAA. Tulenjohto antaa kellonajan, jolloin ensimmäisen kranaatin on osuttava.",
-		"yhteislaukaus": "Komento-osa LATAA: ammutaan yhteislaukaukset minun tahdissani.",
+		"yhteislaukaus": "Komento-osa LATAA: ammutaan yhteislaukaukset minun tahdissani." if kaikki
+			else "Komento-osa LATAA: ensimmäinen yhteislaukaus minun tahdissani, loput omaan tahtiin.",
 		"sulku": "ESTE: vihollinen juoksee kohti heitintä, pysäyttäkää se. Komento-osa AMPUKAA.",
 		"isku": "Komento-osa AMPUKAA. Iskun viimeinen yhteislaukauksena.",
 		}.get(muoto, "Komento-osa AMPUKAA: tuli heti, kun olette valmiit.")
@@ -145,7 +152,7 @@ func aloita_sarja(id: int) -> void:
 func _laukaus(viimeinen: bool, ensimmainen: bool) -> void:
 	_viimeinen = viimeinen
 	_ensimmainen = ensimmainen
-	_kutsulla = (lataa() and muoto == "yhteislaukaus") or (viimeinen and peli.isku())
+	_kutsulla = (lataa() and muoto == "yhteislaukaus" and (ensimmainen or kaikki)) or (viimeinen and peli.isku())
 	_huomio_t = INF
 	_tulta_t = INF
 	_sanottu = 0
@@ -164,12 +171,19 @@ func paina() -> void:
 			if kello - _lataus_t < peli.SUUSSA:
 				peli._say("lataaja", "Ei oo vielä suulla!", 1.2)
 				return
+			if _kutsulla and _sanottu < 1:
+				peli._say("lataaja", "Odota joukkueenjohtajan HUOMIO!", 1.2)
+				return
 			odotettu = "tulta"
 			_merkki("ylos", "HUOMIO!")
 		"tulta":
+			if _ensimmainen:
+				peli.toiminta_valmis()
 			_arvioi()
 			odotettu = ""
 			_merkki("alas", "TULTA!")
+			if _kutsulla:
+				peli.ryhmat_huutavat("TULTA!")
 			if peli.sulku():
 				if _ensimmainen:
 					peli._sulku.pelaaja_valmis()
@@ -187,7 +201,7 @@ func _jatka() -> void:
 	var n: int = peli._rounds
 	var ammuttu: int = peli._series.filter(func(sr: Array) -> bool: return sr[4] == peli.OMA_RYHMA).size() + 1  # juuri päästetty
 	var lahto: float = 0.1 + peli.VALUU + 0.2
-	if lataa() and muoto == "yhteislaukaus":
+	if lataa() and muoto == "yhteislaukaus" and kaikki:
 		if ammuttu < n:
 			_seuraava(lahto + 0.5, false)
 		return
@@ -281,13 +295,18 @@ func askel(delta: float) -> void:
 	if _ensimmainen and lataa() or _kutsulla:
 		odotus += delta
 	if _kutsulla:
-		if _tulta_t == INF and kello >= _lataus_t + peli.SUUSSA:  # kaikki ryhmät valmiina
-			_huomio_t = kello + peli.rng.randf_range(1.2, 2.5)
-			_tulta_t = _huomio_t + peli.rng.randf_range(1.5, 2.5)
-			peli._say("valvoja", "Yhteislaukaus...", 2.0)
+		if _huomio_t == INF and kello >= _lataus_t + peli.SUUSSA:  # kranaatit suulla
+			_huomio_t = kello + peli.rng.randf_range(0.8, 1.6)
 		if _sanottu == 0 and kello >= _huomio_t:
 			_sanottu = 1
-			peli._say("valvoja", "HUOMIO...", 2.0)
+			peli._say("valvoja", "HUOMIO!", 2.0)
+			var id := _id
+			peli._after(0.7, func() -> void:
+				if id == peli._sarja_id and not peli._done:
+					peli.ryhmat_huutavat("HUOMIO!"))
+		# TULTA vasta, kun kaikki heittimet ovat huutaneet HUOMIO, pelaajan oma mukaan lukien.
+		if _sanottu == 1 and odotettu == "tulta" and _tulta_t == INF:
+			_tulta_t = maxf(kello, _huomio_t + 0.7) + peli.rng.randf_range(0.8, 1.6)
 		if _sanottu == 1 and kello >= _tulta_t:
 			_sanottu = 2
 			peli._say("valvoja", "TULTA!", 1.6)
@@ -301,7 +320,7 @@ func _botin_vuoro() -> bool:
 	var suulla: bool = kello >= _lataus_t + peli.SUUSSA
 	match odotettu:
 		"huomio":
-			return suulla and (not _kutsulla or botti < 0.0 or kello >= _huomio_t + 0.2)
+			return suulla and (not _kutsulla or _sanottu >= 1)
 		"tulta":
 			return suulla and (botti < 0.0 or kello >= _oikea_hetki() + botti)
 	return true

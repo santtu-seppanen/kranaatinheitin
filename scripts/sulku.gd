@@ -115,6 +115,10 @@ func pelaajan_aika() -> float:
 	return _pelaajan_aika if _pelaaja_valmis else kello - _alku
 
 
+func valmis() -> bool:
+	return _pelaaja_valmis
+
+
 func tilanne() -> String:
 	if _pelaaja_valmis or (peli.phase == "ammunta" and not peli._tm.odottaa()):
 		return "Este ajallaan" if myohassa <= 0.0 else "Este myöhässä %d s" % ceili(myohassa)

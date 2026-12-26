@@ -71,7 +71,7 @@ ilmoittaa komento-osan:
 | normaali, este | AMPUKAA | heti, kun kranaatti on suulla |
 | isku | AMPUKAA | heti; viimeinen yhteislaukauksena joukkueenjohtajan "TULTA"-komennosta |
 | tuloaika | LATAA | tuloaika − laskijan ilmoittama lentoaika (kello tilanneruudussa) |
-| yhteislaukaus (joukkue) | LATAA | jokainen laukaus joukkueenjohtajan "TULTA"-komennosta |
+| yhteislaukaus (joukkue) | LATAA | ensimmäinen laukaus joukkueenjohtajan "TULTA"-komennosta ja loput omaan tahtiin, tai jokainen laukaus komennosta (arvotaan) |
 
 Suorasuuntauksessa on vain normaali.
 
@@ -80,7 +80,14 @@ Suorasuuntauksessa on vain normaali.
 **LATAA** tulee jo tulikomennossa: heittimenjohtaja on valmiiksi LATAA-asennossa, ja kun suuntaaja on VALMIS, ryhmä vie
 kranaatin putken suulle ja pitää sen siinä TULTA-merkkiin asti. Heittimenjohtajana annat sarjan ensimmäiselle
 laukaukselle merkit **HUOMIO** ja **TULTA**, kumpikin Enterillä. Sarjan loput
-lähtevät niin nopeasti kuin ehditään; yhteislaukauksessa ja iskun viimeisessä laukauksessa merkit annetaan erikseen.
+lähtevät niin nopeasti kuin ehditään; iskun viimeisessä laukauksessa
+merkit annetaan erikseen. Yhteislaukaustehtävässä ensimmäinen laukaus on aina yhteislaukaus, ja joukkueenjohtaja kertoo
+tehtävän alussa, ammutaanko loput omaan tahtiin vai annetaanko jokaisen merkit erikseen.
+
+**Yhteislaukaus** käskee aina joukkueen- tai harjoituksenjohtaja (vänrikki), myös kun pelaaja on laskija tai suuntaaja:
+kun kranaatti on suulla, vänrikki komentaa "HUOMIO!", kaikki heittimet huutavat "HUOMIO!", ja vasta sitten tulee
+"TULTA!", jonka kaikki toistavat. Heittimenjohtajana huudat oman heittimesi HUOMIO:n ja TULTA:n Enterillä; TULTA ei
+tule, ennen kuin olet huutanut HUOMIO.
 Sarjan jälkeen johtaja ilmoittaa joukkueenjohtajalle esim. "TOINEN AMPUNUT KOLME KERTAA". Iskua ei voi johtajana
 ohittaa.
 
@@ -88,6 +95,24 @@ Ajoitusvirhe vähentää tehtävän pisteitä, ja vänrikki sanoo syyn. Sallittu
 4 / 2,5 s kranaatin ehdittyä suulle, tuloaika ±4 / ±2 s, yhteislaukaus ±1 / ±0,6 s. Esteessä TULTA-merkki
 pysäyttää sekuntikellon. Tutustumistasolla ohjerivi näyttää seuraavan merkin nimen, mutta ei hetkeä. Luvut ovat pelin
 omia.
+
+## Sekuntikello
+
+Kello mittaa aikaa komennon alusta. Vihreä sektori on tavoiteaika ja punainen sen ylitys; ilman tavoiteaikaa koko
+kehä on vihreä. Laskijalla kello on aina tuliasematason vieressä ja heittimenjohtajalla pöytäkirjan vieressä ja
+ampumanäkymässä, suorasuuntauksessa myös suuntaajalla.
+
+| Tilanne | Tavoiteaika | Kello pysähtyy |
+|---|---|---|
+| este | hetki, jolloin este vielä ehtii | laskijan komento, VALMIS tai TULTA |
+| tuloaika (johtaja) | TULTA-hetki: tuloaika − lentoaika | TULTA |
+| suorasuuntaus, johtaja | 45 / 40 / 32 s maaleittain (vaikealla 80 %) | ensimmäinen TULTA |
+| suorasuuntaus, suuntaaja | suuntauksen aikaraja 30 / 25 / 16 s | VALMIS |
+| muut | ei ole | laskijan komento tai TULTA |
+
+Johtajalle kello näyttää myös, montako sekuntia suuntaus valmistui ajoissa tai myöhässä (viimeistään 3 s ennen
+TULTA-hetkeä, jotta kranaatti ehtii suulle). **Toiminnan nopeus** pisteytetään suorasuuntauksessa: johtajalta lähtee
+piste jokaisesta tavoiteajan ylittäneestä sekunnista (enintään 20 komentoa kohti), ja suuntaajalta kaksi.
 
 ## Isku
 
@@ -117,7 +142,7 @@ Suuntaaja toistaa suunnan ja koron, panostaja panoksen ja lataaja latauksen.
 
 **AMPUKAA** tarkoittaa, että ammutaan niin nopeasti kuin pystytään, **LATAA**, että ladataan ja odotetaan lupaa.
 Johtaja antaa laukaisun myös kädellä, polvillaan: **LATAA** oikea käsi sivulla, **HUOMIO** käsi ylös, kun kranaatti on suulla
-ja miehistö valmis (lataaja laskee vasemman kätensä tuelle), ja **TULTA** käsi alas, jolloin lataaja päästää kranaatin ja
+ja miehistö valmis (siihen asti lataaja pitää kranaattia molemmin käsin, ja vasta nyt vasen käsi laskeutuu tuelle), ja **TULTA** käsi alas, jolloin lataaja päästää kranaatin ja
 tukee heitintä molemmin käsin. Koordinaattimenetelmässä johtaja pysyy polvillaan, suorasuuntauksessa hän nousee sarjan
 jälkeen tähystämään. Merkki annetaan sarjan ensimmäiselle
 laukaukselle (loput ammutaan niin nopeasti kuin ehditään) ja iskussa myös viimeiselle yhteislaukaukselle.
@@ -210,7 +235,7 @@ kuten muissakin koordinaattimenetelmän tehtävissä, ja joukkueena kaikki kolme
   suuntaajalla 64 ja 56 s). Ensin tulevat esteen koordinaatit, sitten korjaukset (TUKOM) edellisen esteen iskemistä
   seuraavaan ennakkopisteeseen. Tilanneruutu näyttää ryhmän etäisyyden ja jäljellä olevan ajan.
 - **Sekuntikello.** Vain pelaajan aika ratkaisee. Kello lähtee TJ:n ilmoituksesta ja pysähtyy laskijan komentoon
-  (suuntaajalla VALMIIseen). Laskijalla se on tason vieressä: vihreä sektori on aika, jossa este ehtii ajoissa.
+  (suuntaajalla VALMIIseen). Vihreä sektori on aika, jossa este ehtii ajoissa (ks. Sekuntikello).
 - **Laukaus.** Este on 3 kranaattia, ja se ammutaan heti, kun pelaaja on valmis: miehistö ei odota. Ajoissa valmistunut
   este osuu ryhmään. Miehistön aika on vakio, joten peli kuljettaa ryhmän sen aikana esteeseen, vaikka pelaaja olisi
   etuajassa. Lentoaika lisätään TJ:n ennakkoon.
