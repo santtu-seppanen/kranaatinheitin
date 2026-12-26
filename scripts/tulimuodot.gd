@@ -6,8 +6,8 @@ extends RefCounted
 ## pöytäkirjaan. Ampumiskomennon ja tulimuodon antaa joukkueenjohtaja, joka on harjoituksen johtaja (valvoja): heittimen
 ## johtaja ei päätä niitä itse. Muiden roolien pelissä johtaja on tietokone, eikä tätä käytetä.
 ##
-## 1–5 kranaatin sarjassa johtaja antaa jokaisen laukauksen merkit, niin nopeasti kuin ehtii. Iskussa ja esteessä hän
-## antaa vain ensimmäisen, ja loput lähtevät itsestään. Yhteislaukaustehtävän ensimmäinen laukaus tahdistetaan
+## Johtaja antaa jokaisen laukauksen merkit niin nopeasti kuin ehtii, myös esteessä (ensimmäisen kellon mukaan). Vain
+## iskussa hän antaa pelkästään ensimmäisen, ja loput lähtevät itsestään. Yhteislaukaustehtävän ensimmäinen laukaus tahdistetaan
 ## joukkueenjohtajan komentoon: hän komentaa HUOMIO, heittimet toistavat, ja TULTA tulee vasta, kun kaikki (pelaajan oma
 ## mukaan lukien) ovat huutaneet.
 
@@ -191,13 +191,13 @@ func paina() -> void:
 			_jatka()
 
 
-## Sarjan seuraava laukaus merkin jälkeen: 1–5 kranaatin sarjassa jokainen odottaa johtajaa, iskussa ja esteessä loput
+## Sarjan seuraava laukaus merkin jälkeen: 1–5 kranaatin sarjassa ja esteessä jokainen odottaa johtajaa, iskussa loput
 ## lähtevät itsestään.
 func _jatka() -> void:
 	var n: int = peli._rounds
 	var lahto: float = 0.1 + peli.VALUU + 0.2
 	var id := _id
-	if not peli.isku() and not peli.sulku():
+	if not peli.isku():
 		var ammuttu: int = peli._series.filter(func(sr: Array) -> bool: return sr[4] == peli.OMA_RYHMA).size() + 1  # juuri päästetty
 		if ammuttu < n:  # puoli sekuntia lisää: lähtö ja lentonäkymä ehtivät näkyä ennen kameran paluuta
 			peli._after(lahto + 0.5, func() -> void:

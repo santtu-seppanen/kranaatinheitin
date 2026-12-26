@@ -79,8 +79,8 @@ Suorasuuntauksessa on vain normaali.
 
 **LATAA** tulee jo tulikomennossa: heittimenjohtaja on valmiiksi LATAA-asennossa, ja kun suuntaaja on VALMIS, ryhmä vie
 kranaatin putken suulle ja pitää sen siinä TULTA-merkkiin asti. Heittimenjohtajana annat merkit **HUOMIO** ja **TULTA**,
-kumpikin Enterillä. 1–5 kranaatin sarjassa annat ne jokaiselle laukaukselle niin nopeasti kuin ehdit. Iskussa ja
-esteessä annat ne vain ensimmäiselle, ja loput lähtevät itsestään. Yhteislaukaustehtävässä vain ensimmäinen laukaus on
+kumpikin Enterillä. 1–5 kranaatin sarjassa ja esteessä annat ne jokaiselle laukaukselle niin nopeasti kuin ehdit (esteen ensimmäisen
+sekuntikellon mukaan). Iskussa annat ne vain ensimmäiselle, ja loput lähtevät itsestään. Yhteislaukaustehtävässä vain ensimmäinen laukaus on
 yhteislaukaus.
 
 **Yhteislaukaus** käskee aina joukkueen- tai harjoituksenjohtaja (vänrikki), myös kun pelaaja on laskija tai suuntaaja:
@@ -144,7 +144,7 @@ Johtaja antaa laukaisun myös kädellä, polvillaan: **LATAA** oikea käsi sivul
 ja miehistö valmis (siihen asti lataaja pitää kranaattia molemmin käsin, ja vasta nyt vasen käsi laskeutuu tuelle), ja **TULTA** käsi alas, jolloin lataaja päästää kranaatin ja
 tukee heitintä molemmin käsin. Koordinaattimenetelmässä johtaja pysyy polvillaan, suorasuuntauksessa hän nousee sarjan
 jälkeen tähystämään. Merkki annetaan 1–5 kranaatin
-sarjassa jokaiselle laukaukselle, iskussa ja esteessä vain ensimmäiselle (ks. Heittimenjohtajan merkit).
+sarjassa ja esteessä jokaiselle laukaukselle, iskussa vain ensimmäiselle (ks. Heittimenjohtajan merkit).
 
 ### Tulikomentopöytäkirja (johtaja)
 
@@ -235,7 +235,7 @@ kuten muissakin koordinaattimenetelmän tehtävissä, ja joukkueena kaikki kolme
   seuraavaan ennakkopisteeseen. Tilanneruutu näyttää ryhmän etäisyyden ja jäljellä olevan ajan.
 - **Sekuntikello.** Vain pelaajan aika ratkaisee. Kello lähtee TJ:n ilmoituksesta ja pysähtyy laskijan komentoon
   (suuntaajalla VALMIIseen). Vihreä sektori on aika, jossa este ehtii ajoissa (ks. Sekuntikello).
-- **Laukaus.** Este on 3 kranaattia, ja se ammutaan heti, kun pelaaja on valmis: miehistö ei odota. Ajoissa valmistunut
+- **Laukaus.** Este on 3 kranaattia, ja se ammutaan heti, kun pelaaja on valmis: miehistö ei odota. Heittimenjohtajana komennat myös toisen ja kolmannen laukauksen itse, ja ryhmä etenee sillä välin. Ajoissa valmistunut
   este osuu ryhmään. Miehistön aika on vakio, joten peli kuljettaa ryhmän sen aikana esteeseen, vaikka pelaaja olisi
   etuajassa. Lentoaika lisätään TJ:n ennakkoon.
 - **Myöhästyminen.** Myöhästynyt este ammutaan silti, ja se putoaa myöhästymisen verran ryhmän taakse. TJ korjaa
