@@ -121,6 +121,23 @@ Mittaus `--mittaa`-tilassa: asennonlaskenta 1,22 → noin 1,0 ms/ruutu.
 
 Mittaluvut ovat Apple M4 Pro, 1280 × 720, ikkunatila: noin 300 ruutua sekunnissa (3,4 ms/ruutu).
 
+## Juoksu ja korkea polviasento
+
+Asemaanajon juoksu ja panostajan polviasento lasketaan luustolle (`scripts/juoksu.gd`, `character.gd liiku`), ei
+animaatiopaketista. `Jog_Fwd` on loikkaa, ja hitaampaan vauhtiin hidastettuna se näytti hidastetulta. Mitat 3,2 m/s vauhdissa:
+
+| | Jog_Fwd | juoksu.gd |
+|---|---|---|
+| etukeno | 27–36° | 7° |
+| lantion pystyliike | 25 cm | 8 cm |
+| askeltiheys | 94/min | 167/min |
+| olkavarsi | 80° taakse, ei eteen | 44° taakse, 22° eteen |
+| kyynärpää | 77–92° | 81–107° |
+
+Tukijalka kulkee taaksepäin hahmon vauhdilla, joten se ei liu'u; vauhdin kasvaessa pitenee askel, ei juuri tahti. Lähtökohtana
+ovat juoksun yleiset mitat (etukeno 5–10°, kyynärpää noin 90°, 160–180 askelta minuutissa, tukivaihe alle 40 %).
+Valikon taustalla miehistö on jo heittimellä, joten asemaanajo irrottaa aluksi kaikkien kädet ja selän (`aloita`).
+
 ## Lataus
 
 Käynnistyksen rakennusvaiheet saa näkyviin diagnostiikka-ajossa (`LATAUS`-rivit, esim. `godot ./ -- --mittaa=1`).

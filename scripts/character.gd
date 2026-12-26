@@ -9,6 +9,7 @@ const DEFAULT_MUSCLE := -0.85  # pohjamalli on superhero: tavallisilla ihmisill�
 const Lukko := preload("res://scripts/lukko.gd")
 const Mpfb := preload("res://scripts/mpfb_rig.gd")
 const Nivelet := preload("res://scripts/nivelet.gd")
+const Juoksu := preload("res://scripts/juoksu.gd")
 const Lapimenot := preload("res://scripts/lapimenot.gd")
 const ClothFit := preload("res://scripts/cloth_fit.gd")
 const MPFB_HAIR_SHADER := "res://shaders/mpfb_hair.gdshader"
@@ -235,6 +236,37 @@ func _lift_sole(anim_name: String) -> void:
 		if pre != "" and anim_name.begins_with(pre):
 			lift = _sole[pre]
 	model.position.y = lift * _scale
+
+
+## Laskettu asento animaation päälle (juoksu.gd): hölkkä vauhdilla v (m/s, 0 = ei juokse) tai korkea polviasento. Kutsu
+## joka ruutu; paino liukuu, joten vaihto kävelyyn tai seisomaan on pehmeä. heti = ilman liukua.
+var _juoksu_v := 0.0
+var _juoksu_vaihe := 0.0
+var _juoksu_w := 0.0
+var _juoksee := false
+var _polvi := false
+var _polvi_w := 0.0
+
+
+func liiku(v: float, polvi := false, heti := false) -> void:
+	_juoksee = v > 0.0
+	if _juoksee:
+		_juoksu_v = v
+	_polvi = polvi
+	if heti:
+		_juoksu_w = 1.0 if _juoksee else 0.0
+		_polvi_w = 1.0 if _polvi else 0.0
+
+
+func _laskettu_asento(delta: float) -> void:
+	_juoksu_w = move_toward(_juoksu_w, 1.0 if _juoksee else 0.0, delta / 0.22)
+	_polvi_w = move_toward(_polvi_w, 1.0 if _polvi else 0.0, delta / 0.5)
+	if _juoksu_w > 0.0:
+		_juoksu_vaihe = fposmod(_juoksu_vaihe + delta * Juoksu.tahti(_juoksu_v), 1.0)
+		if _polvi_w < 1.0:
+			Juoksu.juokse(self, _juoksu_vaihe, _juoksu_v, smoothstep(0.0, 1.0, _juoksu_w))
+	if _polvi_w > 0.0:
+		Juoksu.polvistu(self, smoothstep(0.0, 1.0, _polvi_w))
 
 
 func current() -> String:
@@ -515,7 +547,8 @@ func _process(delta: float) -> void:
 	_lepo(delta)
 	# Pysähtynyt lepoasento ilman IK:ta ja ohituksia: asento ei muutu, joten sitä ei lasketa uudelleen (läpimenot ja
 	# nivelrajat ovat asennon kallein osa). Ensimmäinen pysähtynyt ruutu lasketaan vielä.
-	var pysahtynyt := _current in LEPO and anim.speed_scale == 0.0 and _ik.is_empty() and _overrides.is_empty()
+	var pysahtynyt := _current in LEPO and anim.speed_scale == 0.0 and _ik.is_empty() and _overrides.is_empty() \
+		and not _juoksee and _juoksu_w == 0.0 and not _polvi and _polvi_w == 0.0
 	if pysahtynyt and _pysahtynyt_laskettu:
 		return
 	_pysahtynyt_laskettu = pysahtynyt
@@ -542,6 +575,7 @@ func _update_pose(delta: float) -> void:
 			skeleton.set_bone_pose_position(bj, skeleton.get_bone_rest(bj).origin)
 			skeleton.set_bone_pose_scale(bj, Vector3.ONE)
 	anim.advance(delta)
+	_laskettu_asento(delta)
 	var to_skel := (model.transform * skeleton.transform).basis.inverse()
 	for bone in _overrides:
 		var o: Array = _overrides[bone]

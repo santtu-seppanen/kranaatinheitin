@@ -1,25 +1,23 @@
 extends Node
 ## Asemaanajo pelin alussa: harjoituksen johtaja käskee ryhmän asemaan. Alkuvalikossa poterossa ei ole ketään.
-## 1) Heittimen johtaja ja panostaja juoksevat poteroon. Johtaja osoittaa vastimen paikan, ja panostaja jää
-##    näyttämään sitä: kenkä vastimen kohdalla ja rintama perussuuntaan (-Z), kunnes vastin tuodaan.
+## 1) Heittimen johtaja ja panostaja juoksevat poteroon. Johtaja osoittaa vastimen paikan, ja panostaja asettuu
+##    sen kohdalle korkeaan polviasentoon rintama perussuuntaan (-Z) ja väistyy, kun apusuuntaaja tuo vastimen.
 ##    2) Koordinaattimenetelmässä johtaja lähtee viemään kiinnityspisteseivästä etumaastoon: hän siirtyy
 ##    seiväs kädessä sivuttain kohdalle ja iskee sen maahan. Suorasuuntauksessa kiinnityspistettä ei ole, ja hän siirtyy
 ##    paikalleen. 3) Apusuuntaaja tuo vastimen panostajan osoittamaan kohtaan, 4) suuntaaja tuen ja antaa sen
 ##    apusuuntaajalle, 5) lataaja putken vastimeen ja tukeen. Laatta ja apukeppi tulevat näkyviin vasta tulitehtävän
 ##    alkaessa (peli: _start_target), suuntain ensimmäisessä suuntauksessa.
 ##
-## Hahmot kulkevat pehmeitä käyriä pitkin: reitin pisteiden välinen vauhti on annettu, ja animaatio (kävely, juoksu) ja sen
-## nopeus valitaan todellisesta vauhdista, etteivät jalat liu'u.
+## Hahmot kulkevat pehmeitä käyriä pitkin: reitin pisteiden välinen vauhti on annettu, ja kävely tai juoksu (juoksu.gd) ja sen
+## tahti valitaan todellisesta vauhdista, etteivät jalat liu'u.
 
-const B := preload("res://scripts/build.gd")
 const Pose := preload("res://scripts/pose.gd")
 const Sormimitta := preload("res://scripts/sormimitta.gd")
 
 const KESTO_SUORA := 21.4
 const KESTO_KOORD := 27.6
 const TEMPO := 1.25  # koko asemaanajon nopeus: taulukoiden ajat ja vauhdit kerrotaan tällä
-const KAVELY := 1.0  # animaatioiden omat etenemisnopeudet (m/s), mitattu jalan liikkeestä
-const JUOKSU := 4.4
+const KAVELY := 1.0  # kävelyanimaation oma etenemisnopeus (m/s), mitattu jalan liikkeestä
 const JUOKSUUN := 1.9  # tätä nopeammin (m/s) juostaan
 const KAANTO := 7.0  # hahmon kääntyminen (1/s)
 const SIVUUN := 1.8  # johtaja tulee seipään kanssa ensin näin paljon sivuun (m) ja siirtyy siitä sivuttain kohdalle
@@ -31,13 +29,14 @@ const SEIVAS_SIVULLA := Vector3(-0.34, 0, -0.2)  # juostessa seiväs on vasemmas
 const SEIVAS_Z := -0.07  # seipään akseli laatan avaruudessa (peli: _build_laatta)
 const APU := "apusuuntaaja"
 const PANOSTAJA := "ammusmies"
-const KENKA := Vector3(0.24, 0, 0.18)  # panostajan paikka, kun hänen vasen kenkänsä (edessä) on vastimen keskikohdassa
+const KOHTA := Vector3(0, 0, 0.12)  # panostaja polvillaan: vastimen keskikohta on etujalan ja maassa olevan polven välissä
+const POLVI := [3.75, 7.1]  # panostaja polvistuu juoksun päättyessä ja nousee väistyäkseen
 ## Reitit: rooli -> [[lähtöaika, [paikka, [vauhti (m/s), paikka], ...]], ...]. Ennen lähtöä hahmo odottaa poteron takana.
 ## Johtajan jatko lasketaan menetelmän mukaan (_johtajan_reitit).
 const REITIT := {
 	"johtaja": [[0.3, [Vector3(-0.55, 0, 6.6), [2.7, Vector3(-0.35, 0, 3.4)], [2.3, Vector3(-0.78, 0, 0.72)]]]],
-	PANOSTAJA: [[0.7, [Vector3(0.5, 0, 7.5), [2.6, Vector3(0.35, 0, 3.6)], [2.1, KENKA]]],
-		[7.5, [KENKA, [1.3, Vector3(0.62, 0, 0.3)], [1.2, Vector3(0.78, 0, 1.05)]]]],
+	PANOSTAJA: [[0.7, [Vector3(0.5, 0, 7.5), [2.8, Vector3(0.3, 0, 3.6)], [2.7, KOHTA]]],
+		[7.4, [KOHTA, [1.2, Vector3(0.62, 0, 0.4)], [1.2, Vector3(0.78, 0, 1.05)]]]],
 	APU: [[4.9, [Vector3(0.1, 0, 7.2), [2.4, Vector3(0.05, 0, 3.4)], [1.6, Vector3(0.02, 0, 1.7)], [1.2, Vector3(0.0, 0, 0.62)]]],
 		[11.5, [Vector3(0.0, 0, 0.62), [1.2, Vector3(0.52, 0, 0.16)], [1.3, Vector3(0.76, 0, -0.5)], [1.2, Vector3(0.48, 0, -1.02)]]],
 		[19.5, [Vector3(0.48, 0, -1.02), [1.3, Vector3(-0.05, 0, -1.45)], [1.2, Vector3(-0.46, 0, -0.84)]]]],
@@ -77,7 +76,6 @@ var _valmis := false
 var _laatta: Node3D
 var _kiinnityspiste := true  # johtaja vie seipään (ei suorasuuntauksessa)
 var _kesto := KESTO_KOORD
-var _lapio: Node3D  # panostajan kenttälapio: juostessa vasemmassa kädessä, sitten maassa hänen vieressään
 
 
 func aloita(game: Node) -> void:
@@ -95,9 +93,12 @@ func aloita(game: Node) -> void:
 	(_laatta.get_node("levy") as Node3D).visible = false  # laatta ja apukeppi vasta tulitehtävän alkaessa
 	for r: String in REITIT:
 		(peli.get("_people")[r] as Node3D).visible = true
+		# Valikon taustalla miehistö on jo heittimellä: selkä ja niska käännettyinä ja kädet kranaatissa. Kaikki irti,
+		# muuten ne jäisivät juoksuun.
+		peli.get("_people")[r].call("clear_overrides")
+		_vapauta(r, peli.get("_people")[r])
 		_reitit[r] = (REITIT[r] as Array).map(_ajoita)
 	_reitit.johtaja += _johtajan_reitit().map(_ajoita)
-	_tee_lapio()
 	var sano := func(r: String, teksti: String, kerronta: String) -> void:
 		if teksti != "":
 			peli.call("_say", r, teksti, 2.4)
@@ -107,8 +108,8 @@ func aloita(game: Node) -> void:
 	_tapahtumat = [
 		[0.3, sano.bind("johtaja", "", "Johtaja ja panostaja menevät asemaan.")],
 		[3.1, sano.bind("johtaja", "Vastin tähän!", "Johtaja osoittaa vastimen paikan panostajalle.")],
-		[4.7, sano.bind(PANOSTAJA, "Selvä, tähän!", "Panostaja näyttää paikan: kenkä vastimen kohdalla, rintama perussuuntaan.")],
-		[6.6, sano.bind(APU, "", "Apusuuntaaja tuo vastimen panostajan näyttämään paikkaan.")],
+		[4.7, sano.bind(PANOSTAJA, "Selvä, tähän!", "Panostaja polvistuu vastimen kohdalle rintama perussuuntaan.")],
+		[6.6, sano.bind(APU, "", "Apusuuntaaja tuo vastimen, ja panostaja väistyy.")],
 		[9.6, aani.bind("sot_kolahdus", -6.0, 0.8)],
 		[ISKUT[0], _iske], [ISKUT[1], _iske],
 		[11.2, sano.bind(APU, "Vastin paikallaan!", "Suuntaaja tuo tuen.")],
@@ -128,49 +129,6 @@ func aloita(game: Node) -> void:
 		]
 	_tapahtumat.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	_aseta(INF)
-
-
-const LAPIO_IRTI := [9.2, 9.9]  # panostaja laskee lapion maahan kyykistyessään
-const LAPIO_MAASSA := Vector3(0.95, 0.035, 1.5)
-
-
-## Kenttälapio: puuvarsi ja kahva, teräslapa. Pituus Z-akselilla, lapa edessä (-Z), ote varren keskellä.
-func _tee_lapio() -> void:
-	_lapio = Node3D.new()
-	(_heitin.get_parent() as Node3D).add_child(_lapio)
-	var puu := Color(0.55, 0.4, 0.23)
-	var teras := Color(0.2, 0.22, 0.18)
-	var varsi := B.mesh(_lapio, B.cyl(0.016, 0.018, 0.72, 10), Vector3(0, 0, 0.02), puu)
-	varsi.rotation.x = PI / 2.0
-	var kahva := B.mesh(_lapio, B.cyl(0.015, 0.015, 0.13, 8), Vector3(0, 0, 0.38), puu)
-	kahva.rotation.z = PI / 2.0
-	var holkki := B.mesh(_lapio, B.cyl(0.02, 0.026, 0.12, 10), Vector3(0, 0, -0.36), teras)
-	holkki.rotation.x = PI / 2.0
-	B.mesh(_lapio, B.boxm(Vector3(0.19, 0.012, 0.2)), Vector3(0, 0, -0.5), teras)
-	var karki := B.mesh(_lapio, B.boxm(Vector3(0.134, 0.012, 0.134)), Vector3(0, 0, -0.6), teras)
-	karki.rotation.y = PI / 4.0
-	B.merge(_lapio)
-
-
-## Lapio panostajan vasemmassa kädessä (seuraa juoksun käsiä), sitten maahan laskettuna.
-func _aseta_lapio(ch: Node3D) -> void:
-	var maassa := Transform3D(Basis(Vector3.UP, PI / 2.0 + 0.15), LAPIO_MAASSA)
-	var k := smoothstep(float(LAPIO_IRTI[0]), float(LAPIO_IRTI[1]), t)
-	var oli: bool = _lepo.get("lapio", false)
-	if k >= 1.0:
-		_lapio.transform = maassa
-		if oli:
-			_lepo["lapio"] = false
-			ch.call("clear_grip", "_l")
-		return
-	if not oli:
-		_lepo["lapio"] = true
-		Sormimitta.sormet(ch, 0, "_l")
-	# Varsi vaakatasossa menosuuntaan, lapa hieman alaspäin; kohta kämmenessä.
-	var ote: Vector3 = ch.to_global((ch.call("bone_position", "hand_l") as Vector3)
-		+ ((ch.call("bone_position", "hand_l") as Vector3) - (ch.call("bone_position", "lowerarm_l") as Vector3)).normalized() * 0.075)
-	var kadessa := Transform3D(ch.global_basis.orthonormalized() * Basis(Vector3.RIGHT, -0.25), ote)
-	_lapio.global_transform = kadessa.interpolate_with((_heitin.get_parent() as Node3D).global_transform * maassa, k)
 
 
 ## Johtajan jatko vastimen paikan osoittamisesta: etumaastoon seipään kohdalle ja takaisin, tai suoraan paikalleen.
@@ -295,8 +253,14 @@ func _aseta_hahmo(r: String, delta: float) -> void:
 		if t >= float((_reitit[r][-1][0] as Array)[-1]) - 0.3:
 			tavoite = peli.SPOTS[r][1]
 	ch.rotation.y = tavoite if delta == INF else lerp_angle(ch.rotation.y, tavoite, 1.0 - exp(-KAANTO * delta))
-	if v > JUOKSUUN:
-		ch.call("play", "Jog_Fwd", 0.2, clampf(v / JUOKSU, 0.55, 1.2))
+	var polvi: bool = r == PANOSTAJA and t >= float(POLVI[0]) and t < float(POLVI[1])
+	# Panostaja juoksee paikalleen asti ja polvistuu suoraan juoksusta; muut kävelevät viimeiset askeleet.
+	var juoksee := v > (0.7 if r == PANOSTAJA and t < float(POLVI[0]) else JUOKSUUN)
+	ch.call("liiku", v if juoksee else 0.0, polvi, delta == INF)
+	if juoksee:
+		ch.call("play", "Jog_Fwd", 0.2)  # vain sormet (kevyt nyrkki): muun asennon laskee juoksu.gd
+	elif polvi:
+		ch.call("play", "Idle", 0.2)
 	elif v > 0.2:
 		ch.call("play", "Walk", 0.2, clampf(v / KAVELY, 0.5, 1.9))
 	elif not (r == APU and t >= ISKUT[0] and t < 11.4):  # lyönnit saavat soida rauhassa
@@ -357,7 +321,6 @@ func kadet() -> void:
 	if seivas_kasissa:
 		var seivas := _laatta.get_node("seivas") as Node3D
 		nyt["johtaja"] = [seivas.to_global(Vector3(0, 0.88, SEIVAS_Z)), (people.johtaja as Node3D).global_basis.x.normalized() * 0.05]
-	_aseta_lapio(people[PANOSTAJA])
 	for r: String in REITIT:
 		var ch: Node3D = people[r]
 		if nyt.has(r):
@@ -464,7 +427,7 @@ func valmis() -> void:
 	var people: Dictionary = peli.get("_people")
 	for r: String in REITIT:
 		_vapauta(r, people[r])
-	_aseta_lapio(people[PANOSTAJA])
+		people[r].call("liiku", 0.0, false, true)
 	peli.call("_set_cam", "wide")
 	_valmis = true
 
