@@ -153,20 +153,28 @@ func _k_maisema() -> void:
 
 
 func _k_asema() -> void:
-	await aloita("johtaja", "suora")
-	aja_kamera("juoksu", Vector3(1.0, 0.45, -1.7), Vector3(0.1, 0.95, 3.5), 50, Vector3(0.9, 0.5, -1.9), Vector3(0.1, 0.8, 2.0), 46, 3.2)
-	await odota(3.2)
-	aja_kamera("vastin", Vector3(1.9, 0.55, -1.0), Vector3(0, 0.35, 0.2), 42, Vector3(1.7, 0.5, -1.1), Vector3(0, 0.35, 0.2), 38, 2.2)
-	await odota(2.2)
-	aja_kamera("tuki", Vector3(-3.0, 1.0, -3.0), Vector3(-0.2, 0.7, 0.2), 46, Vector3(-2.4, 0.9, -3.0), Vector3(0, 0.6, -0.3), 42, 3.0)
-	await odota(3.0)
-	aja_kamera("putki", Vector3(2.6, 1.3, 2.4), Vector3(0.1, 0.7, 0.0), 46, Vector3(2.5, 0.9, 1.6), Vector3(0.1, 0.7, -0.2), 40, 3.5)
-	await odota(3.4)
+	await aloita("johtaja", "koord")
+	aja_kamera("juoksu", Vector3(1.0, 0.45, -1.7), Vector3(0.1, 0.95, 3.5), 50, Vector3(0.9, 0.5, -1.9), Vector3(0.1, 0.8, 2.0), 46, 3.0)
+	await _asemaan(3.0)
+	aja_kamera("osoitus", Vector3(2.4, 1.6, -2.4), Vector3(0, 0.75, 0.6), 44, Vector3(2.2, 1.5, -2.3), Vector3(0, 0.7, 0.5), 40, 2.8)
+	await _asemaan(8.4)
+	aja_kamera("vastin", Vector3(1.9, 0.55, -1.0), Vector3(0, 0.35, 0.2), 42, Vector3(1.7, 0.5, -1.1), Vector3(0, 0.35, 0.2), 38, 2.4)
+	await _asemaan(13.0)
+	aja_kamera("tuki", Vector3(-3.0, 1.0, -3.0), Vector3(-0.2, 0.7, 0.2), 46, Vector3(-2.4, 0.9, -3.0), Vector3(0, 0.6, -0.3), 42, 2.2)
+	await _asemaan(15.3)
+	aja_kamera("putki", Vector3(2.6, 1.3, 2.4), Vector3(0.1, 0.7, 0.0), 46, Vector3(2.5, 0.9, 1.6), Vector3(0.1, 0.7, -0.2), 40, 2.2)
+	await _asemaan(17.5)
 	var l: Vector3 = peli._laatta.global_position
-	aja_kamera("seivas", l + Vector3(2.3, 1.2, 1.5), l + Vector3(0, 0.95, 0.15), 46, l + Vector3(2.0, 1.1, 1.5), l + Vector3(0, 0.95, 0.15), 42, 2.6)
-	await odota(2.4)
+	aja_kamera("seivas", l + Vector3(2.3, 1.2, 1.5), l + Vector3(0, 0.95, 0.15), 46, l + Vector3(2.0, 1.1, 1.5), l + Vector3(0, 0.95, 0.15), 42, 2.0)
+	await _asemaan(23.5)
 	aja_kamera("valmis", Vector3(3.4, 1.9, 3.6), Vector3(-0.3, 0.9, -0.8), 46, Vector3(2.6, 1.7, 3.8), Vector3(-0.3, 1.0, -0.8), 42, 4.0)
 	await odota(4.0)
+
+
+## Odottaa asemaanajon hetkeen u (asemaanajo.gd).
+func _asemaan(u: float) -> void:
+	while is_instance_valid(peli._asema) and peli._asema.kaynnissa() and peli._asema.t < u:
+		await get_tree().process_frame
 
 
 ## Neula liukuu kohteeseen 10 m:n ruuduittain kuten pelaajan askeltamana.

@@ -7781,9 +7781,10 @@ func _draw_bubble(r: String, text: String, s: Vector2, k: float) -> void:
 	var w := 0.0
 	for l in lines:
 		w = maxf(w, font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+	var who := _speaker(r)
+	w = maxf(w, font.get_string_size(who, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * k)).x)
 	var bw := w + 28 * k
 	var bh := lines.size() * fs * 1.3 + 30 * k
-	var who := _speaker(r)
 	var rr := Rect2(tip.x - bw * 0.5, tip.y - bh - 10 * k, bw, bh)
 	var right_edge := s.x
 	tip.x = minf(tip.x, right_edge - 20 * k)

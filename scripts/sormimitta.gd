@@ -52,7 +52,7 @@ func nayta(tapa: int, cam: Transform3D, delta: float) -> void:
 	_t += delta
 	if tapa != _tapa:
 		_tapa = tapa
-		_sormet(tapa)
+		sormet(_hahmo, SUORIA[tapa])
 	global_transform = cam
 	var silma: Vector3 = _hahmo.bone_position("Head") + SILMA
 	_hahmo.position = SIIRTO - silma
@@ -69,21 +69,20 @@ func piilota() -> void:
 	_tapa = 0
 
 
-## Mitan ulkopuoliset sormet koukkuun. Peukalo on kämmenen päällä.
-func _sormet(tapa: int) -> void:
-	var kehykset := Nivelet.frames(_hahmo)
+## Oikean käden ote: suoria sormea etusormesta alkaen suorina, muut koukussa ja peukalo kämmenen päällä. Kaksi tai useampi
+## suora sormi tuodaan yhteen (lepoasennossa ne harottavat). Myös osoittava käsi (asemaanajo.gd).
+static func sormet(ch: Node3D, suoria: int) -> void:
+	var kehykset := Nivelet.frames(ch)
 	var kierrot := {}
 	for s in SORMET.size():
 		for k: String in KOUKKU:
-			var i: int = _hahmo.skeleton.find_bone("%s_%s_r" % [SORMET[s], k])
-			var suora: bool = s < SUORIA[tapa]
-			# Lepoasennossa sormet harottavat: mittaan kuuluvat sormet yhteen.
-			var sivulle: float = HAROTUS[s] if suora and k == "01" and tapa == 2 else 0.0
-			kierrot[i] = _kierto(kehykset[i], 0.0 if suora else KOUKKU[k], sivulle)
+			var i: int = ch.skeleton.find_bone("%s_%s_r" % [SORMET[s], k])
+			var sivulle: float = HAROTUS[s] if s < suoria and suoria > 1 and k == "01" else 0.0
+			kierrot[i] = _kierto(kehykset[i], 0.0 if s < suoria else KOUKKU[k], sivulle)
 	for k in 2:
-		var i: int = _hahmo.skeleton.find_bone("thumb_0%d_r" % (k + 2))
+		var i: int = ch.skeleton.find_bone("thumb_0%d_r" % (k + 2))
 		kierrot[i] = _kierto(kehykset[i], PEUKALO[k], 0.0)
-	_hahmo.set_grip("_r", kierrot)
+	ch.set_grip("_r", kierrot)
 
 
 const PEUKALO := [35.0, 45.0]  # nivelten 02 ja 03 koukistus
@@ -91,6 +90,6 @@ const HAROTUS := [10.0, 0.0, -5.0]  # etu-, keski- ja nimetön kiinni toisiinsa
 
 
 ## Luun paikallinen kierto: koukistus ja sivutaivutus (astetta) lepoasennosta.
-func _kierto(kehys: Dictionary, koukku: float, sivulle: float) -> Quaternion:
+static func _kierto(kehys: Dictionary, koukku: float, sivulle: float) -> Quaternion:
 	var y0: Vector3 = kehys.y0
 	return Quaternion(kehys.f0, deg_to_rad(sivulle)) * Quaternion(y0.cross(kehys.f0).normalized(), deg_to_rad(koukku)) * (kehys.r0 as Quaternion)

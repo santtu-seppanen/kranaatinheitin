@@ -8,13 +8,14 @@
    koordinaattimenetelmä tai koordinaattimenetelmä joukkueena ja lopuksi heittimenjohtaja, suuntaaja tai (koordinaattimenetelmässä) laskija.
    Valinta tehdään ←/→ ja vahvistetaan Enterillä, tai napautetaan (klikataan) korttia. Muut roolit hoitaa NPC-miehistö, joka toistaa komennot oikein:
    harjoituksen virheet tulevat pelaajan omista komennoista ja suuntauksesta.
-3. **Asemaanajo.** Alkuvalikossa tuliasema on tyhjä, ja ryhmä juoksee sinne vasta, kun harjoituksen johtaja käskee
-   asemaan. Koordinaattimenetelmässä heittimen johtaja vie pelkän puna-valkoraidallisen kiinnityspisteseipään etumaastoon, siirtyy seiväs kädessä sivuttain oikeaan
-   kohtaan ja iskee sen maahan. Samalla apusuuntaaja tuo vastimen ja lyö sen paikalleen, suuntaaja tuo
-   tuen, asettaa sen ja antaa apusuuntaajalle, ja lataaja tuo putken, joka asetetaan vastimeen ja kiinnitetään
-   tukeen. Lopuksi johtaja tulee poteroon ja kuplat tasataan. Kiinnityspisteen laatta ja apukeppi tulevat näkyviin
-   tulitehtävän alkaessa ja suuntain ensimmäisessä suuntauksessa. Kestää noin 17 s; Enter ohittaa
-   (`scripts/asemaanajo.gd`).
+3. **Asemaanajo** (`scripts/asemaanajo.gd`). Alkuvalikossa tuliasema on tyhjä. Kun harjoituksen johtaja käskee asemaan,
+   heittimen johtaja ja panostaja juoksevat ensin: johtaja osoittaa vastimen paikan, ja panostaja kyykistyy
+   osoittamaan sitä. Koordinaattimenetelmässä johtaja lähtee sitten viemään puna-valkoista kiinnityspisteseivästä
+   etumaastoon, siirtyy sivuttain kohdalle ja iskee sen maahan; suorasuuntauksessa hän siirtyy paikalleen. Apusuuntaaja
+   tuo vastimen panostajan osoittamaan kohtaan ja lyö sen paikalleen, suuntaaja tuo tuen ja antaa sen apusuuntaajalle, ja
+   lataaja tuo putken vastimeen ja tukeen. Laatta ja apukeppi (vain koordinaattimenetelmä) tulevat näkyviin
+   tulitehtävän alkaessa ja suuntain ensimmäisessä suuntauksessa. Kestää 21 s, koordinaattimenetelmässä 28 s; Enter
+   ohittaa.
 4. **Kolme tulitehtävää:** haarukointi puupinon luona, toinen suunta tynnyreillä ja kiireellinen tehtävä
    pressutaululla. Jokaisen sarjan jälkeen nähdään osumat maalissa ja kaatuneet hahmomaalit.
    Suorasuuntauksessa aloitetaan aina peruslukemista (ks. Suorasuuntauksen aloitus). Koordinaattimenetelmässä kartta-arvio

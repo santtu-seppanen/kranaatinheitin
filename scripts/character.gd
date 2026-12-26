@@ -189,8 +189,10 @@ var _pysahtynyt_laskettu := false
 func _lepo(delta: float) -> void:
 	if not _current in LEPO:
 		return
+	var ennen := _lepo_t
 	_lepo_t += delta
-	if _lepo_t < 0.6:  # siirtymä edellisestä animaatiosta loppuun
+	# Siirtymä edellisestä animaatiosta loppuun. Piilosta tuleva hahmo saa kertyneen ajan kerralla: sekin ruutu ajetaan.
+	if ennen < 0.6:
 		return
 	if _lepo_liike > 0.0:
 		_lepo_liike -= delta
@@ -748,7 +750,7 @@ static func _arc(from: Vector3, to: Vector3) -> Quaternion:
 
 
 ## Pelin käyttämät UAL-animaatiot (kranaatinheitin_game.gd): muut jätetään sovittamatta.
-const KAYTOSSA := ["Idle", "Crouch_Idle", "Interact", "Idle_Talking", "Fixing_Kneeling", "Hit_Head", "Jog_Fwd"]
+const KAYTOSSA := ["Idle", "Crouch_Idle", "Interact", "Idle_Talking", "Fixing_Kneeling", "Hit_Head", "Jog_Fwd", "Walk"]
 
 
 static func _library() -> AnimationLibrary:
