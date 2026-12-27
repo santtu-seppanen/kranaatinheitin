@@ -12,6 +12,7 @@ Kirjoittaa assets/sounds/-kansioon:
 
 Sotilaalliset käyttöliittymä- ja tunnelmaäänet:
 - sot_naksu_0..2.wav: metallinen napsahdus (valinta, Enter).
+- sot_kolahdus_0..1.wav: kranaatti kolahtaa käteen / laatikkoon.
 - sot_pilli.wav: sotilaan pilli (rike, huuti).
 - sot_radio_0..1.wav: radion rasahdus ja kohina (tulenjohdon ilmoitus).
 - sot_virveli.wav: virvelirummun pärinä, bassorumpu ja symbaali (mitali, hyvä tulos).
@@ -196,6 +197,16 @@ def naksu(rng):
     return x
 
 
+def kolahdus(rng):
+    """Raskas metallinen kolahdus: matala sointi ja tylppä isku."""
+    n = int(0.35 * SR)
+    x = hiljaisuus(0.35)
+    lisaa(x, [v * e for v, e in zip(alipaasto(kohina(n, rng), 1200), verho(n, 0.001, 0.02))], 0.0, 1.0)
+    for f, taso in ((rng.uniform(210, 240), 0.5), (rng.uniform(560, 620), 0.25), (rng.uniform(1300, 1450), 0.1)):
+        lisaa(x, pyyhkaisy(n, f, f, 1.0, 0.07), 0.0, taso)
+    return x
+
+
 def pilli(rng):
     """Sotilaan pilli: kirkas vihellys, jossa herne pärisee (taajuusmodulaatio ~30 Hz)."""
     kesto = 0.75
@@ -273,6 +284,7 @@ def sotilasaanet():
     for i in range(3):
         kirjoita("sot_naksu_%d.wav" % i, naksu(random.Random(5000 + i)))
     for i in range(2):
+        kirjoita("sot_kolahdus_%d.wav" % i, kolahdus(random.Random(5100 + i)))
         kirjoita("sot_radio_%d.wav" % i, radio(random.Random(5200 + i)))
     kirjoita("sot_pilli.wav", pilli(random.Random(5300)))
     kirjoita("sot_virveli.wav", virveli(random.Random(5400)))

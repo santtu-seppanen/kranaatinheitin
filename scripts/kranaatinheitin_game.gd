@@ -2826,7 +2826,7 @@ func _siirra_jalkoja(delta: float) -> void:
 		var kohde := _lay_to.x if _laying else tube_s
 		if not _jalat_siirtyy and absf(kohde - _jalat_s) > JALKA_VARA:
 			_jalat_siirtyy = true
-			Sfx.play("rattle", -10.0, 1.0)
+			Sfx.play("rattle", -12.0, 1.1)
 		if _jalat_siirtyy and _jalkaote >= 1.0:
 			_jalat_s = lerpf(_jalat_s, tube_s, 1.0 - exp(-8.0 * delta))
 			if absf(kohde - _jalat_s) < 6.0:
@@ -3524,7 +3524,7 @@ func _pystytys_valmis() -> void:
 	if phase != "pystytys":
 		return
 	tilt = 0.0
-	Sfx.play("rattle", -7.0, 1.0)
+	Sfx.play("rattle", -8.0, 1.4)
 	_start_target()
 
 
@@ -5040,7 +5040,7 @@ func turn_screws(ds: float, de: float, dt: float) -> void:
 	tilt = clampf(tilt + dt + ds * _tilt_k, -12.0, 12.0)  # sivun kääntö heittää heitintä sivulle: kuplaan satunnainen kallistus
 	_crank_a += Vector2(ds, de) * (TAU / CRANK_MIL)
 	if (absf(ds) + absf(de) + absf(dt)) > 0.0 and fmod(_t, 0.18) < get_process_delta_time():
-		Sfx.play("rattle", -14.0, 1.2)
+		Sfx.play("rattle", -16.0, 1.6)
 
 
 ## VALMIS (suuntaaja-rooli): virhe piiruina ja kuplat -> pisteet; liian aikainen = hajonta (ei rike). Suunta

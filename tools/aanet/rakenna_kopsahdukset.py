@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kopsahdukset CC0-äänityksistä: raskas metalli ja puu toisiaan vasten sekä tynnyrin kumea kumahdus.
+"""Maalialueen äänet CC0-äänityksistä: tynnyrin kumea kumahdus ja katkeava puu.
 
 Ajo: python3 -I tools/aanet/rakenna_kopsahdukset.py <kansio>    (tarvitsee ffmpegin)
 Kansiossa on puretut https://opengameart.org/content/100-cc0-metal-and-wood-sfx (wm/) ja
@@ -60,13 +60,6 @@ def kirjoita(nimi, x):
 
 def main():
     k = sys.argv[1]
-    # Raskas metalli puuta vasten (kranaatti laatikosta, vastin, putki).
-    for i, (metalli, puu) in enumerate((("wm/metal_slam_01", "br/bfh1_wood_hit_02"), ("br/bfh1_metal_hit_05", "br/bfh1_wood_hit_01"))):
-        kirjoita("sot_kolahdus_%d.wav" % i, sekoita((lue(k, metalli, 0.7, 2200), 0.0, 0.7), (lue(k, puu, 0.85), 0.0, 1.0)))
-    # Lyhyet kolkkeet (jalkojen siirto, suuntausruuvit).
-    for i, (puu, metalli) in enumerate((("br/bfh1_wood_hit_01", "wm/metal_slam_01"), ("wm/wood_hit_08", "br/bfh1_metal_hit_05"),
-                                        ("br/bfh1_wood_hit_03", "br/bfh1_metal_hit_02"))):
-        kirjoita("rattle_%d.wav" % i, sekoita((lue(k, puu), 0.0, 1.0), (lue(k, metalli, 0.75, 1600), 0.004, 0.4)))
     # Tynnyrin kumahdukset (sirpaleet panssariin, pirstoutuvat kappaleet).
     for i, (isku, s) in enumerate((("wm/metal_slam_01", 1.0), ("br/bfh1_hit_07", 1.12), ("br/bfh1_hit_02", 0.9))):
         kirjoita("rattle_hard_%d.wav" % i, sekoita((lue(k, isku, 0.65, 1500), 0.0, 0.8), (lue(k, "br/bfh1_wood_hit_02", 0.8), 0.0, 0.4),

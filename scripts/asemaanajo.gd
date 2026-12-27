@@ -116,7 +116,7 @@ func aloita(game: Node) -> void:
 		[15.1, aani.bind("rattle", -6.0, 1.0)],
 		[15.3, sano.bind("suuntaaja", "Ota tuki!", "Apusuuntaaja pitää tukea, lataaja tuo putken.")],
 		[18.5, aani.bind("sot_kolahdus", -4.0, 0.65)],
-		[18.8, aani.bind("rattle", -6.0, 1.1)],
+		[18.8, aani.bind("rattle", -6.0, 1.5)],
 		[18.9, sano.bind("lataaja", "Putki vastimessa ja tuessa!", "Putki kiinnitetään tukeen.")],
 	]
 	if _kiinnityspiste:
