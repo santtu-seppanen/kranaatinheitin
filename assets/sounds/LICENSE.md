@@ -26,14 +26,21 @@
 | fart_0–2.wav | "Gastric Distress" (LFA) – https://opengameart.org/content/gastric-distress (leikattu) |
 
 - saw_0–7.wav (pokasahan vedot) ja axe_0–5.wav (kirveen iskut pölkkyyn): CC0, leikattu pidemmistä äänitteistä.
-- krh_valuu_0–2.wav (kranaatti valuu putkeen), krh_lahto_0–2.wav (kranaatin lähtö), krh_rajahdys_0–2.wav (räjähdys läheltä) ja krh_kaukaa_0–2.wav (räjähdys
+- krh_valuu_0–2.wav (kranaatti valuu putkeen), krh_rajahdys_0–2.wav (räjähdys läheltä) ja krh_kaukaa_0–2.wav (räjähdys
   kaukaa): syntetisoitu tätä peliä varten (`tools/aanet/syntetisoi_krh.py`: paineisku, paukahdus, putken soinnahdus,
   jyrähdys ja metsän kaiku), CC0.
 - rajahdys_0–2.wav (ajoneuvon räjähdys): laskettu [Normipäivä](https://github.com/santtu-seppanen/normipaiva-vaala)-peliin
   (`tools/aanet/rakenna_rajahdys.py` siellä), sama tekijä, CC0.
-- sot_naksu, sot_tikki, sot_sarky, sot_ryske, sot_kolahdus, sot_pilli, sot_radio, sot_virveli ja sot_tappio (sotilaalliset käyttöliittymä- ja
-  tunnelmaäänet: napsahdus, rullan naksu, ikkunan rusahdus, iskemän ryske, kranaatin kolahdus, pilli, radion rasahdus, virvelirumpu, rummunlyönnit): syntetisoitu
+- sot_tikki, sot_sarky, sot_pilli, sot_radio, sot_virveli ja sot_tappio (sotilaalliset käyttöliittymä- ja
+  tunnelmaäänet: rullan naksu, ikkunan rusahdus, pilli, radion rasahdus, virvelirumpu, rummunlyönnit): syntetisoitu
   tätä peliä varten (`tools/aanet/syntetisoi_krh.py`), CC0.
+- krh_lahto_0–2.wav (kranaatin lähtö): leikattu videosta "L16 81mm mortar fired by JGSDF soldiers during Orient
+  Shield 2012, -31 Oct. 2012 a", Wikimedia Commons (public domain).
+- sot_kolahdus_0–2.wav ("75 CC0 breaking/falling/hit SFX"), sot_aisanlyonti_0–2.wav ja sot_naksu_0–1.wav ("100 CC0
+  metal and wood SFX"): CC0, opengameart.org. Kaikki neljä ryhmää: `tools/aanet/rakenna_heitin.py`.
+- sot_ryske_0–2.wav (iskemän ryske): "75 CC0 breaking/falling/hit SFX" ja "100 CC0 metal and wood SFX"
+  (https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx, .../100-cc0-metal-and-wood-sfx), CC0. Leikattu
+  (`tools/aanet/rakenna_ryske.py`).
 - breath_0–4.ogg (raskas hengitys): "Heavy breathing 2" – ezwa, Wikimedia Commons,
   https://commons.wikimedia.org/wiki/File:Heavy_breathing_2.ogg (public domain). Leikattu hengityskierroksiksi,
   verkkohurina ja kohina poistettu (`tools/aanet/rakenna_pyora_hengitys.py`).

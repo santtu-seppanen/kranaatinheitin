@@ -5,17 +5,12 @@
 
 Kirjoittaa assets/sounds/-kansioon:
 - krh_valuu_0..2.wav: kranaatti valuu putkeen ("suuih"): laskeva kahina ja metallin hankaus, ennen lähtöä.
-- krh_lahto_0..2.wav: kranaatin lähtö putkesta: matala paineisku ("tump"), lyhyt paukahdus, putken metallinen
-  soinnahdus ja metsän kaiku.
 - krh_rajahdys_0..2.wav: räjähdys läheltä: terävä pamaus, syvä jyrähdys ja pitkä vyöryvä kaiku.
 - krh_kaukaa_0..2.wav: räjähdys kaukaa (heittimen luota kuultuna): pehmeä, matala jyrähdys ilman korkeita taajuuksia.
 
 Sotilaalliset käyttöliittymä- ja tunnelmaäänet:
-- sot_naksu_0..2.wav: metallinen napsahdus (valinta, Enter).
 - sot_tikki_0..2.wav: kassakaapin rullan naksu (lukemien selaus pöytäkirjassa).
 - sot_sarky_0..2.wav: kumea rusahdus, kun ajoneuvon ikkuna hajoaa.
-- sot_ryske_0..2.wav: puun ja romun ryske iskemässä (katkeava puu, pirstoutuva maali, sirpaleet panssariin).
-- sot_kolahdus_0..1.wav: kranaatti kolahtaa käteen / laatikkoon.
 - sot_pilli.wav: sotilaan pilli (rike, huuti).
 - sot_radio_0..1.wav: radion rasahdus ja kohina (tulenjohdon ilmoitus).
 - sot_virveli.wav: virvelirummun pärinä, bassorumpu ja symbaali (mitali, hyvä tulos).
@@ -121,22 +116,6 @@ def kirjoita(nimi, x):
     print(polku, "%.2f s" % (len(x) / SR))
 
 
-def lahto(rng):
-    n = int(1.4 * SR)
-    x = hiljaisuus(1.4)
-    # Paineisku: matala "tump", taajuus putoaa nopeasti.
-    lisaa(x, pyyhkaisy(n, rng.uniform(150, 180), rng.uniform(48, 58), 0.03, 0.11), 0.0, 1.0)
-    # Paukahdus: lyhyt, kirkas kohinapurske.
-    pr = int(0.03 * SR)
-    lisaa(x, [v * e for v, e in zip(ylipaasto(kohina(pr, rng), 600), verho(pr, 0.0005, 0.006))], 0.0, 0.9)
-    # Putken soinnahdus: kaksi vaimenevaa metallista ääntä hiljaa.
-    for f, taso in ((rng.uniform(300, 340), 0.10), (rng.uniform(820, 900), 0.05)):
-        lisaa(x, pyyhkaisy(n, f, f, 1.0, 0.25), 0.004, taso)
-    # Kaasun purkautuminen: alipäästetty kohina, joka vaimenee.
-    lisaa(x, [v * e for v, e in zip(alipaasto(kohina(n, rng), 400), verho(n, 0.004, 0.12))], 0.0, 1.6)
-    return kaiku(x, [(0.32, 0.22, 500), (0.61, 0.12, 350), (0.95, 0.06, 250)], rng)
-
-
 def kaistapaasto(x, f_ala, f_yla):
     return alipaasto(ylipaasto(x, f_ala), f_yla)
 
@@ -190,16 +169,6 @@ def kaukaa(rng):
     return kaiku(x, [(0.7, 0.25, 220), (1.4, 0.12, 180)], rng)
 
 
-def naksu(rng):
-    """Kaksi metallista naksahdusta peräkkäin kuin varmistimen tai lukon napsahdus."""
-    x = hiljaisuus(0.12)
-    for alku, taso in ((0.0, 1.0), (rng.uniform(0.025, 0.035), 0.6)):
-        n = int(0.01 * SR)
-        lisaa(x, [v * e for v, e in zip(ylipaasto(kohina(n, rng), 2500), verho(n, 0.0003, 0.0015))], alku, taso)
-        lisaa(x, pyyhkaisy(int(0.05 * SR), rng.uniform(2900, 3400), rng.uniform(2700, 3000), 1.0, 0.012), alku, 0.25 * taso)
-    return x
-
-
 def tikki(rng):
     """Kassakaapin rulla: salpa putoaa hampaaseen (kuiva naksu) ja pieni jälkinapsahdus; ei jää soimaan."""
     x = hiljaisuus(0.1)
@@ -223,30 +192,6 @@ def sarky(rng):
         alku = 0.0 if i == 0 else rng.random() ** 2 * 0.3
         murska = kaistapaasto(kaistapaasto(kohina(r, rng), 250, 1400), 250, 1400)
         lisaa(x, [v * e for v, e in zip(murska, verho(r, 0.0005, 0.005))], alku, rng.uniform(1.0, 2.5) * math.exp(-alku / 0.12))
-    return x
-
-
-def ryske(rng):
-    """Iskemän pirstomat puut ja esineet: tömähdys ja harveneva rasahtelu. Pelkkää kohinaa, joten mikään ei soi."""
-    x = hiljaisuus(0.5)
-    n = int(0.12 * SR)
-    lisaa(x, [v * e for v, e in zip(alipaasto(alipaasto(kohina(n, rng), 300), 300), verho(n, 0.002, 0.04))], 0.0, 6.0)
-    r = int(0.02 * SR)
-    for i in range(22):
-        alku = 0.0 if i == 0 else rng.random() ** 1.6 * 0.35
-        sale = kaistapaasto(kohina(r, rng), 350, rng.uniform(1500, 2800))
-        lisaa(x, [v * e for v, e in zip(sale, verho(r, 0.0003, rng.uniform(0.002, 0.006)))], alku,
-              rng.uniform(0.7, 1.6) * math.exp(-alku / 0.14))
-    return x
-
-
-def kolahdus(rng):
-    """Raskas metallinen kolahdus: matala sointi ja tylppä isku."""
-    n = int(0.35 * SR)
-    x = hiljaisuus(0.35)
-    lisaa(x, [v * e for v, e in zip(alipaasto(kohina(n, rng), 1200), verho(n, 0.001, 0.02))], 0.0, 1.0)
-    for f, taso in ((rng.uniform(210, 240), 0.5), (rng.uniform(560, 620), 0.25), (rng.uniform(1300, 1450), 0.1)):
-        lisaa(x, pyyhkaisy(n, f, f, 1.0, 0.07), 0.0, taso)
     return x
 
 
@@ -313,8 +258,6 @@ def tappio(rng):
 
 def main():
     for i in range(3):
-        rng = random.Random(1000 + i)
-        kirjoita("krh_lahto_%d.wav" % i, lahto(rng))
         rng = random.Random(4000 + i)
         kirjoita("krh_valuu_%d.wav" % i, valuu(rng))
         rng = random.Random(2000 + i)
@@ -325,13 +268,9 @@ def main():
 
 def sotilasaanet():
     for i in range(3):
-        kirjoita("sot_naksu_%d.wav" % i, naksu(random.Random(5000 + i)))
-    for i in range(3):
         kirjoita("sot_tikki_%d.wav" % i, tikki(random.Random(5600 + i)))
         kirjoita("sot_sarky_%d.wav" % i, sarky(random.Random(5700 + i)))
-        kirjoita("sot_ryske_%d.wav" % i, ryske(random.Random(5800 + i)))
     for i in range(2):
-        kirjoita("sot_kolahdus_%d.wav" % i, kolahdus(random.Random(5100 + i)))
         kirjoita("sot_radio_%d.wav" % i, radio(random.Random(5200 + i)))
     kirjoita("sot_pilli.wav", pilli(random.Random(5300)))
     kirjoita("sot_virveli.wav", virveli(random.Random(5400)))

@@ -5963,7 +5963,7 @@ func _jalki(aj: Dictionary, from: Vector3, sade: float) -> Vector3:
 func _kilahda(aj: Dictionary, at: Vector3, kipinoita: int) -> void:
 	if _t - _kilahdus_t > 0.2:
 		_kilahdus_t = _t
-		Sfx.play("sot_ryske", -6.0, rng.randf_range(1.3, 1.6))
+		Sfx.play("sot_ryske", -6.0, rng.randf_range(1.15, 1.3))
 	var car: Node3D = aj.n
 	var keski := car.to_global((aj.laatikko as AABB).get_center())
 	var puoli := Vector3(at.x - keski.x, 0, at.z - keski.z).normalized()
@@ -5997,7 +5997,7 @@ func _katko_puut(at: Vector3, sade: float, palo := false) -> void:
 		aani = true
 		_katkaise(puu, at, clampf(0.3 + 0.25 * d / sade + rng.randf_range(-0.06, 0.06), 0.25, 0.6), palo or rng.randf() < 0.6)
 	if aani:
-		Sfx.play("sot_ryske", -4.0, 0.7)
+		Sfx.play("sot_ryske", -4.0, 0.85)
 
 
 func _katkaise(puu: Dictionary, at: Vector3, osuus: float, palo := false) -> void:

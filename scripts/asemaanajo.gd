@@ -204,11 +204,11 @@ func _keskikohta(n: Node3D) -> Vector3:
 func _iske() -> void:
 	var apu: Node3D = peli.get("_people")[APU]
 	apu.call("restart", "Interact", 0.1, 1.6)
-	Sfx.play("punch_heavy", -6.0, 0.7)
+	Sfx.play("sot_aisanlyonti", -4.0)
 
 
 func _iske_seivas() -> void:
-	Sfx.play("punch_heavy", -6.0, 1.1)
+	Sfx.play("sot_aisanlyonti", -4.0, 1.3)
 
 
 func _process(delta: float) -> void:
