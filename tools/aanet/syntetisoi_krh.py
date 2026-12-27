@@ -12,6 +12,8 @@ Kirjoittaa assets/sounds/-kansioon:
 
 Sotilaalliset käyttöliittymä- ja tunnelmaäänet:
 - sot_naksu_0..2.wav: metallinen napsahdus (valinta, Enter).
+- sot_tikki_0..2.wav: kassakaapin rullan naksu (lukemien selaus pöytäkirjassa).
+- sot_sarky_0..2.wav: kumea rusahdus, kun ajoneuvon ikkuna hajoaa.
 - sot_kolahdus_0..1.wav: kranaatti kolahtaa käteen / laatikkoon.
 - sot_pilli.wav: sotilaan pilli (rike, huuti).
 - sot_radio_0..1.wav: radion rasahdus ja kohina (tulenjohdon ilmoitus).
@@ -197,6 +199,32 @@ def naksu(rng):
     return x
 
 
+def tikki(rng):
+    """Kassakaapin rulla: salpa putoaa hampaaseen (kuiva naksu) ja pieni jälkinapsahdus; ei jää soimaan."""
+    x = hiljaisuus(0.1)
+    n = int(0.02 * SR)
+    for alku, taso in ((0.0, 1.0), (rng.uniform(0.009, 0.012), 0.35)):
+        lisaa(x, [v * e for v, e in zip(kaistapaasto(kohina(n, rng), 1200, 3800), verho(n, 0.0002, 0.0009))], alku, taso)
+        f = rng.uniform(1700, 1900)
+        lisaa(x, pyyhkaisy(n, f, f, 1.0, 0.0025), alku, 0.35 * taso)
+    f = rng.uniform(420, 480)  # kaapin oven kumea runko
+    lisaa(x, pyyhkaisy(int(0.04 * SR), f, f, 1.0, 0.007), 0.0, 0.3)
+    return x
+
+
+def sarky(rng):
+    """Ikkuna hajoaa kumeasti: tömähdys ja rusahtavia murusia, ei helinää."""
+    x = hiljaisuus(0.45)
+    n = int(0.15 * SR)
+    lisaa(x, pyyhkaisy(n, 170, 70, 0.03, 0.05), 0.0, 0.8)
+    r = int(0.025 * SR)
+    for i in range(28):
+        alku = 0.0 if i == 0 else rng.random() ** 2 * 0.3
+        murska = kaistapaasto(kaistapaasto(kohina(r, rng), 250, 1400), 250, 1400)
+        lisaa(x, [v * e for v, e in zip(murska, verho(r, 0.0005, 0.005))], alku, rng.uniform(1.0, 2.5) * math.exp(-alku / 0.12))
+    return x
+
+
 def kolahdus(rng):
     """Raskas metallinen kolahdus: matala sointi ja tylppä isku."""
     n = int(0.35 * SR)
@@ -283,6 +311,9 @@ def main():
 def sotilasaanet():
     for i in range(3):
         kirjoita("sot_naksu_%d.wav" % i, naksu(random.Random(5000 + i)))
+    for i in range(3):
+        kirjoita("sot_tikki_%d.wav" % i, tikki(random.Random(5600 + i)))
+        kirjoita("sot_sarky_%d.wav" % i, sarky(random.Random(5700 + i)))
     for i in range(2):
         kirjoita("sot_kolahdus_%d.wav" % i, kolahdus(random.Random(5100 + i)))
         kirjoita("sot_radio_%d.wav" % i, radio(random.Random(5200 + i)))

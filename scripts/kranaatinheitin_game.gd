@@ -3782,7 +3782,7 @@ func _kirja_input(delta: float) -> void:
 				val_n = ISKU
 			else:
 				val_n = _rajaa_n(val_n + ax)
-	Sfx.play("sot_naksu", -12.0, 1.1)
+	Sfx.play("sot_tikki", -14.0)
 
 
 ## Täytettävien kenttien määrä: koordinaattimenetelmässä ampumiskomento tulee laskijalta eikä johtaja muuta sitä.
@@ -5780,7 +5780,7 @@ func _osu_ajoneuvoon(aj: Dictionary, at: Vector3, d: float, rad: float) -> void:
 		_debris[-1]["keep"] = true
 	if not kranaatti:
 		return
-	Sfx.play("glass", -5.0, 0.8)
+	Sfx.play("sot_sarky", -5.0, rng.randf_range(0.9, 1.05))
 	for w: Node3D in (aj.pyorat as Array).duplicate():
 		if w.global_position.distance_to(at) < 2.0:  # aivan vieressä: pyörä irtoaa ja ajoneuvo painuu sen puolelle
 			var paikka := car.to_local(w.global_position)
@@ -5933,11 +5933,11 @@ func _jalki(aj: Dictionary, from: Vector3, sade: float) -> Vector3:
 	return car.to_global(paras)
 
 
-## Sirpaleet panssarin kylkeen: kumea kumahdus ja kipinät.
+## Sirpaleet panssarin kylkeen: metallinen kilahdus ja kipinät.
 func _kilahda(aj: Dictionary, at: Vector3, kipinoita: int) -> void:
 	if _t - _kilahdus_t > 0.2:
 		_kilahdus_t = _t
-		Sfx.play("rattle_hard", -5.0, rng.randf_range(0.95, 1.2))
+		Sfx.play("rattle_hard", -6.0, rng.randf_range(1.7, 2.2))
 	var car: Node3D = aj.n
 	var keski := car.to_global((aj.laatikko as AABB).get_center())
 	var puoli := Vector3(at.x - keski.x, 0, at.z - keski.z).normalized()
@@ -5971,7 +5971,7 @@ func _katko_puut(at: Vector3, sade: float, palo := false) -> void:
 		aani = true
 		_katkaise(puu, at, clampf(0.3 + 0.25 * d / sade + rng.randf_range(-0.06, 0.06), 0.25, 0.6), palo or rng.randf() < 0.6)
 	if aani:
-		Sfx.play("puu", -5.0, rng.randf_range(0.85, 1.0))
+		Sfx.play("rattle_hard", -5.0, 0.5)
 
 
 func _katkaise(puu: Dictionary, at: Vector3, osuus: float, palo := false) -> void:
@@ -6130,7 +6130,7 @@ func _puu_maahan(kaato: Dictionary) -> void:
 		for i in 9:
 			if _ajoneuvon_etaisyys(aj, tyvi.lerp(karki, i / 8.0)) < 0.3:
 				aj["painunut"] = true
-				Sfx.play("glass", -6.0, 0.9)
+				Sfx.play("sot_sarky", -6.0, rng.randf_range(0.95, 1.1))
 				(aj.n as Node3D).create_tween().tween_property(aj.n, "scale:y", 0.82, 0.12)
 				break
 

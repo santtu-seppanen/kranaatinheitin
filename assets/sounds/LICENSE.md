@@ -11,11 +11,10 @@
 | car_engine.wav | "Racing car engine sound loops" – https://opengameart.org/content/racing-car-engine-sound-loops |
 | tractor_engine.ogg, bike_roll.ogg, water.ogg | "30 CC0 SFX loops" – https://opengameart.org/content/30-cc0-sfx-loops |
 | bike_bell.ogg, bike_spokes.ogg | "Bicycle sounds" – https://opengameart.org/content/bicycle-sounds |
-| glass_1.wav | "Glass break" – https://opengameart.org/content/glass-break |
-| glass_2/3.ogg, bike_fall.ogg, body_fall.ogg | "75 CC0 breaking/falling/hit SFX" – https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx |
+| bike_fall.ogg, body_fall.ogg | "75 CC0 breaking/falling/hit SFX" – https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx |
 | punch_*, step_* | Kenney "Impact Sounds" – https://kenney.nl/assets/impact-sounds |
 | coins_*, door_*, cloth.ogg | Kenney "RPG Audio" – https://kenney.nl/assets/rpg-audio |
-| rattle_*.ogg | Kenney "Impact Sounds" – https://kenney.nl/assets/impact-sounds |
+| rattle_*.ogg, rattle_hard_*.ogg | Kenney "Impact Sounds" – https://kenney.nl/assets/impact-sounds |
 | pedal_squeak_*.ogg, pedal_creak_*.ogg | "100 CC0 metal and wood SFX" – https://opengameart.org/content/100-cc0-metal-and-wood-sfx |
 | win*.ogg, lose.ogg | Kenney "Music Jingles" – https://kenney.nl/assets/music-jingles |
 | alert*.ogg, pickup*.ogg | Kenney "Interface Sounds" – https://kenney.nl/assets/interface-sounds |
@@ -32,12 +31,9 @@
   jyrähdys ja metsän kaiku), CC0.
 - rajahdys_0–2.wav (ajoneuvon räjähdys): laskettu [Normipäivä](https://github.com/santtu-seppanen/normipaiva-vaala)-peliin
   (`tools/aanet/rakenna_rajahdys.py` siellä), sama tekijä, CC0.
-- sot_naksu, sot_kolahdus, sot_pilli, sot_radio, sot_virveli ja sot_tappio (sotilaalliset käyttöliittymä- ja
-  tunnelmaäänet: napsahdus, kranaatin kolahdus, pilli, radion rasahdus, virvelirumpu, rummunlyönnit): syntetisoitu
+- sot_naksu, sot_tikki, sot_sarky, sot_kolahdus, sot_pilli, sot_radio, sot_virveli ja sot_tappio (sotilaalliset käyttöliittymä- ja
+  tunnelmaäänet: napsahdus, rullan naksu, ikkunan rusahdus, kranaatin kolahdus, pilli, radion rasahdus, virvelirumpu, rummunlyönnit): syntetisoitu
   tätä peliä varten (`tools/aanet/syntetisoi_krh.py`), CC0.
-- rattle_hard_0–2.wav (maalialueen tynnyrin kumahdus) ja puu_0–1.wav (katkeava puu): "100 CC0 metal and wood SFX" (https://opengameart.org/content/100-cc0-metal-and-wood-sfx) ja
-  "75 CC0 breaking/falling/hit SFX" (https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx), muokattu
-  (`tools/aanet/rakenna_kopsahdukset.py`), CC0.
 - breath_0–4.ogg (raskas hengitys): "Heavy breathing 2" – ezwa, Wikimedia Commons,
   https://commons.wikimedia.org/wiki/File:Heavy_breathing_2.ogg (public domain). Leikattu hengityskierroksiksi,
   verkkohurina ja kohina poistettu (`tools/aanet/rakenna_pyora_hengitys.py`).
