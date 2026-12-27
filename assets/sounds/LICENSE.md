@@ -41,6 +41,9 @@
 - sot_ryske_0–2.wav (iskemän ryske): "75 CC0 breaking/falling/hit SFX" ja "100 CC0 metal and wood SFX"
   (https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx, .../100-cc0-metal-and-wood-sfx), CC0. Leikattu
   (`tools/aanet/rakenna_ryske.py`).
+- as_*.wav (asemaanajon askeleet, varusteiden kahina ja osien lasku): "Different steps on wood, stone, leaves, gravel
+  and mud" (https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) ja "100 CC0 metal and
+  wood SFX", CC0, sekä cloth.ogg; matalat tömähdykset ja putken soinnahdus syntetisoitu. `tools/aanet/rakenna_asema.py`.
 - komennot/*.mp3 (johtajan puhutut komennot): Chatterbox-puhemalli (MIT), malliäänenä Normipäivän näytelty poliisin ääni
   (sanallisesta kuvauksesta tehty, ei oikea ihminen), `tools/aanet/tee_komennot.py`.
 - breath_0–4.ogg (raskas hengitys): "Heavy breathing 2" – ezwa, Wikimedia Commons,

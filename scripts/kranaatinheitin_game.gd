@@ -3398,7 +3398,6 @@ func muffs_on() -> void:
 	for r in [role, "pelaaja"]:
 		if _earmuffs.has(r) and is_instance_valid(_earmuffs[r]):
 			_earmuffs[r].visible = _wear_muffs
-	Sfx.play("cloth", -6.0, 1.2)
 
 
 var _asema: Node  # asemaanajo pystytysvaiheessa (asemaanajo.gd)
@@ -3515,7 +3514,6 @@ func _pystytys_valmis() -> void:
 	if phase != "pystytys":
 		return
 	tilt = 0.0
-	Sfx.play("rattle", -8.0, 1.4)
 	_start_target()
 
 
@@ -3954,7 +3952,8 @@ func _ilmoita_tahystys() -> void:
 	_kohde = _tahystys
 	_tahystyssuunta = fposmod(snappedf(kartta_suunta(_tahystys - _tj), 10.0), 6000.0)
 	_ot_matka = snappedf((_tahystys - _tj).length(), 10.0)
-	Sfx.play("sot_radio", -8.0)  # TJ ilmoittaa radiolla
+	if target_i > 0:  # ensimmäisessä tehtävässä radion kohina jäisi asemaanajon hännäksi
+		Sfx.play("sot_radio", -8.0)  # TJ ilmoittaa radiolla
 	_korjaus = Vector2.ZERO
 	_on_korjaus = false
 	_taso_vaihe = NEULA

@@ -7,6 +7,13 @@ const DIR := "res://assets/sounds/"
 ## Äänitteet: avain -> tiedostot (satunnainen valinta).
 const FILES := {
 	"cloth": ["cloth.ogg"],
+	"as_askel": ["as_askel_0.wav", "as_askel_1.wav", "as_askel_2.wav", "as_askel_3.wav"],
+	"as_kahina": ["as_kahina_0.wav", "as_kahina_1.wav", "as_kahina_2.wav"],
+	"as_maa": ["as_maa_0.wav", "as_maa_1.wav"],
+	"as_tumps": ["as_tumps_0.wav", "as_tumps_1.wav", "as_tumps_2.wav"],
+	"as_seivas": ["as_seivas_0.wav", "as_seivas_1.wav", "as_seivas_2.wav"],
+	"as_putki": ["as_putki.wav"],
+	"as_salpa": ["as_salpa.wav"],
 	"krh_valuu": ["krh_valuu_0.wav", "krh_valuu_1.wav", "krh_valuu_2.wav"],
 	"krh_lahto": ["krh_lahto_0.wav", "krh_lahto_1.wav", "krh_lahto_2.wav"],
 	"krh_rajahdys": ["krh_rajahdys_0.wav", "krh_rajahdys_1.wav", "krh_rajahdys_2.wav"],

@@ -16,6 +16,8 @@ const Sormimitta := preload("res://scripts/sormimitta.gd")
 
 const KESTO_SUORA := 21.4
 const KESTO_KOORD := 27.6
+const PUTKI_VIIVE := 1.5  # koordinaattimenetelmässä putki lasketaan vasta seipään iskujen jälkeen, etteivät äänet sotkeennu
+const ASKEL := 0.65  # kävelyaskeleen pituus (m)
 const TEMPO := 1.25  # koko asemaanajon nopeus: taulukoiden ajat ja vauhdit kerrotaan tällä
 const KAVELY := 1.0  # kävelyanimaation oma etenemisnopeus (m/s), mitattu jalan liikkeestä
 const JUOKSUUN := 1.9  # tätä nopeammin (m/s) juostaan
@@ -76,6 +78,8 @@ var _valmis := false
 var _laatta: Node3D
 var _kiinnityspiste := true  # johtaja vie seipään (ei suorasuuntauksessa)
 var _kesto := KESTO_KOORD
+var _viive := 0.0  # putken laskun ja sitä seuraavien liikkeiden myöhästys (PUTKI_VIIVE)
+var _askel := {}  # rooli -> kuljettu osuus askeleista
 
 
 func aloita(game: Node) -> void:
@@ -90,6 +94,7 @@ func aloita(game: Node) -> void:
 	_kiinnityspiste = peli.call("koord")
 	_kesto = KESTO_KOORD if _kiinnityspiste else KESTO_SUORA
 	_laatta.visible = _kiinnityspiste
+	_viive = PUTKI_VIIVE if _kiinnityspiste else 0.0
 	(_laatta.get_node("levy") as Node3D).visible = false  # laatta ja apukeppi vasta tulitehtävän alkaessa
 	for r: String in REITIT:
 		(peli.get("_people")[r] as Node3D).visible = true
@@ -97,7 +102,12 @@ func aloita(game: Node) -> void:
 		# muuten ne jäisivät juoksuun.
 		peli.get("_people")[r].call("clear_overrides")
 		_vapauta(r, peli.get("_people")[r])
-		_reitit[r] = (REITIT[r] as Array).map(_ajoita)
+		var reitti: Array = (REITIT[r] as Array).duplicate(true)
+		if r == APU:
+			reitti[2][0] += _viive  # pitää tukea, kunnes putki on kiinni
+		elif r == "lataaja":
+			reitti[1][0] += _viive
+		_reitit[r] = reitti.map(_ajoita)
 	_reitit.johtaja += _johtajan_reitit().map(_ajoita)
 	var sano := func(r: String, teksti: String, kerronta: String) -> void:
 		if teksti != "":
@@ -110,14 +120,15 @@ func aloita(game: Node) -> void:
 		[3.1, sano.bind("johtaja", "Vastin tähän!", "Johtaja osoittaa vastimen paikan panostajalle.")],
 		[4.7, sano.bind(PANOSTAJA, "Selvä, tähän!", "Panostaja polvistuu vastimen kohdalle rintama perussuuntaan.")],
 		[6.6, sano.bind(APU, "", "Apusuuntaaja tuo vastimen, ja panostaja väistyy.")],
-		[9.6, aani.bind("sot_kolahdus", -6.0, 0.8)],
+		[9.6, aani.bind("as_maa", -5.0, 1.0)],
 		[ISKUT[0], _iske], [ISKUT[1], _iske],
 		[11.2, sano.bind(APU, "Vastin paikallaan!", "Suuntaaja tuo tuen.")],
-		[15.1, aani.bind("rattle", -6.0, 1.0)],
+		[15.1, aani.bind("as_tumps", -7.0, 0.85)],
+		[15.2, aani.bind("as_salpa", -14.0, 0.85)],
 		[15.3, sano.bind("suuntaaja", "Ota tuki!", "Apusuuntaaja pitää tukea, lataaja tuo putken.")],
-		[18.5, aani.bind("sot_kolahdus", -4.0, 0.65)],
-		[18.8, aani.bind("rattle", -6.0, 1.5)],
-		[18.9, sano.bind("lataaja", "Putki vastimessa ja tuessa!", "Putki kiinnitetään tukeen.")],
+		[18.7 + _viive, aani.bind("as_putki", -6.0, 1.0)],
+		[19.0 + _viive, aani.bind("as_salpa", -12.0, 1.15)],
+		[18.9 + _viive, sano.bind("lataaja", "Putki vastimessa ja tuessa!", "Putki kiinnitetään tukeen.")],
 	]
 	if _kiinnityspiste:
 		_tapahtumat += [
@@ -204,11 +215,12 @@ func _keskikohta(n: Node3D) -> Vector3:
 func _iske() -> void:
 	var apu: Node3D = peli.get("_people")[APU]
 	apu.call("restart", "Interact", 0.1, 1.6)
-	Sfx.play("sot_aisanlyonti", -4.0)
+	Sfx.play("as_tumps", -8.0)
 
 
 func _iske_seivas() -> void:
-	Sfx.play("sot_aisanlyonti", -4.0, 1.3)
+	var n := SEIVASISKUT.filter(func(isku: float) -> bool: return isku <= t).size() - 1  # joka isku matalampi ja vaimeampi
+	Sfx.play("as_seivas", -6.0 - 2.0 * n, 1.05 - 0.09 * n)
 
 
 func _process(delta: float) -> void:
@@ -243,6 +255,8 @@ func _aseta_hahmo(r: String, delta: float) -> void:
 	var vauhti := (_paikka(r, t + 0.05) - _paikka(r, t - 0.05)) / 0.1
 	var v := vauhti.length() * TEMPO
 	ch.position = paikka
+	if delta != INF:
+		_askeleet(r, ch, v, delta)
 	# Suunta: kulkiessa menosuunta, pysähdyksissä heitin (osoittaessa vastimen paikka), lopuksi oma asento.
 	var sivuttain := r == "johtaja" and _kiinnityspiste and t >= float(_reitit.johtaja[1][0][-1]) and t < float(_reitit.johtaja[2][0][0])
 	var tavoite := atan2(-vauhti.x, -vauhti.z)
@@ -266,9 +280,27 @@ func _aseta_hahmo(r: String, delta: float) -> void:
 	elif not (r == APU and t >= ISKUT[0] and t < 11.4):  # lyönnit saavat soida rauhassa
 		var asento := "Idle"
 		for a: Array in ASENNOT[r]:
-			if t >= float(a[0]):
+			if t >= float(a[0]) + (_viive if r == "lataaja" else 0.0):
 				asento = a[1]
 		ch.call("play", asento, 0.35)
+
+
+## Askel aina jalan osuessa maahan (juostessa juoksu.gd:n vaiheesta, kävellessä matkasta) ja juostessa joka toisella
+## askeleella varusteiden kahina. Kameran etäisyys vaimentaa.
+func _askeleet(r: String, ch: Node3D, v: float, delta: float) -> void:
+	if v <= 0.2:
+		return
+	var juoksee := v > JUOKSUUN
+	var ennen: float = _askel.get(r, 0.0)
+	var nyt := ennen + (2.0 * preload("res://scripts/juoksu.gd").tahti(v) * delta if juoksee else v * delta / ASKEL)
+	_askel[r] = nyt
+	if floorf(nyt) == floorf(ennen):
+		return
+	var etaisyys: float = ch.position.distance_to(peli.get("_cam_eye"))
+	var db := (-13.0 if juoksee else -19.0) - 0.9 * maxf(etaisyys - 5.0, 0.0)
+	Sfx.play("as_askel", db, randf_range(0.9, 1.1))
+	if juoksee and int(nyt) % 2 == 0:
+		Sfx.play("as_kahina", db - 5.0, randf_range(0.9, 1.15))
 
 
 ## Heittimen osat kantajan käsissä ja paikalleen laskettuina.
@@ -289,7 +321,8 @@ func _aseta_osat() -> void:
 			var oikea := (_heitin.global_basis.inverse() * ch.global_basis.x).normalized()
 			kierto = Basis(Quaternion(akseli, oikea))
 		var kannossa := Transform3D(kierto * loppu.basis, rinta - kierto * (keski - loppu.origin))
-		var k := smoothstep(float(o[2]), float(o[3]), t)
+		var myoha := _viive if osa == "putki" else 0.0
+		var k := smoothstep(float(o[2]) + myoha, float(o[3]) + myoha, t)
 		n.transform = kannossa.interpolate_with(loppu, k) if k < 1.0 else loppu
 		if osa == "vastin":  # lyönnit painavat vastinta
 			for isku: float in ISKUT:
@@ -305,7 +338,7 @@ func kadet() -> void:
 	var nyt := {}  # rooli -> [kämmenten keskikohta, puoliväli akselia pitkin (maailmassa)]
 	for osa: String in OSAT:
 		var o: Array = OSAT[osa]
-		if t < float(o[1]) or t >= float(o[3]):
+		if t < float(o[1]) or t >= float(o[3]) + (_viive if osa == "putki" else 0.0):
 			continue
 		var n: Node3D = (peli.get("_parts") as Dictionary)[osa]
 		var loppu: Transform3D = _lahto[osa][0]
@@ -313,7 +346,7 @@ func kadet() -> void:
 		var ch: Node3D = people[o[0]]
 		var puoli: float = {"vastin": 0.27, "tuki": 0.1, "putki": 0.24}[osa]
 		nyt[o[0]] = [keski, ch.global_basis.x.normalized() * puoli]
-	if t >= float(OSAT.tuki[3]) and t < 19.2:  # apusuuntaaja pitää tukea, kunnes putki on kiinni
+	if t >= float(OSAT.tuki[3]) and t < 19.2 + _viive:  # apusuuntaaja pitää tukea, kunnes putki on kiinni
 		var loppu: Transform3D = _lahto.putki[0]
 		var kaulus := _heitin.to_global(loppu * Vector3(0, 0.62, 0))
 		nyt[APU] = [kaulus, (people[APU] as Node3D).global_basis.x.normalized() * 0.09]
