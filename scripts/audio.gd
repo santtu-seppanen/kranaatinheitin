@@ -41,6 +41,9 @@ var _streams := {}
 var _pool: Array[AudioStreamPlayer] = []
 var _next := 0
 var _eka_soitto := false
+var _puhe: AudioStreamPlayer
+var _puhejono: Array = []  # komennon vielä soittamattomat osat (komennot.gd)
+const Komennot := preload("res://scripts/komennot.gd")
 
 
 ## Äänten tila konsoliin. Selaimessa print ei näy devtoolsissa, joten rivit viedään myös window.__aani-taulukkoon,
@@ -66,6 +69,10 @@ func _ready() -> void:
 		p.bus = BUS
 		add_child(p)
 		_pool.append(p)
+	_puhe = AudioStreamPlayer.new()
+	_puhe.bus = BUS
+	_puhe.finished.connect(_puhu_seuraava)
+	add_child(_puhe)
 	# Yksi rivi äänten tilasta konsoliin (selaimessa devtools): ajuri, sekoitustaajuus, väylät ja ladatut äänitteet.
 	# Hiljaisuuden syy näkyy tästä: puuttuva väylä, nollattu voimakkuus tai lataamatta jääneet äänitteet.
 	_diag("ajuri %s, mix %d Hz, latenssi %.3f s, väyliä %d, SFX #%d %.1f dB (mute %s), Master %.1f dB (mute %s), äänitteitä %d/%d" % [
@@ -80,6 +87,8 @@ func _exit_tree() -> void:
 	for p in _pool:
 		p.stop()
 		p.stream = null
+	puhu([])
+	_puhe.stream = null
 	_streams.clear()
 
 
@@ -103,6 +112,20 @@ func play(sound: String, volume_db := 0.0, pitch := 1.0, _loop_secs := 1.8) -> v
 	if not _eka_soitto:  # ensimmäinen soitto: soiko soitin oikeasti ja millä väylällä
 		_eka_soitto = true
 		_diag("ensimmäinen soitto '%s': soi %s, väylä %s (#%d)" % [sound, p.playing, p.bus, AudioServer.get_bus_index(p.bus)])
+
+
+## Puhuttu komento: osat peräkkäin. Uusi komento katkaisee edellisen; tyhjä lista vaientaa.
+func puhu(avaimet: Array) -> void:
+	_puhejono = avaimet.duplicate()
+	_puhe.stop()
+	_puhu_seuraava()
+
+
+func _puhu_seuraava() -> void:
+	if _puhejono.is_empty():
+		return
+	_puhe.stream = load(Komennot.tiedosto(_puhejono.pop_front()))
+	_puhe.play()
 
 
 ## Kertaääni ja sen kesto sekunteina (pitch huomioiden).

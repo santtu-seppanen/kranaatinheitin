@@ -41,6 +41,8 @@
 - sot_ryske_0–2.wav (iskemän ryske): "75 CC0 breaking/falling/hit SFX" ja "100 CC0 metal and wood SFX"
   (https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx, .../100-cc0-metal-and-wood-sfx), CC0. Leikattu
   (`tools/aanet/rakenna_ryske.py`).
+- komennot/*.mp3 (johtajan puhutut komennot): Chatterbox-puhemalli (MIT), malliäänenä Normipäivän näytelty poliisin ääni
+  (sanallisesta kuvauksesta tehty, ei oikea ihminen), `tools/aanet/tee_komennot.py`.
 - breath_0–4.ogg (raskas hengitys): "Heavy breathing 2" – ezwa, Wikimedia Commons,
   https://commons.wikimedia.org/wiki/File:Heavy_breathing_2.ogg (public domain). Leikattu hengityskierroksiksi,
   verkkohurina ja kohina poistettu (`tools/aanet/rakenna_pyora_hengitys.py`).

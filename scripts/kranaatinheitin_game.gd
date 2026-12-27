@@ -33,6 +33,7 @@ const Sulku := preload("res://scripts/sulku.gd")
 const Tulimuodot := preload("res://scripts/tulimuodot.gd")
 const Sormimitta := preload("res://scripts/sormimitta.gd")
 const Ote := preload("res://scripts/ote.gd")
+const Komennot := preload("res://scripts/komennot.gd")
 const Pose := preload("res://scripts/pose.gd")
 const Looks := preload("res://scripts/looks.gd")
 const HintBar := preload("res://scripts/hint_bar.gd")
@@ -3135,13 +3136,6 @@ func _after(t: float, f: Callable) -> void:
 	_seq.append([t, f])
 
 
-## Puhesynteesi: johtajan komento kuuluu suuntaajalle (pelaaja) ääneen, jotta rummun lukemat voi asettaa kuulemansa mukaan.
-## Käyttää suomenkielistä järjestelmäääntä, jos sellainen on; muuten komento näkyy vain puhekuplassa.
-var _tts_voice := ""
-var _tts_checked := false
-const MIESAANET := ["Harri", "Reed", "Eddy", "Rocko", "Grandpa", "Onni", "male", "mies"]
-
-
 ## Diagnostiikkatuloste vain testiajoissa (B.diag: peli käynnistetty omilla argumenteilla, esim. --lapipeli):
 ## pelaajalle konsoli pysyy hiljaisena.
 ## Latausajan mittaus (diagnostiikka): aika edellisestä kutsusta.
@@ -3160,42 +3154,15 @@ func _diag(teksti: String) -> void:
 		print(teksti)
 
 
+## Johtajan komento kuuluu suuntaajalle (pelaaja) ääneen, jotta rummun lukemat voi asettaa kuulemansa mukaan.
 func _speak(text: String) -> void:
-	if auto or role != "suuntaaja" or not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+	if auto or role != "suuntaaja":
 		return
-	if not _tts_checked:
-		_tts_checked = true
-		var vs := DisplayServer.tts_get_voices_for_language("fi")
-		if not vs.is_empty():
-			_tts_voice = vs[0]
-		# Miesääni, jos sellainen on (macOS: Reed, Eddy, Rocko, Grandpa; Windows: Harri; selaimet nimeävät eri tavoin).
-		var nimet := {}
-		for v: Dictionary in DisplayServer.tts_get_voices():
-			nimet[String(v.get("id", ""))] = String(v.get("name", ""))
-		for mies in MIESAANET:
-			var loytyi := false
-			for id in vs:
-				if nimet.get(id, "").containsn(mies):
-					_tts_voice = id
-					loytyi = true
-					break
-			if loytyi:
-				break
-	if _tts_voice == "":
-		return
-	var spoken := text.replace("!", "")
-	var rx := RegEx.create_from_string("\\d\\d-\\d\\d")
-	for m in rx.search_all(spoken):  # sivu: 23-25 -> sanoina
-		spoken = spoken.replace(m.get_string(), suunta_words(float(parse_suunta(m.get_string()))))
-	var rn := RegEx.create_from_string("\\d+")
-	for m in rn.search_all(spoken):  # muut luvut (koro) sanoina
-		spoken = spoken.replace(m.get_string(), num_words(m.get_string().to_int()))
-	DisplayServer.tts_speak(spoken.replace("-", " ").to_lower(), _tts_voice, 80, 0.85, 1.35, 0, true)  # matala ja ripeä
+	Sfx.puhu(Komennot.osat(text))
 
 
 func _exit_tree() -> void:
-	if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
-		DisplayServer.tts_stop()
+	Sfx.puhu([])
 
 
 func _say(r: String, text: String, t := 3.2) -> void:
