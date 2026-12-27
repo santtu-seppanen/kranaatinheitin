@@ -52,13 +52,13 @@ const HIT_R := 15.0  # maalialue (m): tätä lähempänä tehoammunta (hahmot ka
 ## laukaus rajataan pois, ettei ryhmä katoa pisteeksi.
 const MAALI_KAUKO := 150.0
 const MAX_SHOTS := 5  # kranaatteja tulitehtävää kohden (joukkueen isku ei kuulu tähän)
-## Joukkueen isku: rauhan aikana puolet oikeasta eli 9 kranaattia putkea kohti (oikeasti 18). Aikarajaa ei ole:
-## 8 ammutaan niin nopeasti kuin pystytään ja viimeinen yhteislaukauksena johtajan käskystä.
-const ISKU_N := 9
+## Joukkueen isku: 4 kranaattia putkea kohti. Aikarajaa ei ole: 3 ammutaan niin nopeasti kuin pystytään ja viimeinen
+## yhteislaukauksena harjoituksen johtajan käskystä.
+const ISKU_N := 4
+const ISKU := 9  # iskun tunnus ampumiskomennossa (val_n, pöytäkirja): 1–5 ovat tavallisia sarjoja
 const LATAUS_VALI := 4.2  # sarjan laukausväli (s): koko latausliike normaalinopeudella, seuraava alkaa edellisen lähdettyä
 const LENNON_ALKU := 1.5  # viimeisenkin kranaatin lentoa näytetään näin kauan ennen siirtymää maalialueelle (s)
 const LENTOKOKO := 0.065  # lentonäkymän kranaatin suurennos etäisyyden metriä kohti: juuri sen verran, että se erottuu
-const ISKUN_ENNAKKO := 0.3  # iskussa kamera siirtyy maalialueelle näin paljon ennen ensimmäistä iskemää (s)
 const ISKEMAAN := 1.0  # hypyn jälkeen ensimmäinen iskemä tulee näin pian (s)
 const HAJONTA_MATKA := 8.0  # tehoammunnan (2+ kranaattia) satunnaishajonta: etäisyys (m) ja sivu (piirua), keskihajonta
 const HAJONTA_SIVU := 3.0
@@ -288,6 +288,7 @@ var _lay_to := Vector3.ZERO
 var _valmis := false  # suuntaaja ilmoitti VALMIS
 var _fire_wanted := false
 var _rounds := 1
+var _isku_sarja := false  # käsketty sarja on isku
 var _teho := false
 var _haarukka := 0  # laukauksia ennen ensimmäistä osumaa (pisteytys: tehoammunnan kranaatit eivät ole virhe)
 var _hit := false  # maali haarukassa
@@ -644,7 +645,7 @@ static func koro_words(e: float) -> String:
 
 
 static func lataus_words(n: int, p: int) -> String:
-	if n >= ISKU_N:
+	if isku():
 		return "Lataan iskun %s" % PANOS_ORD[clampi(p, 0, PANOS_MAX)]
 	return "Lataan %s %s" % [["kerran", "kaksi kertaa", "kolme kertaa", "neljä kertaa", "viisi kertaa"][clampi(n, 1, 5) - 1], PANOS_ORD[clampi(p, 0, PANOS_MAX)]]
 
@@ -2387,7 +2388,7 @@ func _rakenna_ammuspoyta() -> void:
 
 
 func _paivita_ammuspoyta(otettu := 0) -> void:
-	var jaljella := MAX_SHOTS if isku() else kranaatteja_jaljella() - otettu
+	var jaljella := ISKU_N if isku() else kranaatteja_jaljella() - otettu
 	for i in _poydan_kranaatit.size():
 		_poydan_kranaatit[i].visible = i < jaljella
 
@@ -3571,6 +3572,7 @@ func _start_target() -> void:
 		for v: Array in VAUNUPAIKAT:
 			_lisaa_vaunu(target_i, v[0], v[1], v[2])
 	_rounds = 1
+	_isku_sarja = false
 	_tt = 0.0
 	_saa_aika = 0.0
 	_hidas_s = 0.0
@@ -3715,7 +3717,7 @@ func kranaatteja_jaljella() -> int:
 
 ## Ammutaanko (tai ammuttiinko viimeksi) iskua.
 func isku() -> bool:
-	return _isku_tehtava and _rounds == ISKU_N
+	return _isku_sarja
 
 
 ## Valmis ampumiskomento: haarukointi kerran, maalissa tehoammunta (joukkueella isku).
@@ -3724,13 +3726,13 @@ func _kaskyn_koko(teho: int) -> int:
 		return maxi(1, mini(Sulku.N, kranaatteja_jaljella()))
 	if not _hit:
 		return 1
-	return ISKU_N if _isku_tehtava else mini(teho, kranaatteja_jaljella())
+	return ISKU if _isku_tehtava else mini(teho, kranaatteja_jaljella())
 
 
 ## Ampumiskomento sallituissa rajoissa: 1–5 jäljellä olevien mukaan, joukkueella myös isku.
 func _rajaa_n(n: int) -> int:
-	if _isku_tehtava and (n >= ISKU_N or kranaatteja_jaljella() == 0):
-		return ISKU_N
+	if _isku_tehtava and (n >= ISKU or kranaatteja_jaljella() == 0):
+		return ISKU
 	return clampi(n, 1, maxi(1, kranaatteja_jaljella()))
 
 
@@ -3774,10 +3776,10 @@ func _kirja_input(delta: float) -> void:
 			val_e = clampf(val_e + ax * (10.0 if Input.is_action_pressed("sprint") else 1.0), E_MIN, E_MAX)
 		"lataus":
 			var suurin := mini(5, maxi(1, kranaatteja_jaljella()))
-			if val_n == ISKU_N:
-				val_n = suurin if ax < 0 and kranaatteja_jaljella() > 0 else ISKU_N
+			if val_n == ISKU:
+				val_n = suurin if ax < 0 and kranaatteja_jaljella() > 0 else ISKU
 			elif ax > 0 and val_n >= suurin and _isku_tehtava:
-				val_n = ISKU_N
+				val_n = ISKU
 			else:
 				val_n = _rajaa_n(val_n + ax)
 	Sfx.play("sot_naksu", -12.0, 1.1)
@@ -4595,7 +4597,8 @@ func give(id: String) -> void:
 			_after(0.7, func() -> void: _say("suuntaaja", koro_line(ordered_e) + "!", 3.2))
 			_start_lay(1.0)
 		"lataus":
-			_rounds = ISKU_N if id == "isku" else mini(ROUNDS_OF[id], maxi(1, kranaatteja_jaljella()))  # enintään jäljellä olevat
+			_isku_sarja = id == "isku"
+			_rounds = ISKU_N if _isku_sarja else mini(ROUNDS_OF[id], maxi(1, kranaatteja_jaljella()))  # enintään jäljellä olevat
 			_teho = _hit
 			_merkki = "sivu"  # johtaja on valmiiksi LATAA-asennossa
 			_after(0.8, func() -> void: _say("lataaja", lataus_words(_rounds, ordered_p) + "!", 3.4))
@@ -4612,7 +4615,7 @@ func _cat_name(c: String) -> String:
 
 
 static func _lataus_id(n: int) -> String:
-	return "isku" if n == ISKU_N else LATAUS_IDS[clampi(n, 1, 5) - 1]
+	return "isku" if n == ISKU else LATAUS_IDS[clampi(n, 1, 5) - 1]
 
 
 ## Ampumiskomento sanoina: "KAKSI KERTAA AMPUKAA!" (tai LATAA!) tai "ISKU, AMPUKAA!".
@@ -4703,6 +4706,9 @@ func _step_world(delta: float) -> void:
 	for i in range(_flying.size() - 1, -1, -1):
 		var fl: Array = _flying[i]
 		fl[3] += delta
+		# Iskun aiemmat kranaatit eivät putoa ennen viimeistä laukausta: koko isku nähdään lennossa ja maalissa.
+		if isku() and phase == "ammunta" and _series.size() < _sarjan_iskemat():
+			fl[3] = minf(fl[3], maxf(0.0, fl[4] - 2.0 * LENNON_ALKU - 0.25 * i))
 		var k := clampf(fl[3] / fl[4], 0.0, 1.0)
 		var b: Vector3 = fl[2]
 		var p := _ratapiste(fl, k)
@@ -4712,20 +4718,16 @@ func _step_world(delta: float) -> void:
 		if nxt.distance_to(p) > 0.001:
 			var fd := (nxt - p).normalized()  # kärki (+Y) lentosuuntaan
 			n.global_basis = Basis(_perp(fd), fd, _perp(fd).cross(fd)).orthonormalized()
-		if _cam_mode == "lento":  # oikeankokoinen ei erottuisi satojen metrien päästä: sama kranaatti suurennettuna
+		# Tulenjohdon näkymässä aina oikeassa koossa, vaikka lentonäkymä olisi sen alla.
+		if _cam_mode == "lento" and not (_kiikari_hold and koord()):  # oikeankokoinen ei erottuisi satojen metrien päästä: sama kranaatti suurennettuna
 			n.global_basis = n.global_basis.scaled(Vector3.ONE * maxf(1.0, _cam.global_position.distance_to(p) * LENTOKOKO))
 		if k >= 1.0:
 			n.queue_free()
 			_flying.remove_at(i)
 			_impact(b)
-	# Lentonäkymästä maalialueelle: iskussa juuri ennen ensimmäistä iskemää, muissa sarjoissa (1–5 kranaattia) heti kun
-	# kaikki ovat lähteneet, jolloin loppulento hypätään yli.
+	# Lentonäkymästä maalialueelle heti, kun kaikki kranaatit ovat lähteneet: loppulento hypätään yli.
 	if phase == "ammunta" and not _maalissa_nahty and not maalialue_piilossa():
-		if isku() and not _tm.kesken() and _yhteis == 0:
-			if _flying.any(func(fl: Array) -> bool: return fl[4] - fl[3] <= ISKUN_ENNAKKO):
-				_maalissa_nahty = true
-				_set_cam("maali")
-		elif not isku() and _series.size() >= _sarjan_iskemat() and not _flying.is_empty() \
+		if _series.size() >= _sarjan_iskemat() and not _flying.is_empty() \
 				and _flying.all(func(fl: Array) -> bool: return fl[3] >= LENNON_ALKU):
 			_hyppaa_iskuihin()
 	_step_debris(delta)
@@ -4907,7 +4909,9 @@ func _npc_command() -> void:
 		_queue.append(["suunta", suunta_line(new_s) + "!", "suuntaaja"])
 	if e_changed:
 		_queue.append(["korotus", koro_line(new_e) + "!", "suuntaaja"])
-	_rounds = maxi(1, _kaskyn_koko(int(t.teho)))
+	var koko := _kaskyn_koko(int(t.teho))
+	_isku_sarja = koko == ISKU
+	_rounds = ISKU_N if _isku_sarja else maxi(1, koko)
 	_teho = _hit
 	# Johtaja sanoo ensin vain sivun ja koron, odottaa suuntauksen ja tasauksen (VALMIS) ja käskee vasta sitten ladata.
 	_queue_tail = [["lataus", _part_text("isku") if isku() else PARTS[3 + _rounds][1], "lataaja"]]
@@ -5303,9 +5307,6 @@ func _yhteislaukaus(id: int) -> void:
 		if joukkue():
 			for nro: int in MUUT_RYHMAT:
 				_after(0.1 + VALUU + rng.randf_range(-VIIMEINEN_HEITTO, VIIMEINEN_HEITTO), _ryhma_ampuu.bind(nro, id)))
-	vaihe.call(SUUSSA + 4.6, func() -> void:
-		if _maalissa_nahty:
-			_set_cam("maali"))
 
 
 ## Joukkueen muiden heittimien huuto (ne ovat kuvan ulkopuolella).
@@ -5407,10 +5408,9 @@ func _shoot(viimeinen := true) -> void:
 	_diag("KRH laukaus %d maali %d: suunta %.1f korotus %.1f panos %d kallistus %.1f -> osuma suunta %.1f, kantama %.1f m, paikka %s" % [
 		_shots, target_i + 1, tube_s, tube_e, ordered_p, tilt, s_eff, r_eff, to.snapped(Vector3.ONE * 0.1)])  # suunta ja kantama ennen hajontaa ja tuulta
 	# Putken suu (suuliekki ja savu), sitten lentonäkymä, josta siirrytään maalialueelle ensimmäisen pudotessa (_process).
-	# Iskussa putken suu näytetään vain kerran, ettei nopea sarja saa kuvaa hyppimään.
-	if not _maalissa_nahty:
-		if not isku() or _shots == _isku_alku + 1:
-			_set_cam("lataus")
+	# Iskussa vasta viimeisen (yhteislaukauksen) jälkeen, ettei nopea sarja saa kuvaa hyppimään.
+	if not _maalissa_nahty and (viimeinen or not isku()):
+		_set_cam("lataus")
 		_after(0.45, func() -> void:
 			if phase == "ammunta" and not _maalissa_nahty and not _flying.is_empty():
 				_set_cam("lento"))
@@ -6724,7 +6724,7 @@ func _cut_summary() -> void:
 			omat += 1
 	miss /= maxf(1.0, omat)
 	var acc := _acc_now if role == "suuntaaja" else 100.0
-	var entry := {"target": target_i, "rounds": _series.size(), "fallen": total - before, "total": total, "of": _jokot[target_i].size(),
+	var entry := {"target": target_i, "rounds": _series.size(), "isku": isku(), "fallen": total - before, "total": total, "of": _jokot[target_i].size(),
 		"nearest": nearest, "cmd_miss": miss, "acc": acc}
 	_series_log.append(entry)
 	_tahysta()
@@ -7866,7 +7866,7 @@ func _draw_cutscene(s: Vector2, k: float) -> void:
 	_view.draw_string(font, r.position + Vector2(0, 52 * k), "Laukaus %d / %d   ·   kaatuneita %d / %d" % [_cut_shown, _series.size(),
 		fallen_count(target_i), _jokot[target_i].size()], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(17 * k), Color(0.95, 0.94, 0.88))
 	if joukkue():  # heitinryhmän numero iskemän kohdalla
-		for i in (mini(_cut_shown, 3) if isku() else _cut_shown):  # iskussa 27 numeroa peittäisi kaiken
+		for i in (mini(_cut_shown, 3) if isku() else _cut_shown):  # iskun tiheät numerot peittäisivät kaiken
 			var at: Vector3 = _series[i][0]
 			if _cam.is_position_behind(at):
 				continue
@@ -8122,8 +8122,8 @@ func _kirja_solut(c: Dictionary, ed: Dictionary) -> Array:
 			# Pituuskorjaus samoilla sanoilla kuin tulenjohdon komento (J = jatka, L = lyhennä), ei "pid.".
 			osat.append("%s %d" % ["jatka" if matka_m > 0.0 else "lyhennä", int(roundf(absf(matka_m) / 5.0) * 5.0)])
 		korj = "\n".join(osat) if not osat.is_empty() else "–"
-	return [korj, "%d." % int(c.p), "1", suunta_text(c.s), "%d" % int(c.e), ks, ke, "ISKU" if int(c.n) == ISKU_N else "%d KE %s" % [int(c.n), "LA" if c.get("la", _tm.lataa()) else "AM"],
-		"IX" if int(c.n) == ISKU_N else ROOMAN[clampi(int(c.n), 0, 5)]]
+	return [korj, "%d." % int(c.p), "1", suunta_text(c.s), "%d" % int(c.e), ks, ke, "ISKU" if int(c.n) == ISKU else "%d KE %s" % [int(c.n), "LA" if c.get("la", _tm.lataa()) else "AM"],
+		ROOMAN[ISKU_N] if int(c.n) == ISKU else ROOMAN[clampi(int(c.n), 0, 5)]]
 
 
 ## Onko pöytäkirjassa korotaulukko: suorasuuntauksen johtajalla kummallakin vaikeustasolla.

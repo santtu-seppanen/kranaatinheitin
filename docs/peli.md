@@ -69,7 +69,7 @@ ilmoittaa komento-osan:
 | Tulimuoto | Komento-osa | Milloin TULTA |
 |---|---|---|
 | normaali, este | AMPUKAA | heti, kun kranaatti on suulla |
-| isku | AMPUKAA | heti (vain ensimmäinen laukaus; loput lähtevät itsestään, viimeinen yhteislaukauksena) |
+| isku | AMPUKAA | heti, kun kranaatti on suulla; viimeinen yhteislaukauksena harjoituksen johtajan "TULTA"-komennosta |
 | tuloaika | LATAA | tuloaika − laskijan ilmoittama lentoaika (kello tilanneruudussa) |
 | yhteislaukaus (joukkue) | LATAA | ensimmäinen laukaus joukkueenjohtajan "TULTA"-komennosta, loput heti, kun ehdit komentaa |
 
@@ -79,9 +79,8 @@ Suorasuuntauksessa on vain normaali.
 
 **LATAA** tulee jo tulikomennossa: heittimenjohtaja on valmiiksi LATAA-asennossa, ja kun suuntaaja on VALMIS, ryhmä vie
 kranaatin putken suulle ja pitää sen siinä TULTA-merkkiin asti. Heittimenjohtajana annat merkit **HUOMIO** ja **TULTA**,
-kumpikin Enterillä. 1–5 kranaatin sarjassa ja esteessä annat ne jokaiselle laukaukselle niin nopeasti kuin ehdit (esteen ensimmäisen
-sekuntikellon mukaan). Iskussa annat ne vain ensimmäiselle, ja loput lähtevät itsestään. Yhteislaukaustehtävässä vain ensimmäinen laukaus on
-yhteislaukaus.
+kumpikin Enterillä. Annat ne jokaiselle laukaukselle niin nopeasti kuin ehdit (esteen ensimmäisen sekuntikellon mukaan). Iskun viimeinen
+laukaus on yhteislaukaus. Yhteislaukaustehtävässä vain ensimmäinen laukaus on yhteislaukaus.
 
 **Yhteislaukaus** käskee aina joukkueen- tai harjoituksenjohtaja (vänrikki), myös kun pelaaja on laskija tai suuntaaja:
 kun kranaatti on suulla, vänrikki komentaa "HUOMIO!", kaikki heittimet huutavat "HUOMIO!", ja vasta sitten tulee
@@ -118,10 +117,10 @@ piste jokaisesta tavoiteajan ylittäneestä sekunnista (enintään 20 komentoa k
 Iskutehtävässä
 maalialueelle tulee 18 hahmomaalia lisää (yhteensä 24), ja osuman jälkeen ei ammuta tehoammuntaa jäljellä olevilla
 kranaateilla vaan **isku**. Muuten ammutaan tavallinen tehoammunta. Rauhan
-aikana se on puolet oikeasta: 9 kranaattia putkea kohti (oikeasti 18), joukkueena kolmelta putkelta 27.
-Aikarajaa ei ole: 8 ensimmäistä ammutaan niin nopeasti kuin pystytään ja viimeinen yhteislaukauksena johtajan
-käskystä "TULTA".
-Isku näytetään kuten tavallinen sarja: ensin putken suu, sitten kranaatit taivaalla ja lopuksi iskemät
+aikana se on 4 kranaattia putkea kohti (oikeasti 18), joukkueena kolmelta putkelta 12.
+Aikarajaa ei ole: 3 ensimmäistä ammutaan niin nopeasti kuin pystytään ja viimeinen yhteislaukauksena harjoituksen
+johtajan käskystä "TULTA". Heittimenjohtajana annat jokaisen laukauksen merkit itse.
+Viimeisen yhteislaukauksen jälkeen näytetään putken suu, sitten kranaatit taivaalla ja lopuksi iskemät
 maalialueella (ellei asetuksissa ole valittu, ettei maalialuetta näytetä). Isku ei kuulu tulitehtävän 5 kranaattiin, joten sen saa ampua,
 vaikka viimeinen haarukointikranaatti olisi ensimmäinen osuma. Tulitehtävä päättyy iskuun. Enter ohittaa ammunnan.
 Pöytäkirjassa ampumiskomennon voi johtajana vaihtaa iskuksi nostamalla lukua yli viiden. Iskun kesto ei kerrytä
@@ -144,7 +143,7 @@ Johtaja antaa laukaisun myös kädellä, polvillaan: **LATAA** oikea käsi sivul
 ja miehistö valmis (siihen asti lataaja pitää kranaattia molemmin käsin, ja vasta nyt vasen käsi laskeutuu tuelle), ja **TULTA** käsi alas, jolloin lataaja päästää kranaatin ja
 tukee heitintä molemmin käsin. Koordinaattimenetelmässä johtaja pysyy polvillaan, suorasuuntauksessa hän nousee sarjan
 jälkeen tähystämään. Merkki annetaan 1–5 kranaatin
-sarjassa ja esteessä jokaiselle laukaukselle, iskussa vain ensimmäiselle (ks. Heittimenjohtajan merkit).
+sarjassa, iskussa ja esteessä jokaiselle laukaukselle (ks. Heittimenjohtajan merkit).
 
 ### Tulikomentopöytäkirja (johtaja)
 
@@ -260,8 +259,9 @@ osuma jättää jäljen. Ajoneuvot eivät vaikuta pisteisiin eivätkä siihen, m
 
 Lentoaika lasketaan korosta ja etäisyydestä (paraabeli ilman ilmanvastusta, 600 m:ssä noin 16 s). Lento näytetään
 kaukaa sivulta takaviistosta niin, että heitin ja maali ovat kuvassa; kaikkien heittimien kranaatit näkyvät taivaalla
-suurennettuina. Tavallisessa sarjassa ja esteessä (1–5 kranaattia) siirrytään maalialueelle heti, kun kaikki kranaatit
-ovat lähteneet, ja loppulento hypätään yli. Iskussa siirrytään juuri ennen ensimmäistä iskemää. Aika ei kulu pelaajan
+suurennettuina. Maalialueelle siirrytään heti, kun kaikki sarjan kranaatit
+ovat lähteneet, ja loppulento hypätään yli. Iskun aiemmat kranaatit eivät putoa ennen viimeistä laukausta. Tulenjohdon
+näkymässä kranaatit ovat aina oikeassa koossa. Aika ei kulu pelaajan
 suoritukseen silloin, kun kranaatit ovat ilmassa.
 
 ### Laskija
@@ -439,5 +439,5 @@ ampumataulukoita:
   harrastajalähteistä: [LDD Kyllikki, epäsuora tuli](https://kyllikki.fi/?p=tactics_ofp_epasuoratuli) (81 krh:
   18 kranaattia / putki / 60 s, 17 pikatulena) ja
   [maanpuolustus.net, Kranaatinheittimistö](https://maanpuolustus.net/threads/kranaatinheittimist%C3%B6.3673/page-109)
-  (kesto minuutti, viimeinen yhteislaukauksena). Pelin rauhan ajan isku on kranaattimäärältään puolet, eikä sillä ole aikarajaa.
+  (kesto minuutti, viimeinen yhteislaukauksena). Pelin isku on lyhyempi (4 kranaattia putkea kohti), eikä sillä ole aikarajaa.
 - 81 KRH 71: kantama noin 100–5 800 m ([Wikipedia](https://en.wikipedia.org/wiki/81_KRH_71_Y)).

@@ -104,6 +104,7 @@ func _aja() -> void:
 			"ammunta":  # joukkueen isku kestää hetken: katsotaan --katso-ajossa, muuten ohitetaan
 				if peli.get("_tm").hj() and (peli.get("_tm").odottaa() or peli.call("isku")):
 					jumi = 0  # tuloaikaa odotetaan pitkään, eikä johtaja voi ohittaa iskua (ODOTA rajaa koko ajon)
+					_isku_kaari = _isku_kaari or peli.call("isku") and peli.get("_cam_mode") == "lento"
 				elif peli.call("isku"):
 					if _lippu("katso"):
 						jumi = 0
@@ -318,13 +319,13 @@ func _tarkista_iskemat(peli: Node) -> void:
 		iskemia += int(e.rounds)
 	var odotettu := laukauksia * (3 if _lippu("joukkue") else 1)
 	var putkia := 3 if _lippu("joukkue") else 1
-	var iskuja := (peli.get("_series_log") as Array).filter(func(e: Dictionary) -> bool: return int(e.rounds) == putkia * G.ISKU_N).size()
+	var iskuja := (peli.get("_series_log") as Array).filter(func(e: Dictionary) -> bool: return e.isku and int(e.rounds) == putkia * G.ISKU_N).size()
 	var iskuja_pitaa := _muodot().count("isku")
 	if iskuja_pitaa > 0:
 		print("TESTI iskuja %d" % iskuja)
 		if iskuja != iskuja_pitaa:
 			_vika("iskuja %d, piti olla %d" % [iskuja, iskuja_pitaa])
-		elif _lippu("katso") and not _isku_kaari:
+		elif (_lippu("katso") or _lippu("hj")) and not _isku_kaari:
 			_vika("iskussa ei näytetty kranaatin kaarta")
 	print("TESTI iskemiä %d, omia laukauksia %d" % [iskemia, laukauksia])
 	if iskemia != odotettu:

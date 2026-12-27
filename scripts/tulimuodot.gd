@@ -6,10 +6,9 @@ extends RefCounted
 ## pöytäkirjaan. Ampumiskomennon ja tulimuodon antaa joukkueenjohtaja, joka on harjoituksen johtaja (valvoja): heittimen
 ## johtaja ei päätä niitä itse. Muiden roolien pelissä johtaja on tietokone, eikä tätä käytetä.
 ##
-## Johtaja antaa jokaisen laukauksen merkit niin nopeasti kuin ehtii, myös esteessä (ensimmäisen kellon mukaan). Vain
-## iskussa hän antaa pelkästään ensimmäisen, ja loput lähtevät itsestään. Yhteislaukaustehtävän ensimmäinen laukaus tahdistetaan
-## joukkueenjohtajan komentoon: hän komentaa HUOMIO, heittimet toistavat, ja TULTA tulee vasta, kun kaikki (pelaajan oma
-## mukaan lukien) ovat huutaneet.
+## Johtaja antaa jokaisen laukauksen merkit niin nopeasti kuin ehtii, myös iskussa ja esteessä (ensimmäisen kellon
+## mukaan). Yhteislaukaustehtävän ensimmäinen ja iskun viimeinen laukaus tahdistetaan joukkueenjohtajan komentoon: hän
+## komentaa HUOMIO, heittimet toistavat, ja TULTA tulee vasta, kun kaikki (pelaajan oma mukaan lukien) ovat huutaneet.
 
 const MUODOT := ["normaali", "isku", "sulku", "tuloaika"]  # joukkueena lisäksi "yhteislaukaus"
 const LATAA_MUODOT := ["tuloaika", "yhteislaukaus"]
@@ -141,13 +140,13 @@ func ilmoitus() -> String:
 ## Heitin on suunnattu: ryhmä lataa heti, ja kranaatti odottaa suulla johtajan merkkejä.
 func aloita_sarja(id: int) -> void:
 	_id = id
-	_laukaus(peli._rounds == 1 and peli.isku(), true)
+	_laukaus(false, true)
 
 
 func _laukaus(viimeinen: bool, ensimmainen: bool) -> void:
 	_viimeinen = viimeinen
 	_ensimmainen = ensimmainen
-	_kutsulla = ensimmainen and lataa() and muoto == "yhteislaukaus"
+	_kutsulla = ensimmainen and lataa() and muoto == "yhteislaukaus" or viimeinen and peli.isku()
 	_huomio_t = INF
 	_tulta_t = INF
 	_sanottu = 0
@@ -191,28 +190,17 @@ func paina() -> void:
 			_jatka()
 
 
-## Sarjan seuraava laukaus merkin jälkeen: 1–5 kranaatin sarjassa ja esteessä jokainen odottaa johtajaa, iskussa loput
-## lähtevät itsestään.
+## Sarjan seuraava laukaus merkin jälkeen: jokainen odottaa johtajaa.
 func _jatka() -> void:
 	var n: int = peli._rounds
-	var lahto: float = 0.1 + peli.VALUU + 0.2
 	var id := _id
-	if not peli.isku():
-		var ammuttu: int = peli._series.filter(func(sr: Array) -> bool: return sr[4] == peli.OMA_RYHMA).size() + 1  # juuri päästetty
-		if ammuttu < n:  # puoli sekuntia lisää: lähtö ja lentonäkymä ehtivät näkyä ennen kameran paluuta
-			peli._after(lahto + 0.5, func() -> void:
-				if id != peli._sarja_id or peli._done:
-					return
-				peli._set_cam("johtaja")
-				_laukaus(ammuttu == n - 1, false))
-		return
-	if not _ensimmainen:
-		return
-	var ajat: Array = peli._latausajat(n)
-	for i in range(1, n):
-		peli._after(lahto + ajat[i] - peli.LATAUS_VALI, func() -> void:
-			if id == peli._sarja_id and not peli._done:
-				peli._load_and_fire(i == n - 1, id))
+	var ammuttu: int = peli._series.filter(func(sr: Array) -> bool: return sr[4] == peli.OMA_RYHMA).size() + 1  # juuri päästetty
+	if ammuttu < n:  # puoli sekuntia lisää: lähtö ehtii näkyä ennen kameran paluuta
+		peli._after(0.1 + peli.VALUU + 0.2 + 0.5, func() -> void:
+			if id != peli._sarja_id or peli._done:
+				return
+			peli._set_cam("johtaja")
+			_laukaus(ammuttu == n - 1, false))
 
 
 func _muut_ampuvat(heitto: float) -> void:
