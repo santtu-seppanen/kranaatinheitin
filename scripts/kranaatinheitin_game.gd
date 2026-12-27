@@ -4718,8 +4718,8 @@ func _step_world(delta: float) -> void:
 		if nxt.distance_to(p) > 0.001:
 			var fd := (nxt - p).normalized()  # kärki (+Y) lentosuuntaan
 			n.global_basis = Basis(_perp(fd), fd, _perp(fd).cross(fd)).orthonormalized()
-		# Tulenjohdon näkymässä aina oikeassa koossa, vaikka lentonäkymä olisi sen alla.
-		if _cam_mode == "lento" and not (_kiikari_hold and koord()):  # oikeankokoinen ei erottuisi satojen metrien päästä: sama kranaatti suurennettuna
+		# Kiikarissa aina oikeassa koossa, vaikka lentonäkymä olisi sen alla.
+		if _cam_mode == "lento" and not _kiikari_hold:  # oikeankokoinen ei erottuisi satojen metrien päästä: sama kranaatti suurennettuna
 			n.global_basis = n.global_basis.scaled(Vector3.ONE * maxf(1.0, _cam.global_position.distance_to(p) * LENTOKOKO))
 		if k >= 1.0:
 			n.queue_free()

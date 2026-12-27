@@ -260,8 +260,8 @@ osuma jättää jäljen. Ajoneuvot eivät vaikuta pisteisiin eivätkä siihen, m
 Lentoaika lasketaan korosta ja etäisyydestä (paraabeli ilman ilmanvastusta, 600 m:ssä noin 16 s). Lento näytetään
 kaukaa sivulta takaviistosta niin, että heitin ja maali ovat kuvassa; kaikkien heittimien kranaatit näkyvät taivaalla
 suurennettuina. Maalialueelle siirrytään heti, kun kaikki sarjan kranaatit
-ovat lähteneet, ja loppulento hypätään yli. Iskun aiemmat kranaatit eivät putoa ennen viimeistä laukausta. Tulenjohdon
-näkymässä kranaatit ovat aina oikeassa koossa. Aika ei kulu pelaajan
+ovat lähteneet, ja loppulento hypätään yli. Iskun aiemmat kranaatit eivät putoa ennen viimeistä laukausta. Kiikarissa ja
+tulenjohdon näkymässä kranaatit ovat aina oikeassa koossa. Aika ei kulu pelaajan
 suoritukseen silloin, kun kranaatit ovat ilmassa.
 
 ### Laskija
