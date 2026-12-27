@@ -4,7 +4,8 @@
 # ytimien määrä, pelit kaksi ydintä kohti, koska peliajo odottaa enimmäkseen kelloa ja vie ytimestä noin viidenneksen)
 # --pika: vain jäsennys, yksi läpipeli, valikko ja kosketusnapit (julkaisu, .github/workflows/pages.yml).
 # --sulku: sulkuläpipelit. Ne epäonnistuvat satunnaisesti (läpimurto), joten ne eivät ole koko sarjassa: ajetaan pyydettäessä.
-# Paluukoodi 1, jos jokin hylätään: testi ei tulosta "TESTI OK", tai lokissa on skripti- tai piirtovirhe.
+# Paluukoodi 1, jos jokin hylätään: testi ei tulosta "TESTI OK", tai lokissa on skripti- tai piirtovirhe tai
+# tulitoiminnan repliikki, jolta puuttuu ääni.
 if [ "$1" = "--jasenna" ]; then  # yksi skripti (tämä kutsuu itseään rinnakkain)
 	# Autoloadit (Sfx, Settings) eivät ole käytössä --check-only -ajossa, joten niiden "Identifier not found"
 	# ja siitä seuraava "Failed to compile depended scripts" eivät ole virheitä.
@@ -77,12 +78,12 @@ EOF
 godot --headless res://tools/paista_maailma.tscn -- --tarkista > "$LOKIT/paistettu_maailma.loki" 2>&1  # vastaako tiedosto koodia
 for f in "$LOKIT"/*.loki; do
 	nimi=$(basename "$f" .loki)
-	if grep -q "TESTI OK" "$f" && ! grep -qE "SCRIPT ERROR|Invalid polygon|must be normalized" "$f"; then
+	if grep -q "TESTI OK" "$f" && ! grep -qE "SCRIPT ERROR|Invalid polygon|must be normalized|PUHE puuttuu" "$f"; then
 		echo "OK      $nimi  $(grep -m1 "TESTI tulos" "$f" | cut -d: -f2)"
 	else
 		vikoja=$((vikoja + 1))
 		echo "HYLÄTTY $nimi"
-		grep -E "TESTI|KRH RIKE|SCRIPT ERROR|Invalid polygon|must be normalized" -A3 "$f" | head -30
+		grep -E "TESTI|KRH RIKE|SCRIPT ERROR|Invalid polygon|must be normalized|PUHE puuttuu" -A3 "$f" | head -30
 	fi
 done
 echo "--- vikoja yhteensä: $vikoja"

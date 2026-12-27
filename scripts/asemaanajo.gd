@@ -110,36 +110,28 @@ func aloita(game: Node) -> void:
 			reitti[1][0] += _viive
 		_reitit[r] = reitti.map(_ajoita)
 	_reitit.johtaja += _johtajan_reitit().map(_ajoita)
-	var sano := func(r: String, teksti: String, kerronta: String) -> void:
-		if teksti != "":
-			peli.call("_say", r, teksti, 2.4)
-			Sfx.puhu_jonoon(Komennot.osat(teksti))
-		if kerronta != "":
-			peli.call("_narrate", kerronta, 3.0)
+	var kerro := func(teksti: String) -> void: peli.call("_narrate", teksti, 3.0)
 	var aani := func(nimi: String, db: float, korkeus: float) -> void: Sfx.play(nimi, db, korkeus)
-	Sfx.puhu(Komennot.osat("Heitinryhmä, asemaan!"))  # harjoituksen johtaja; kuplan loppuosaa ei puhuta
+	Sfx.puhu(Komennot.osat("Heitinryhmä, asemaan!"))  # asemaanajon ainoa puhe; kuplan loppuosaa ei puhuta
 	_tapahtumat = [
-		[0.3, sano.bind("johtaja", "", "Johtaja ja panostaja menevät asemaan.")],
-		[3.1, sano.bind("johtaja", "Vastin tähän!", "Johtaja osoittaa vastimen paikan panostajalle.")],
-		[4.7, sano.bind(PANOSTAJA, "Selvä, tähän!", "Panostaja polvistuu vastimen kohdalle rintama perussuuntaan.")],
-		[6.6, sano.bind(APU, "", "Apusuuntaaja tuo vastimen, ja panostaja väistyy.")],
+		[0.3, kerro.bind("Johtaja ja panostaja menevät asemaan.")],
+		[3.1, kerro.bind("Johtaja osoittaa vastimen paikan panostajalle.")],
+		[4.7, kerro.bind("Panostaja polvistuu vastimen kohdalle rintama perussuuntaan.")],
+		[6.6, kerro.bind("Apusuuntaaja tuo vastimen, ja panostaja väistyy.")],
 		[9.6, aani.bind("as_maa", -5.0, 1.0)],
 		[ISKUT[0], _iske], [ISKUT[1], _iske],
-		[11.2, sano.bind(APU, "Vastin paikallaan!", "Suuntaaja tuo tuen.")],
+		[11.2, kerro.bind("Suuntaaja tuo tuen.")],
 		[15.1, aani.bind("as_tumps", -7.0, 0.85)],
 		[15.2, aani.bind("as_salpa", -14.0, 0.85)],
-		[15.3, sano.bind("suuntaaja", "Ota tuki!", "Apusuuntaaja pitää tukea, lataaja tuo putken.")],
+		[15.3, kerro.bind("Apusuuntaaja pitää tukea, lataaja tuo putken.")],
 		[18.7 + _viive, aani.bind("as_putki", -6.0, 1.0)],
 		[19.0 + _viive, aani.bind("as_salpa", -12.0, 1.15)],
-		[18.9 + _viive, sano.bind("lataaja", "Putki vastimessa ja tuessa!", "Putki kiinnitetään tukeen.")],
+		[18.9 + _viive, kerro.bind("Putki kiinnitetään tukeen.")],
 	]
 	if _kiinnityspiste:
 		_tapahtumat += [
-			[5.7, sano.bind("johtaja", "Vien kiinnityspisteen!", "")],
-			[13.0, sano.bind("johtaja", "", "Johtaja siirtyy seiväs kädessä sivuttain kiinnityspisteen kohdalle.")],
-			[17.0, sano.bind("johtaja", "Siinä!", "")],
+			[13.0, kerro.bind("Johtaja siirtyy seiväs kädessä sivuttain kiinnityspisteen kohdalle.")],
 			[SEIVASISKUT[0], _iske_seivas], [SEIVASISKUT[1], _iske_seivas], [SEIVASISKUT[2], _iske_seivas],
-			[19.6, sano.bind("johtaja", "Kiinnityspiste pystyssä!", "")],
 		]
 	_tapahtumat.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	_aseta(INF)
@@ -456,7 +448,7 @@ func _aseta_johtaja() -> void:
 func valmis() -> void:
 	if _valmis:
 		return
-	if t < _kesto:  # ohitus: kesken jääneet repliikit vaiennetaan
+	if t < _kesto:  # ohitus: kesken jäänyt käsky vaiennetaan
 		Sfx.puhu([])
 	t = _kesto
 	_tapahtumat.clear()

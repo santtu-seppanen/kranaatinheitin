@@ -109,12 +109,13 @@ func laskija_kaskee() -> void:
 		arvot = {"p": peli.ordered_p, "s": peli.ordered_s, "e": peli.ordered_e}
 	arvot["n"] = peli.val_n  # _begin_command on laskenut käskyn koon
 	peli._say("laskija", "Panos %d, sivu %s, koro %d." % [arvot.p, peli.suunta_text(arvot.s), int(arvot.e)], 6.0)
-	var komento := "%s!" % kaskyn_muoto()
+	var uusi := "%s!" % kaskyn_muoto()
+	var komento := uusi
 	for b: Array in peli._bubbles:  # esim. "Maalissa! Nyt isku!" jää näkyviin komennon eteen
 		if b[0] == "valvoja":
 			komento = "%s %s" % [b[1], komento]
 			break
-	peli._say("valvoja", komento, 6.0)
+	peli._say("valvoja", komento, 6.0, uusi)  # edellinen ilmoitus on jo sanottu
 	if muoto == "tuloaika":
 		lento = roundf(peli.lentoaika(peli.range_of(arvot.e, arvot.p), arvot.e))
 		tuloaika = ceilf((kello + TULOAJAN_ENNAKKO + lento) / 5.0) * 5.0
@@ -250,7 +251,7 @@ func _arvioi() -> void:
 	if virhe != "":
 		sakko += p
 		virheet.append(virhe)
-		peli._say("valvoja", virhe, 3.5)
+		peli._say("valvoja", virhe, 3.5, peli.HILJAA)
 
 
 ## Sarjan viimeisen laukauksen jälkeen johtaja ilmoittaa joukkueenjohtajalle.

@@ -14,7 +14,8 @@
    etumaastoon, siirtyy sivuttain kohdalle ja iskee sen maahan; suorasuuntauksessa hän siirtyy paikalleen. Apusuuntaaja
    tuo vastimen, jolloin panostaja väistyy, ja lyö sen paikalleen, suuntaaja tuo tuen ja antaa sen apusuuntaajalle, ja
    lataaja tuo putken vastimeen ja tukeen. Laatta ja apukeppi (vain koordinaattimenetelmä) tulevat näkyviin
-   tulitehtävän alkaessa ja suuntain ensimmäisessä suuntauksessa. Kestää 17 s, koordinaattimenetelmässä 22 s; Enter
+   tulitehtävän alkaessa ja suuntain ensimmäisessä suuntauksessa. Ryhmä tietää tehtävänsä: asemaanajossa ei puhuta
+   alun käskyn jälkeen, ja vaiheet kerrotaan vain tekstinä. Kestää 17 s, koordinaattimenetelmässä 22 s; Enter
    ohittaa.
 4. **Kolme tulitehtävää:** haarukointi puupinon luona, toinen suunta tynnyreillä ja kiireellinen tehtävä
    pressutaululla. Jokaisen sarjan jälkeen nähdään osumat maalissa ja kaatuneet hahmomaalit.
@@ -45,7 +46,8 @@
    Puut katkeavat keskeltä, kun kranaatti tai bensaräjähdys osuu lähelle: latva kaatuu iskemästä poispäin ja tynkä jää. Osa puista syttyy palamaan.
    Kaatuva puu kaataa alle jäävät viholliset ja sytyttää bensatynnyrit.
    Kranaatti valuu putkeen ("suuih") ja lähtee ("pum"); räjähdys kuuluu läheltä, kun kamera seuraa kranaattia, ja
-   heittimelle viiveellä (ääni kulkee noin 340 m/s); kuulosuojaimet vaimentavat. Suuntaaja kuulee johtajan komennot ääneen
+   heittimelle viiveellä (ääni kulkee noin 340 m/s); kuulosuojaimet vaimentavat. Tulitoiminnassa komennot,
+   toistot ja ilmoitukset kuuluvat ääneen kaikissa rooleissa, jokaisella puhujalla omalla synteettisellä äänellään
    (`scripts/komennot.gd`, äänet `tools/aanet/tee_komennot.py`). Suuntaajan näkymä suuntaimen läpi on peilattu kuten oikeassa
    suuntaimessa; jos laatta on kuvan ulkopuolella, reunan nuoli näyttää sen suunnan. Aloitusnäkymässä näkyy koko
    heitinasema: maavallin sisällä heittimenjohtaja, suuntaaja, lataaja ja panostaja, jonka vieressä ammuslaatikon

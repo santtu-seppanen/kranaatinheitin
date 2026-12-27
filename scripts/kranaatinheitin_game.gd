@@ -3162,20 +3162,31 @@ func _diag(teksti: String) -> void:
 		print(teksti)
 
 
-## Johtajan komento kuuluu suuntaajalle (pelaaja) ääneen, jotta rummun lukemat voi asettaa kuulemansa mukaan.
-func _speak(text: String) -> void:
-	if auto or role != "suuntaaja":
+## Tulitoiminnan repliikit kuuluvat ääneen puhujan omalla äänellä (komennot.gd); muut puheet ovat vain puhekuplia.
+const PUHEVAIHEET := ["havainto_info", "kasky", "suuntaus", "ammunta", "havainto"]
+
+
+func _speak(r: String, text: String) -> void:
+	if not (phase in PUHEVAIHEET):
 		return
-	Sfx.puhu(Komennot.osat(text))
+	var osat := Komennot.osat(text, r)
+	if osat.is_empty():
+		_diag("PUHE puuttuu %s: %s" % [r, text])
+	elif not auto:
+		Sfx.sano(r, osat, Komennot.kiireellinen(text))
 
 
 func _exit_tree() -> void:
 	Sfx.puhu([])
 
 
-func _say(r: String, text: String, t := 3.2) -> void:
-	if r == "johtaja" and role == "suuntaaja" and phase in ["kasky", "suuntaus", "ammunta"]:
-		_speak(text)
+const HILJAA := "-"  # vain puhekupla (pisteytyksen palaute)
+
+
+## puhe: ääneen sanottava osa, jos se on eri kuin kuplan teksti.
+func _say(r: String, text: String, t := 3.2, puhe := "") -> void:
+	if puhe != HILJAA:
+		_speak(r, text if puhe == "" else puhe)
 	for b in _bubbles:
 		if b[0] == r:
 			_bubbles.erase(b)
@@ -3628,8 +3639,6 @@ func _start_target() -> void:
 		val_e = PERUSKORO
 		_narrate("Maali %d/3: %s. JOUKKUEENJOHTAJA: %s" % [target_i + 1, t.desc, _tm.kasky()], 99.0)
 	_set_cam("wide")
-	if role == "suuntaaja" and koord():
-		_say("johtaja", "Maali näkyy. Kohta tulee komento, ole valmiina.", 3.0)
 
 
 func _begin_command() -> void:
@@ -4696,10 +4705,6 @@ func _step_world(delta: float) -> void:
 		_lay_clock += delta
 		if drunk > 0.0:
 			turn_screws(sin(_t * 1.7) * drunk * 2.0 * delta, cos(_t * 1.3) * drunk * 1.5 * delta, 0.0)
-		var lim: float = TARGETS[target_i].lay
-		if _lay_clock > lim and not _nagged:
-			_nagged = true
-			_say("johtaja", "Joko? Ei se kranaatti siitä parane, että sitä katellaan.", 3.0)
 	# Lentävät kranaatit ja savut.
 	for i in range(_flying.size() - 1, -1, -1):
 		var fl: Array = _flying[i]
@@ -4847,7 +4852,6 @@ var _tasaus_kierros := 0
 var _queue_tail: Array = []  # tulikomennon loppu (lataa): sanotaan vasta suuntaajan VALMIS-ilmoituksen jälkeen
 var _lay_step := 0  # suuntaus: 0 = rummun sivu ja koro, 1 = suuntaus (←→ putki ristikon ja apukepin symmetriaan), 2 = kuplat (↑↓ koro, kupla keskelle); E siirtää seuraavaan, viimeinen E = VALMIS ja tuli
 var _lay_clock := 0.0
-var _nagged := false
 
 
 ## NPC-johtajan komento jonoon: alkukomennossa kaikki osat, jatkokomennossa muuttuneet, koro ja lataus aina. Laukaisu on aina
@@ -4964,13 +4968,11 @@ func repeat() -> void:
 		_lay_step = 0
 		_tasaus_kierros = 0
 		_tilt_k = rng.randf_range(0.06, 0.14) * (1.0 if rng.randf() < 0.5 else -1.0)
-		_nagged = false
 		_lay_pen = maxf(0.0, _lay_pen)
 		# Tehoammunta vanhoilla arvoilla: rummut, suuntaus ja kuplat ovat yhä kohdallaan eikä heitintä ole koskettu,
 		# joten suuntaaja ilmoittaa suoraan VALMIS. Ennen koko suuntaus tehtiin turhaan uudestaan, vaikka mikään ei
 		# muuttunut. Vaikealla heitin suunnataan silti joka laukaukselle uudestaan, kuten oikeassa harjoituksessa.
 		if _cmd_same and not vaikea():
-			_say("suuntaaja", "Arvot ennallaan.", 2.0)
 			_after(0.6, report_ready)
 			return
 		_narrate(_step_text(), 6.0)
