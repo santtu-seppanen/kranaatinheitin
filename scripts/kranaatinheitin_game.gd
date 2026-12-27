@@ -644,7 +644,7 @@ static func koro_words(e: float) -> String:
 	return num_words(int(roundf(e)))
 
 
-static func lataus_words(n: int, p: int) -> String:
+func lataus_words(n: int, p: int) -> String:
 	if isku():
 		return "Lataan iskun %s" % PANOS_ORD[clampi(p, 0, PANOS_MAX)]
 	return "Lataan %s %s" % [["kerran", "kaksi kertaa", "kolme kertaa", "neljä kertaa", "viisi kertaa"][clampi(n, 1, 5) - 1], PANOS_ORD[clampi(p, 0, PANOS_MAX)]]
