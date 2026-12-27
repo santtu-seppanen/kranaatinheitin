@@ -32,6 +32,7 @@ const Vaunut := preload("res://scripts/vaunut.gd")
 const Sulku := preload("res://scripts/sulku.gd")
 const Tulimuodot := preload("res://scripts/tulimuodot.gd")
 const Sormimitta := preload("res://scripts/sormimitta.gd")
+const Ote := preload("res://scripts/ote.gd")
 const Pose := preload("res://scripts/pose.gd")
 const Looks := preload("res://scripts/looks.gd")
 const HintBar := preload("res://scripts/hint_bar.gd")
@@ -2778,25 +2779,47 @@ func _kranaattiote(r: String, kiinni: bool, kohta: Transform3D, nopeus: float) -
 	o.w = move_toward(o.w, 1.0 if kiinni else 0.0, delta / OTTEEN_AIKA)
 	if o.w == 0.0:
 		ch.clear_ik()
+		for lr: String in ["_r", "_l"]:
+			ch.clear_grip(lr)
 		_kranaattiotteet.erase(r)
 		return 0.0
-	_kammenet_kranaatilla(ch, o.kohta, 0.2, smoothstep(0.0, 1.0, o.w), o.lepo)
+	_kammenet_kranaatilla(ch, o.kohta, 0.28, smoothstep(0.0, 1.0, o.w), o.lepo)
 	return o.w
 
 
-## Kämmenet kranaatin kummallakin kyljellä, kohta = etäisyys pyrstöstä akselia pitkin (rungon paksuin kohta 0,27).
-## Sormet jäävät puoliksi koukkuun rungon ympärille.
+## Kädet kranaatin kummallakin kyljellä sylinteriotteessa (ote.gd): sormet kiertyvät rungon ympärille. kohta = etäisyys
+## pyrstöstä akselia pitkin (rungon paksuin kohta), paino = matka lepoasennosta (lepo) täyteen otteeseen.
+const KRANAATTI_R := 0.041
+const OTTEIDEN_PORRAS := 0.038  # oikea käsi näin paljon ylempänä ja vasen alempana, etteivät sormet mene ristiin
+const KRANAATTI_OTE := {"oblique": 0.12, "sivuava": true}
+
 func _kammenet_kranaatilla(ch: Node3D, xf: Transform3D, kohta: float, paino: float, lepo: Dictionary, kadet := ["_r", "_l"]) -> void:
 	var axis := xf.basis.y.normalized()
 	var mid := xf.origin + axis * kohta
 	var right := ch.global_basis.x.normalized()
 	right = (right - axis * right.dot(axis)).normalized()
+	var inv := ch.global_transform.affine_inverse()
 	for lr: String in kadet:
-		var out := right if lr == "_r" else -right  # kranaatin keskeltä tämän käden puolelle
+		var sd := 1.0 if lr == "_r" else -1.0
+		var meta := "kranaattiote" + lr
+		if not ch.has_meta(meta):
+			ch.set_meta(meta, Ote.solve(ch, lr, KRANAATTI_R, KRANAATTI_OTE, Ote.fit(ch, lr, KRANAATTI_R, KRANAATTI_OTE)))
+		var g: Dictionary = ch.get_meta(meta)
+		if g.is_empty():
+			continue
 		var olka: Vector3 = ch.to_global(ch.bone_position("upperarm" + lr))
-		_hand(ch, lr, mid + out * 0.041, -out, 1.0 if lr == "_r" else -1.0, mid - olka, PALM_GAP + 0.012,
-			paino, lepo[lr], true)
-		ch.set_open_hand(lr, 0.55 * paino)
+		var k := Ote.kasi(g, inv * (mid + axis * OTTEIDEN_PORRAS * sd), inv.basis * axis, inv.basis * (-right * sd), inv.basis * (mid - olka).normalized())
+		var key := String(ch.get_meta("rooli", ch.name)) + lr
+		var asento := k.basis
+		if _ote_alku.has(key):  # otteesta toiseen: myös kämmen kääntyy pehmeästi
+			asento = (_ote_alku[key] as Basis).slerp(asento, paino)
+		var kohde: Vector3 = (lepo[lr] as Vector3).lerp(k.origin, paino)
+		ch.set_grip(lr, Ote.osittain(ch, g.rots, paino))
+		ch.set_ik("arm" + lr, "upperarm" + lr, "lowerarm" + lr, "hand" + lr, kohde,
+			ch.bone_position("upperarm" + lr) + Vector3(sd * 0.45, -0.45, 0.1))
+		ch.set_ik_orient("arm" + lr, asento, 1.0 if _ote_alku.has(key) else paino)
+		_ote_nyt[key] = asento
+		hand_goal[key] = [ch.to_global(kohde), (ch.global_basis * (asento * (g.f as Vector3))).normalized()]
 
 
 ## Hahmon paikka heittimellä: suuntaaja, apusuuntaaja ja lataaja kiertävät tuen jalkojen mukana.
@@ -2894,6 +2917,7 @@ func _lataajan_kasi(ch: Node3D, lr: String, ote: String, kranaatti: Transform3D,
 		_lataajan_kadet[lr] = ote
 		_lataajan_kadet_t[lr] = 0.0
 		_lataajan_lepo[lr] = ch.bone_position("hand" + lr)
+		ch.clear_grip(lr)
 		if _ote_nyt.has("lataaja" + lr):
 			_ote_alku["lataaja" + lr] = _ote_nyt["lataaja" + lr]
 	_lataajan_kadet_t[lr] += delta
@@ -5169,6 +5193,8 @@ func ohita_isku() -> void:
 		_held = null
 	for r: String in _kranaattiotteet:
 		(_people[r] as Node3D).clear_ik()
+		for lr: String in ["_r", "_l"]:
+			(_people[r] as Node3D).clear_grip(lr)
 	_kranaattiotteet.clear()
 	for nro: int in ([1, OMA_RYHMA, 3] if joukkue() else [OMA_RYHMA]):
 		var paikka: Vector3 = MUUT_RYHMAT[nro] if MUUT_RYHMAT.has(nro) else Vector3.ZERO
@@ -5704,7 +5730,7 @@ func _hit_props(at: Vector3, rad: float, tears: int) -> void:
 		_pirstaloi(pala, at)
 		pirstaloitu += 1
 	if pirstaloitu > 0:
-		Sfx.play("rattle_hard", -7.0, 0.8)
+		Sfx.play("sot_ryske", -6.0, rng.randf_range(0.9, 1.1))
 	for aj: Dictionary in pr.ajoneuvot:
 		var d_aj := _ajoneuvon_etaisyys(aj, at)
 		if d_aj <= rad * 0.75:
@@ -5933,11 +5959,11 @@ func _jalki(aj: Dictionary, from: Vector3, sade: float) -> Vector3:
 	return car.to_global(paras)
 
 
-## Sirpaleet panssarin kylkeen: metallinen kilahdus ja kipinät.
+## Sirpaleet panssarin kylkeen: kuiva rapsahdus ja kipinät.
 func _kilahda(aj: Dictionary, at: Vector3, kipinoita: int) -> void:
 	if _t - _kilahdus_t > 0.2:
 		_kilahdus_t = _t
-		Sfx.play("rattle_hard", -6.0, rng.randf_range(1.7, 2.2))
+		Sfx.play("sot_ryske", -6.0, rng.randf_range(1.3, 1.6))
 	var car: Node3D = aj.n
 	var keski := car.to_global((aj.laatikko as AABB).get_center())
 	var puoli := Vector3(at.x - keski.x, 0, at.z - keski.z).normalized()
@@ -5971,7 +5997,7 @@ func _katko_puut(at: Vector3, sade: float, palo := false) -> void:
 		aani = true
 		_katkaise(puu, at, clampf(0.3 + 0.25 * d / sade + rng.randf_range(-0.06, 0.06), 0.25, 0.6), palo or rng.randf() < 0.6)
 	if aani:
-		Sfx.play("rattle_hard", -5.0, 0.5)
+		Sfx.play("sot_ryske", -4.0, 0.7)
 
 
 func _katkaise(puu: Dictionary, at: Vector3, osuus: float, palo := false) -> void:
@@ -6958,6 +6984,7 @@ func _release_hands(ch: Node3D) -> void:
 		_ote_alku.erase(String(ch.get_meta("rooli", ch.name)) + lr)
 		hand_goal.erase(String(ch.get_meta("rooli", ch.name)) + lr)
 		ch.set_open_hand(lr, 0.0)
+		ch.clear_grip(lr)
 
 
 ## Takaisin heittimen ääreen seuraavaa tulitehtävää varten.

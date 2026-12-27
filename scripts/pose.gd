@@ -21,7 +21,8 @@ static func palm_down(fingers: Vector3, left: bool) -> Basis:
 ## kiinnityskohta). Verkko lasketaan luiden nykyasennosta (ei bake_mesh: se päivittyy vasta seuraavassa ruudussa),
 ## ja housujen kankaan paksuus lisätään pinnan normaalin suuntaan, jotta esine tulee kankaan päälle eikä ihoon.
 ## Ilman näyttöä (headless) verkkoa ei paisteta: palauttaa tyhjän, ja kutsuja käyttää varalla luuta.
-static func limb_points(ch: Node3D, space: Node3D, bones: Array) -> PackedVector3Array:
+## weights (valinnainen): jokaista palautettua pistettä kohden {luun nimi: paino} (ote.gd:n sovitus).
+static func limb_points(ch: Node3D, space: Node3D, bones: Array, weights: Variant = null) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	if DisplayServer.get_name() == "headless":
 		return out
@@ -67,6 +68,15 @@ static func limb_points(ch: Node3D, space: Node3D, bones: Array) -> PackedVector
 				vp += (m * rv[v]) * wk
 				np += (m.basis * rn[v]) * wk
 			np = np.normalized()
+			if weights != null:
+				var paino := {}
+				for k in per:
+					var b: int = bi[v * per + k]
+					var nimi := str(sk.get_bind_name(b))
+					if nimi == "":
+						nimi = skel.get_bone_name(sk.get_bind_bone(b))
+					paino[nimi] = float(paino.get(nimi, 0.0)) + bw[v * per + k]
+				weights.append(paino)
 			var pants: bool = mi == ch.body_mi and cs.size() == rv.size() and roundi(cs[v].r * 4.0) == 2
 			out.append(space.to_local(xf * (vp + np * (PUFF if pants else 0.0))))
 	return out

@@ -121,6 +121,12 @@ Mittaus `--mittaa`-tilassa: asennonlaskenta 1,22 → noin 1,0 ms/ruutu.
 
 Mittaluvut ovat Apple M4 Pro, 1280 × 720, ikkunatila: noin 300 ruutua sekunnissa (3,4 ms/ruutu).
 
+## Ote kranaatista
+
+Panostaja ja lataaja pitävät kranaattia sylinteriotteella (`scripts/ote.gd`, tuotu Normipäivä-pelistä): sormien jaokset
+sivuavat rungon pintaa ja sovitetaan hahmon verkkoon (ilman ikkunaa sovitusta ei tehdä). Oikea käsi on rungolla ylempänä
+ja vasen alempana, etteivät sormet mene ristiin.
+
 ## Juoksu ja korkea polviasento
 
 Asemaanajon juoksu ja panostajan polviasento lasketaan luustolle (`scripts/juoksu.gd`, `character.gd liiku`), ei

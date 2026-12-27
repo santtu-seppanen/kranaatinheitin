@@ -55,3 +55,9 @@ Korjaus ajetaan `character.gd _update_pose`:ssa animaation, IK:n, otteiden ja ni
 - Tässä pelissä tarkistus tehdään joka ruutu vain raajoille, joita koodi ohjaa IK:lla, ohituksilla tai otteella
   (suuntaajan kädet käsipyörillä, lataajan kädet kranaatissa, johtajan kädet kiikarissa); muuten joka kuudes ruutu
   (`character.gd _lapimeno_nyt`).
+
+## Kylkipäät ja nivelrajat
+
+Vartalon sivusuuntaisten kappaleiden päät ovat litteitä ellipsoideja (`_este_sade`), eivät kappaleen paksuisia palloja,
+jotka ulottuivat kyljestä ihon ulkopuolelle ja työnsivät roikkuvaa kättä turhaan. Korjausehdokkaat arvioidaan
+nivelrajauksen jälkeen (`_rajattu_energia`), jottei rajaus siirrä valittua asentoa takaisin esteen sisään.

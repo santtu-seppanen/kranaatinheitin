@@ -14,6 +14,7 @@ Sotilaalliset käyttöliittymä- ja tunnelmaäänet:
 - sot_naksu_0..2.wav: metallinen napsahdus (valinta, Enter).
 - sot_tikki_0..2.wav: kassakaapin rullan naksu (lukemien selaus pöytäkirjassa).
 - sot_sarky_0..2.wav: kumea rusahdus, kun ajoneuvon ikkuna hajoaa.
+- sot_ryske_0..2.wav: puun ja romun ryske iskemässä (katkeava puu, pirstoutuva maali, sirpaleet panssariin).
 - sot_kolahdus_0..1.wav: kranaatti kolahtaa käteen / laatikkoon.
 - sot_pilli.wav: sotilaan pilli (rike, huuti).
 - sot_radio_0..1.wav: radion rasahdus ja kohina (tulenjohdon ilmoitus).
@@ -225,6 +226,20 @@ def sarky(rng):
     return x
 
 
+def ryske(rng):
+    """Iskemän pirstomat puut ja esineet: tömähdys ja harveneva rasahtelu. Pelkkää kohinaa, joten mikään ei soi."""
+    x = hiljaisuus(0.5)
+    n = int(0.12 * SR)
+    lisaa(x, [v * e for v, e in zip(alipaasto(alipaasto(kohina(n, rng), 300), 300), verho(n, 0.002, 0.04))], 0.0, 6.0)
+    r = int(0.02 * SR)
+    for i in range(22):
+        alku = 0.0 if i == 0 else rng.random() ** 1.6 * 0.35
+        sale = kaistapaasto(kohina(r, rng), 350, rng.uniform(1500, 2800))
+        lisaa(x, [v * e for v, e in zip(sale, verho(r, 0.0003, rng.uniform(0.002, 0.006)))], alku,
+              rng.uniform(0.7, 1.6) * math.exp(-alku / 0.14))
+    return x
+
+
 def kolahdus(rng):
     """Raskas metallinen kolahdus: matala sointi ja tylppä isku."""
     n = int(0.35 * SR)
@@ -314,6 +329,7 @@ def sotilasaanet():
     for i in range(3):
         kirjoita("sot_tikki_%d.wav" % i, tikki(random.Random(5600 + i)))
         kirjoita("sot_sarky_%d.wav" % i, sarky(random.Random(5700 + i)))
+        kirjoita("sot_ryske_%d.wav" % i, ryske(random.Random(5800 + i)))
     for i in range(2):
         kirjoita("sot_kolahdus_%d.wav" % i, kolahdus(random.Random(5100 + i)))
         kirjoita("sot_radio_%d.wav" % i, radio(random.Random(5200 + i)))
