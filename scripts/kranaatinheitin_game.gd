@@ -2826,7 +2826,7 @@ func _siirra_jalkoja(delta: float) -> void:
 		var kohde := _lay_to.x if _laying else tube_s
 		if not _jalat_siirtyy and absf(kohde - _jalat_s) > JALKA_VARA:
 			_jalat_siirtyy = true
-			Sfx.play("rattle", -12.0, 1.1)
+			Sfx.play("rattle", -10.0, 1.0)
 		if _jalat_siirtyy and _jalkaote >= 1.0:
 			_jalat_s = lerpf(_jalat_s, tube_s, 1.0 - exp(-8.0 * delta))
 			if absf(kohde - _jalat_s) < 6.0:
@@ -3524,7 +3524,7 @@ func _pystytys_valmis() -> void:
 	if phase != "pystytys":
 		return
 	tilt = 0.0
-	Sfx.play("rattle", -8.0, 1.4)
+	Sfx.play("rattle", -7.0, 1.0)
 	_start_target()
 
 
@@ -5040,7 +5040,7 @@ func turn_screws(ds: float, de: float, dt: float) -> void:
 	tilt = clampf(tilt + dt + ds * _tilt_k, -12.0, 12.0)  # sivun kääntö heittää heitintä sivulle: kuplaan satunnainen kallistus
 	_crank_a += Vector2(ds, de) * (TAU / CRANK_MIL)
 	if (absf(ds) + absf(de) + absf(dt)) > 0.0 and fmod(_t, 0.18) < get_process_delta_time():
-		Sfx.play("rattle", -16.0, 1.6)
+		Sfx.play("rattle", -14.0, 1.2)
 
 
 ## VALMIS (suuntaaja-rooli): virhe piiruina ja kuplat -> pisteet; liian aikainen = hajonta (ei rike). Suunta
@@ -5933,11 +5933,11 @@ func _jalki(aj: Dictionary, from: Vector3, sade: float) -> Vector3:
 	return car.to_global(paras)
 
 
-## Sirpaleet panssarin kylkeen: metallinen kilahdus ja kipinät.
+## Sirpaleet panssarin kylkeen: kumea kumahdus ja kipinät.
 func _kilahda(aj: Dictionary, at: Vector3, kipinoita: int) -> void:
 	if _t - _kilahdus_t > 0.2:
 		_kilahdus_t = _t
-		Sfx.play("rattle_hard", -6.0, rng.randf_range(1.7, 2.2))
+		Sfx.play("rattle_hard", -5.0, rng.randf_range(0.95, 1.2))
 	var car: Node3D = aj.n
 	var keski := car.to_global((aj.laatikko as AABB).get_center())
 	var puoli := Vector3(at.x - keski.x, 0, at.z - keski.z).normalized()
@@ -5971,7 +5971,7 @@ func _katko_puut(at: Vector3, sade: float, palo := false) -> void:
 		aani = true
 		_katkaise(puu, at, clampf(0.3 + 0.25 * d / sade + rng.randf_range(-0.06, 0.06), 0.25, 0.6), palo or rng.randf() < 0.6)
 	if aani:
-		Sfx.play("rattle_hard", -5.0, 0.5)
+		Sfx.play("puu", -5.0, rng.randf_range(0.85, 1.0))
 
 
 func _katkaise(puu: Dictionary, at: Vector3, osuus: float, palo := false) -> void:
