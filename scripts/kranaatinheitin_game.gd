@@ -58,7 +58,7 @@ const MAX_SHOTS := 5  # kranaatteja tulitehtävää kohden (joukkueen isku ei ku
 ## yhteislaukauksena harjoituksen johtajan käskystä.
 const ISKU_N := 4
 const ISKU := 9  # iskun tunnus ampumiskomennossa (val_n, pöytäkirja): 1–5 ovat tavallisia sarjoja
-const LATAUS_VALI := 4.2  # sarjan laukausväli (s): koko latausliike normaalinopeudella, seuraava alkaa edellisen lähdettyä
+const LATAUS_VALI := 3.2  # sarjan laukausväli (s): koko latausliike normaalinopeudella, seuraava alkaa edellisen lähdettyä
 const LENNON_ALKU := 1.5  # viimeisenkin kranaatin lentoa näytetään näin kauan ennen siirtymää maalialueelle (s)
 const LENTOKOKO := 0.065  # lentonäkymän kranaatin suurennos etäisyyden metriä kohti: juuri sen verran, että se erottuu
 const ISKEMAAN := 1.0  # hypyn jälkeen ensimmäinen iskemä tulee näin pian (s)
@@ -162,7 +162,7 @@ const SPOTS := {
 	"laskija": [Vector3(-5.1, 0, 2.5), -1.09],  # maavallin ulkopuolella huutomatkan päässä, kasvot tasoon ja heittimeen
 }
 const TASO_POYTA := Vector3(-4.61, 0, 2.25)  # laskijan tuliasemataso (pöytä kartalla) laskijan edessä
-const AMMUSLAATIKKO := Vector3(1.38, 0.535, 0.7)  # panostajan viereisen laatikkopinon kansi (_build_pit): kranaatit valmiina
+const AMMUSLAATIKKO := Vector3(1.27, 0.535, 0.74)  # panostajan viereisen laatikkopinon kansi (_build_pit): kranaatit valmiina
 ## Maalialueen ajoneuvot: Normipäivän mallit (scripts/vehicles.gd) armeijan väreissä ja mustalla
 ## sotilasrekisterikilvellä. Malli ja sävy arvotaan maalialueittain, jotta kohteet eivät ole keskenään
 ## samanlaisia: kalustoa on kuorma-autosta maastoautoon kuten huolletulla tuliasema-alueella.
@@ -2385,7 +2385,7 @@ func _rakenna_ammuspoyta() -> void:
 		var k := _round()
 		t.add_child(k)
 		k.rotation.x = PI / 2.0  # kyljellään laatikon kannella, kärki poispäin heittimestä
-		k.position = Vector3(-0.148 + i * 0.074, 0.041, -0.215)
+		k.position = Vector3(0.148 - i * 0.074, 0.041, -0.215)  # viimeinen (ensin otettava) lähimpänä panostajaa
 		_poydan_kranaatit.append(k)
 
 
@@ -2652,16 +2652,17 @@ func _pose_hands() -> void:
 
 ## Kranaatin matka laatikolta putken suulle: panostaja nostaa sen ja ojentaa, lataaja ottaa vastaan ja vie putken suulle.
 ## Ajat laukauksen latauksen alusta (s); lataaja päästää kranaatin hetkellä PAASTO.
-const OJENNETTU := 1.1  # panostaja on kääntynyt ja kranaatti on lataajan ulottuvilla
-const LATAAJA_KURKOTTAA := 0.45  # lataaja on noussut ja ojentaa kätensä valmiiksi
-const PANOSTAJA_IRTI := 1.6
-const SUULLA := 2.5  # kranaatti putken suun yläpuolella
-const SUUSSA := 3.0  # pyrstö suun sisällä
-const PAASTO := 3.8
+const OJENNETTU := 0.8  # panostaja on kääntynyt ja kranaatti on lataajan ulottuvilla
+const LATAAJA_KURKOTTAA := 0.35  # lataaja on noussut ja ojentaa kätensä valmiiksi
+const PANOSTAJA_IRTI := 1.15
+const SUULLA := 1.85  # kranaatti putken suun yläpuolella
+const SUUSSA := 2.25  # pyrstö suun sisällä
+const PAASTO := 2.8
 const LUOVUTUS := Vector3(0.68, 0.9, 0.4)  # kranaatin rungon keskikohta luovutuksessa: panostajan ja lataajan välissä
 const SUUN_YLLA := 0.13  # kranaatti tuodaan suulle näin paljon ylempää: pyrstö mahtuu reunan yli
 const PANOSTAJA_OJENTAA := 0.15  # panostajan suunta luovutuksessa (rotation.y, kohti lataajaa); laatikolla SPOTS.ammusmies
 const PANOSTAJAN_SELKA := -0.5  # kyykyssä selkä suorana (_kumarra)
+const PANOSTAJAN_KURKOTUS := -0.15  # kumarrus laatikolle: suorana kädet eivät ylety kranaattiin
 const PANOSTAJAN_ASKEL := Vector3(-0.03, 0, -0.18)  # panostaja astuu lataajaa kohti
 const LATAAJA_SUULLA := 0.44  # lataaja on suulle vietäessä polvillaan näin paljon putken oikealla puolella (m)
 const LATAAJA_LAUKAUKSESSA := 0.8  # laukauksessa kumartuneena tukeen nojaten: kypärä mahtuu putken viereen
@@ -2754,9 +2755,9 @@ func _ojenna_kranaatti(delta: float) -> void:
 	pn.rotation.y = lerpf(SPOTS.ammusmies[1], PANOSTAJA_OJENTAA, ojennus)
 	pn.position = SPOTS.ammusmies[0] + PANOSTAJAN_ASKEL * ojennus
 	pn.play(_idle_anim("ammusmies"), 0.4)
-	# Selkä suorana ja katse lataajassa; kumartuu vain laukaukseen.
+	# Kumartuu kurottamaan laatikolle, ojentaessaan selkä suorana ja katse lataajassa; muuten kumartuu vain laukaukseen.
 	var suoja := smoothstep(0.0, 1.0, _suoja)
-	_kumarra(pn, lerpf(PANOSTAJAN_SELKA, SUOJA_KUMARRUS.ammusmies, suoja))
+	_kumarra(pn, lerpf(lerpf(PANOSTAJAN_KURKOTUS, PANOSTAJAN_SELKA, ojennus), SUOJA_KUMARRUS.ammusmies, suoja))
 	var lat: Vector3 = _people.lataaja.position - pn.position
 	var katse := clampf(wrapf(atan2(-lat.x, -lat.z) - pn.rotation.y, -PI, PI), -1.1, 1.1) * (1.0 - suoja)
 	for luu: String in ["neck_01", "Head"]:
@@ -2792,12 +2793,17 @@ func _kranaattiote(r: String, kiinni: bool, kohta: Transform3D, nopeus: float) -
 ## pyrstöstä akselia pitkin (rungon paksuin kohta), paino = matka lepoasennosta (lepo) täyteen otteeseen.
 const KRANAATTI_R := 0.041
 const OTTEIDEN_PORRAS := 0.038  # oikea käsi näin paljon ylempänä ja vasen alempana, etteivät sormet mene ristiin
+const OTTEIDEN_VALI := 0.075  # makaavalla kranaatilla kummankin käden etäisyys otekohdasta (m)
 const KRANAATTI_OTE := {"oblique": 0.12, "sivuava": true}
 
 func _kammenet_kranaatilla(ch: Node3D, xf: Transform3D, kohta: float, paino: float, lepo: Dictionary, kadet := ["_r", "_l"]) -> void:
 	var axis := xf.basis.y.normalized()
 	var mid := xf.origin + axis * kohta
 	var right := ch.global_basis.x.normalized()
+	# Laatikolla makaava kranaatti on hahmoon nähden poikittain: sivuilta otettava ote ei siihen käy (kämmenten suunta
+	# häviäisi), joten kämmenet tulevat ylhäältä, kumpikin omalle puolelleen. Pystyyn käännettäessä ote vaihtuu liukuen.
+	var poikittain := axis.dot(right)
+	var vaaka := smoothstep(0.5, 0.85, absf(poikittain))
 	right = (right - axis * right.dot(axis)).normalized()
 	var inv := ch.global_transform.affine_inverse()
 	for lr: String in kadet:
@@ -2809,7 +2815,9 @@ func _kammenet_kranaatilla(ch: Node3D, xf: Transform3D, kohta: float, paino: flo
 		if g.is_empty():
 			continue
 		var olka: Vector3 = ch.to_global(ch.bone_position("upperarm" + lr))
-		var k := Ote.kasi(g, inv * (mid + axis * OTTEIDEN_PORRAS * sd), inv.basis * axis, inv.basis * (-right * sd), inv.basis * (mid - olka).normalized())
+		var vali := lerpf(OTTEIDEN_PORRAS, OTTEIDEN_VALI * signf(poikittain), vaaka)
+		var sisaan := (-right * sd).lerp(Vector3.DOWN, vaaka)
+		var k := Ote.kasi(g, inv * (mid + axis * vali * sd), inv.basis * axis, inv.basis * sisaan, inv.basis * (mid - olka).normalized())
 		var key := String(ch.get_meta("rooli", ch.name)) + lr
 		var asento := k.basis
 		if _ote_alku.has(key):  # otteesta toiseen: myös kämmen kääntyy pehmeästi

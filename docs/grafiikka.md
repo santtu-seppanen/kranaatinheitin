@@ -174,8 +174,8 @@ Putki on ontto (`_avoin_lierio`, `_putken_sisus`): suun reuna, sisäpinta tummuu
   käsin. HUOMIO-kohdassa (`SUUSSA`) vasen käsi laskeutuu tuen poikkiputkelle, ja päästön jälkeen oikea tuen jalalle
   (`_lataajan_ote`): hän vakauttaa heitintä laukauksen ajan kasvot siihen päin. Panostaja on kyykyssä selkä suorana ja katsoo
   lataajaa. Kranaatin reitti on `_ojenna_kranaatti`, ajat vakioissa `OJENNETTU`…`SUUSSA`. Ote vaihtuu
-  pehmeästi edellisestä, myös kämmenen asento (`_ote_alku`). Kierto kestää 4,2 s (`LATAUS_VALI`), ja kranaatti irtoaa
-  3,8 s:n kohdalla (`PAASTO`).
+  pehmeästi edellisestä, myös kämmenen asento (`_ote_alku`). Kierto kestää 3,2 s (`LATAUS_VALI`), ja kranaatti irtoaa
+  2,8 s:n kohdalla (`PAASTO`).
 - **Johtajan käsimerkit** (`_johtajan_merkki`, tila `_merkki`): käsi sivulla, ylös ja alas samaan aikaan sanojen kanssa. Kiikari
   roikkuu ammunnan ajan rinnalla.
 - **Johtajan asento** (`_johtaja_polvillaan`): koordinaattimenetelmässä hän on koko ajan polvillaan. Suorasuuntauksessa hän
