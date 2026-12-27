@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Johtajan puhutut komennot (assets/sounds/komennot/): Chatterbox-puhemalli (MIT, Resemble AI), malliäänenä Normipäivän
+"""Johtajan puhutut komennot ja asemaanajon repliikit (assets/sounds/komennot/): Chatterbox-puhemalli (MIT, Resemble AI), malliäänenä Normipäivän
 näytelty poliisin ääni (normipaiva-vaala tools/aanet/nayttelijat/poliisi.flac, tehty sanallisesta kuvauksesta, ei oikea
 ihminen). Asennus kuten normipaiva-vaala tools/aanet/puheaani.py:ssä.
 
@@ -17,7 +17,16 @@ sys.path.insert(0, NORMI)
 import nayttele as N  # noqa: E402
 
 ULOS = os.path.join(TAALLA, "..", "..", "assets", "sounds", "komennot")
-REF = os.path.join(N.REFS, "poliisi.flac")
+REF = "poliisi"  # johtaja; muilla asemaanajon puhujilla oma malliääni (ASEMA)
+# Asemaanajon repliikit (asemaanajo.gd): malliääni -> repliikit.
+ASEMA = {
+    "pekka": ["Heitinryhmä, asemaan!"],  # harjoituksen johtaja
+    "poliisi": ["Vastin tähän!", "Vien kiinnityspisteen!", "Siinä!", "Kiinnityspiste pystyssä!"],  # heittimen johtaja
+    "masa": ["Selvä, tähän!"],  # panostaja
+    "joni": ["Vastin paikallaan!"],  # apusuuntaaja
+    "sivikki-timo": ["Ota tuki!"],  # suuntaaja
+    "esa": ["Putki vastimessa ja tuessa!"],  # lataaja
+}
 KASKY = (0.9, 0.35)  # (exaggeration, cfg_weight): huudettu komento
 LUKU = (0.7, 0.45)
 PUHE = (0.55, 0.5)
@@ -53,6 +62,15 @@ def rivit():
         yield s, PUHE
 
 
+def kaikki():
+    """(teksti, tyyli, malliääni)"""
+    for teksti, tyyli in rivit():
+        yield teksti, tyyli, REF
+    for ref, tekstit in ASEMA.items():
+        for s in tekstit:
+            yield s, KASKY, ref
+
+
 def main():
     import librosa
     import numpy as np
@@ -66,7 +84,7 @@ def main():
     torch.load = lambda *x, **k: lataa(*x, **{**k, "map_location": "cpu"})
     m = ChatterboxMultilingualTTS.from_pretrained(device=torch.device("mps"))
     proc, asr = Wav2Vec2Processor.from_pretrained(N.ASR), Wav2Vec2ForCTC.from_pretrained(N.ASR).eval()
-    for teksti, (ex, cfg) in rivit():
+    for teksti, (ex, cfg), ref in kaikki():
         a = avain(teksti)
         dst = os.path.join(ULOS, a + ".mp3")
         if (vain and a not in vain) or (not vain and os.path.exists(dst)):
@@ -74,7 +92,7 @@ def main():
         ehdokkaat = []
         for n in range(OTOT):
             torch.manual_seed(sum(map(ord, a)) + n + int(os.environ.get("SIEMEN", 0)))
-            y = m.generate(teksti, language_id="fi", audio_prompt_path=REF, exaggeration=ex, cfg_weight=cfg).squeeze().numpy()
+            y = m.generate(teksti, language_id="fi", audio_prompt_path=os.path.join(N.REFS, ref + ".flac"), exaggeration=ex, cfg_weight=cfg).squeeze().numpy()
             sf.write(os.path.join(otot, "%s_%d.wav" % (a, n)), y, m.sr)
             with torch.no_grad():
                 ids = asr(proc(librosa.resample(y, orig_sr=m.sr, target_sr=16000), sampling_rate=16000,

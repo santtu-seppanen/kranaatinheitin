@@ -45,7 +45,7 @@
   and mud" (https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) ja "100 CC0 metal and
   wood SFX", CC0, sekä cloth.ogg; matalat tömähdykset ja putken soinnahdus syntetisoitu. `tools/aanet/rakenna_asema.py`.
 - komennot/*.mp3 (johtajan puhutut komennot): Chatterbox-puhemalli (MIT), malliäänenä Normipäivän näytelty poliisin ääni
-  (sanallisesta kuvauksesta tehty, ei oikea ihminen), `tools/aanet/tee_komennot.py`.
+  (sanallisesta kuvauksesta tehty, ei oikea ihminen), `tools/aanet/tee_komennot.py`. Asemaanajon muiden puhujien\n  repliikit samalla mallilla, malliääninä Normipäivän näytellyt äänet pekka, masa, joni, sivikki-timo ja esa.
 - breath_0–4.ogg (raskas hengitys): "Heavy breathing 2" – ezwa, Wikimedia Commons,
   https://commons.wikimedia.org/wiki/File:Heavy_breathing_2.ogg (public domain). Leikattu hengityskierroksiksi,
   verkkohurina ja kohina poistettu (`tools/aanet/rakenna_pyora_hengitys.py`).

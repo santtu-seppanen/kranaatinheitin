@@ -128,6 +128,13 @@ func puhu(avaimet: Array) -> void:
 	_puhu_seuraava()
 
 
+## Repliikki edellisten perään: asemaanajossa kukaan ei puhu toisen päälle eikä katkaise toista.
+func puhu_jonoon(avaimet: Array) -> void:
+	_puhejono.append_array(avaimet)
+	if not _puhe.playing:
+		_puhu_seuraava()
+
+
 func _puhu_seuraava() -> void:
 	if _puhejono.is_empty():
 		return
