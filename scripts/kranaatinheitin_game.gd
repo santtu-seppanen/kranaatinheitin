@@ -3169,6 +3169,9 @@ const PUHEVAIHEET := ["havainto_info", "kasky", "suuntaus", "ammunta", "havainto
 func _speak(r: String, text: String) -> void:
 	if not (phase in PUHEVAIHEET):
 		return
+	text = Komennot.puhuttava(text)
+	if text == "":
+		return
 	var osat := Komennot.osat(text, r)
 	if osat.is_empty():
 		_diag("PUHE puuttuu %s: %s" % [r, text])

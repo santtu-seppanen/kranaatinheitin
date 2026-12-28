@@ -46,7 +46,7 @@
   wood SFX", CC0, sekä cloth.ogg; matalat tömähdykset ja putken soinnahdus syntetisoitu. `tools/aanet/rakenna_asema.py`.
 - komennot/**/*.mp3 (heitinryhmän puhutut tulitoiminnan repliikit): Chatterbox-puhemalli (MIT), malliääninä
   Normipäivän näytellyt äänet (sanallisista kuvauksista tehtyjä, eivät oikeita ihmisiä): juuressa johtaja (poliisi),
-  alikansioissa suuntaaja (sivikki-timo), lataaja (esa), ammusmies (masa), laskija (joni) ja valvoja (pekka).
+  alikansioissa suuntaaja (sivikki-timo), lataaja (esa), laskija (joni) ja valvoja (pekka).
   `tools/aanet/tee_komennot.py`.
 - breath_0–4.ogg (raskas hengitys): "Heavy breathing 2" – ezwa, Wikimedia Commons,
   https://commons.wikimedia.org/wiki/File:Heavy_breathing_2.ogg (public domain). Leikattu hengityskierroksiksi,

@@ -41,43 +41,36 @@ def lukusanat():
 
 
 KERRAT = ["Kerran", "Kaksi kertaa", "Kolme kertaa", "Neljä kertaa", "Viisi kertaa"]
-PANOKSET = [j + " panos!" for j in ["Nollas", "Ensimmäinen", "Toinen", "Kolmas", "Neljäs", "Viides"]]
 AMMUNTA = [k + v for k in KERRAT for v in [" ampukaa!", " lataa!"]] + ["Isku, ampukaa!"]
-PANOKSELLA = ["nollannella", "ensimmäisellä", "toisella", "kolmannella", "neljännellä", "viidennellä"]
 LOPUT = ["Tuli seis, tehtävä päättyi.", "Maali on tuhottu.", "Maali on pelästytetty, jos ei muuta.", "Maalissa! Nyt isku!",
          "Tuli seis!", "Hyökkäys torjuttu, loput perääntyvät.", "Vihollinen pääsi läpi esteestä.",
          "Kranaatit loppuivat, este ei pitänyt."]
-HAH = ["Häh?", "Ei se mee noin."] + ["Ensin %s." % s for s in
-       ["varoitus", "ammus ja panos", "sivuttaissuunta", "koro", "ampumiskomento", "tulta"]]
+HAH = ["Häh?", "Ei se mee noin."] + ["Ensin %s." % s for s in ["varoitus", "ampumiskomento", "tulta"]]
 
 
 def johtaja():
     for s in lukusanat():
         yield s, LUKU
-    kaskyt = ["Tulikomentoja!", "Huomio, tulta!", "Huomio!", "Tulta!", "Isku, am!"] + PANOKSET + AMMUNTA
+    kaskyt = ["Tulikomentoja!", "Huomio, tulta!", "Huomio!", "Tulta!", "Isku, am!"] + AMMUNTA
     for kuka in ["Ensimmäinen", "Toinen"]:
         kaskyt += ["%s ampunut %s!" % (kuka, m) for m in [k.lower() for k in KERRAT] + ["iskun"]]
     kaskyt += ["Vihollinen %s kohdalla!" % m for m in ["ison männyn", "ison kiven", "ison kelopuun"]]
-    for s in kaskyt + ["Metriä.", "Koro.", "Peruslukemilla suuntaa!"]:
+    for s in kaskyt + ["Metriä.", "Peruslukemilla suuntaa!"]:
         yield s, KASKY
-    for s in LOPUT + ["Maalissa! Tehoammunta tulee.", "Ei täsmää! Suunnataan uudestaan.", "Kuuluuko siellä?", "Toista.", "Ootappa, ollaan vielä kesken."]:
+    for s in LOPUT + ["Maalissa! Tehoammunta tulee.", "Ei täsmää! Suunnataan uudestaan.", "Kuuluuko siellä?", "Ootappa, ollaan vielä kesken."]:
         yield s, PUHE
 
 
 def muut():
     """puhuja (alikansio ja komennot.gd AANET) -> (malliääni, [(teksti, tyyli)])"""
-    luvut = [(s, LUKU) for s in lukusanat()]
     k = lambda rivit: [(s, KASKY) for s in rivit]
     p = lambda rivit: [(s, PUHE) for s in rivit]
-    lataan = ["Lataan %s %s!" % (m.lower(), n) for m in KERRAT for n in PANOKSELLA]
-    lataan += ["Lataan iskun %s!" % n for n in PANOKSELLA]
+    lataan = ["Lataan %s!" % m.lower() for m in KERRAT] + ["Lataan iskun!"]
     return {
-        "suuntaaja": ("sivikki-timo", luvut + k(["Tulikomentoja!", "Valmis!", "Koro.", "Peruslukemilla suuntaa!"])
+        "suuntaaja": ("sivikki-timo", k(["Tulikomentoja!", "Valmis!", "Peruslukemilla suuntaa!"])
                       + p(HAH + ["Tasaus heitti suuntausta, suunnataan uudelleen."])),
-        "lataaja": ("esa", k(lataan) + p(HAH + ["Millä panoksella?", "Panosta ei oo käsketty.", "Ei oo vielä suulla!",
-                                                 "Odota joukkueenjohtajan huomio!"])),
-        "ammusmies": ("masa", k(PANOKSET)),
-        "laskija": ("joni", luvut + k(["Panos.", "Sivu.", "Koro.", "Huomio!", "Tulta!"])),
+        "lataaja": ("esa", k(lataan) + p(HAH + ["Ei oo vielä suulla!", "Odota joukkueenjohtajan huomio!"])),
+        "laskija": ("joni", k(["Huomio!", "Tulta!"])),
         "valvoja": ("pekka", k(["Huomio!", "Tulta!", "Este.", "Tuloaika.", "Yhteislaukaus."] + AMMUNTA)
                     + p(LOPUT + ["Maalissa! Tehoammunta tulee.", "Maalissa! Nyt tehoammunta: loput kranaatit maaliin.",
                                  "Jatketaan tehoammuntaa, loput kranaatit maaliin.",

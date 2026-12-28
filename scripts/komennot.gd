@@ -1,6 +1,6 @@
 extends RefCounted
 ## Repliikki äänitiedostoiksi (assets/sounds/komennot/, tehty tools/aanet/tee_komennot.py:llä): kokonainen lause tai
-## lauseen osa, ja luvut (sivu "23-25": kaksikymmentä-kolme, kaksi, viisi; koro) lukusanoista koottuina. Johtajan äänet
+## lauseen osa, ja etäisyys lukusanoista koottuna. Johtajan äänet
 ## ovat kansion juuressa, muiden puhujien alikansioissa. Repliikki, jolle ei ole ääntä, näkyy vain puhekuplassa.
 
 const DIR := "res://assets/sounds/komennot/"
@@ -17,7 +17,7 @@ static func avain(teksti: String) -> String:
 
 
 ## Puhujat, joilla on oma ääni (alikansio); muut käyttävät johtajan ääntä.
-const AANET := {"suuntaaja": "suuntaaja/", "lataaja": "lataaja/", "ammusmies": "ammusmies/", "valvoja": "valvoja/",
+const AANET := {"suuntaaja": "suuntaaja/", "lataaja": "lataaja/", "valvoja": "valvoja/",
 	"laskija": "laskija/", "ryhmat": "laskija/"}
 
 
@@ -55,18 +55,23 @@ static func _luku(n: int) -> Array:
 	return out
 
 
-## Yhdyssanaksi kirjoitettu luku (koro: "tuhatsataneljäkymmentäseitsemän") osiksi; tyhjä, jos teksti ei ole lukusana.
-static func _lukusana(sana: String) -> Array:
-	var luku := "(yksi|kaksi|kolme|neljä|viisi|kuusi|seitsemän|kahdeksan|yhdeksän)"
-	var rx := RegEx.create_from_string("%skymmentä|%stoista|%ssataa|kymmenen|sata|tuhatta|tuhat|nolla|%s" % [luku, luku, luku, luku])
-	var out := []
-	var pituus := 0
-	for m in rx.search_all(sana):
-		if m.get_start() != pituus:
-			return []
-		pituus = m.get_end()
-		out.append("tuhat" if m.get_string() == "tuhatta" else m.get_string())
-	return out if pituus == sana.length() else []
+## Kuplan tekstistä ääneen sanottava osa: panosta, sivua ja koroa ei puhuta (ne luetaan kuplasta). Tyhjä = ei puhetta.
+static func puhuttava(teksti: String) -> String:
+	# Sivu ("23-25!"), koro lukusanana ("tuhatsata!"), panos ja laskijan arvot.
+	var luku := "(yksi|kaksi|kolme|neljä|viisi|kuusi|seitsemän|kahdeksan|yhdeksän|kymmenen|kymmentä|toista|sataa|sata|tuhatta|tuhat|nolla)"
+	if RegEx.create_from_string("^(\\d+-\\d\\d|%s+)!?$" % luku).search(teksti) != null:
+		return ""
+	if teksti.ends_with(" panos!") or teksti.begins_with("Panos ") or teksti.begins_with("Millä panoksella"):
+		return ""
+	if teksti.begins_with("Peruslukemilla suuntaa"):
+		return "Peruslukemilla suuntaa!"
+	if teksti.begins_with("Kuuluuko siellä?"):
+		return "Kuuluuko siellä?"
+	if teksti.begins_with("Lataan "):  # "Lataan kerran ensimmäisellä!" -> "Lataan kerran!"
+		return teksti.substr(0, teksti.rfind(" ")) + "!"
+	for arvo: String in ["ammus ja panos", "sivuttaissuunta", "koro"]:
+		teksti = teksti.replace(" Ensin %s." % arvo, "")
+	return teksti
 
 
 ## Repliikin äänet soittojärjestyksessä (avaimet); tyhjä, jos jokin osa puuttuu. Ensin kokonaiset lauseet, sitten
@@ -93,24 +98,11 @@ static func osat(teksti: String, puhuja := "johtaja") -> Array:
 
 static func _osa(teksti: String, puhuja: String) -> Array:
 	var t := teksti.strip_edges().rstrip(".!?,:")
-	var sivu := RegEx.create_from_string("^(\\d\\d?)-(\\d)(\\d)$").search(t)
-	var sanat := []
-	if sivu != null:
-		sanat = _luku(sivu.get_string(1).to_int()) + [ONES[sivu.get_string(2).to_int()], ONES[sivu.get_string(3).to_int()]]
-	elif t.is_valid_int():
-		sanat = _luku(t.to_int())
-	elif t.ends_with(" m") and t.trim_suffix(" m").is_valid_int():
+	var sanat := [t]
+	if t.ends_with(" m") and t.trim_suffix(" m").is_valid_int():  # etäisyys
 		sanat = _luku(t.trim_suffix(" m").to_int()) + ["metriä"]
-	elif not _lukusana(t).is_empty():
-		sanat = _lukusana(t)
-	elif RegEx.create_from_string("\\d").search(t) == null and ResourceLoader.exists(tiedosto(avain(t), puhuja)):
-		return [avain(t)]
-	else:
-		var alku := t.get_slice(" ", 0)
-		if not (alku.to_lower() in ["panos", "sivu", "koro"]) or alku == t:
-			return []
-		var loppu := _osa(t.substr(alku.length() + 1), puhuja)
-		return [] if loppu.is_empty() or not ResourceLoader.exists(tiedosto(avain(alku), puhuja)) else [avain(alku)] + loppu
+	elif RegEx.create_from_string("\\d").search(t) != null:
+		return []
 	var out := []
 	for s: String in sanat:
 		if not ResourceLoader.exists(tiedosto(avain(s), puhuja)):
