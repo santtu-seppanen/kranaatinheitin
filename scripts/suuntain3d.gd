@@ -16,12 +16,19 @@ const KUPLA_VARA := 0.24  # kuplan liike putkessa keskeltä reunaan
 const KATSE := Vector3(0.02, 0.06, 0.0)  # kameran katsepiste ja suunta siitä kameraan
 const SUUNTA := Vector3(0.02, 0.16, 1.0)
 const ALA := Vector2(2.95, 3.25)  # näkyviin mahtuva leveys ja korkeus katsepisteen tasossa
+const APU_ALA := Vector2(2.7, 1.9)  # apusuuntaajalla pelkät kuplat ja kammet
+## Kuplien ja niiden nimien paikat [suuntaimessa, apusuuntaajalla kampien yllä]: [korokupla, sivukupla].
+const KUPLAT := [[Vector3(-0.92, -0.3, 0.42), Vector3(-0.65, 0.25, 0.0)], [Vector3(-0.3, -0.62, 0.42), Vector3(0.65, 0.05, 0.0)]]
+const NIMET := [[Vector3(0, 0.49, 0), Vector3(0, 0.52, 0)], [Vector3(0, -0.2, 0), Vector3(0, 0.22, 0)]]
+const KAMMET := [Vector3(-0.8, -1.16, 0.3), Vector3(-0.65, -0.5, 0.0), Vector3(0.65, -0.5, 0.0)]
 
 var _kamera: Camera3D
 var _rummut: Array[Node3D] = []  # [sivu, koro]
 var _merkit: Array[Node3D] = []  # käskyn lukema rummussa
 var _sadat: Array[Label3D] = []
 var _lukemat: Array[Label3D] = []
+var _laite: Node3D  # suuntaimen runko ja rummut: vain suuntaajalla
+var _kuplarungot: Array[Node3D] = []
 var _kuplat: Array[MeshInstance3D] = []  # [korokupla, sivukupla]
 var _kuplatekstit: Array[Label3D] = []
 var _rumputekstit: Array[Label3D] = []
@@ -49,20 +56,22 @@ func _ready() -> void:
 	_kamera = Camera3D.new()
 	_kamera.fov = 40.0
 	add_child(_kamera)
+	_laite = Node3D.new()
+	add_child(_laite)
 	_rakenna_runko()
 	_rakenna_rumpu(false, Vector3(0, 0.28, 0.12))
 	_rakenna_rumpu(true, Vector3(1.0, -0.22, 0.12))
-	_rakenna_kupla(true, Vector3(-0.92, -0.3, 0.42))
-	_rakenna_kupla(false, Vector3(-0.3, -0.62, 0.42))
-	_rakenna_kampi("SUUNTAKAMPI ←→", Vector3(-0.8, -1.16, 0.3))
-	_rakenna_kampi("KORKOKAMPI ↑↓", Vector3(-0.9, -1.16, 0.3))
-	_rakenna_kampi("SIVUKAMPI ←→", Vector3(0.22, -1.16, 0.3))
+	_rakenna_kupla(true, KUPLAT[0][0])
+	_rakenna_kupla(false, KUPLAT[1][0])
+	_rakenna_kampi("SUUNTAKAMPI ←→", KAMMET[0])
+	_rakenna_kampi("KORKOKAMPI ↑↓", KAMMET[1])
+	_rakenna_kampi("SIVUKAMPI ←→", KAMMET[2])
 
 
 ## Liikkumattomat osat yhdeksi verkoksi.
 func _rakenna_runko() -> void:
 	var n := Node3D.new()
-	add_child(n)
+	_laite.add_child(n)
 	B.mesh(n, B.boxm(Vector3(1.9, 0.72, 0.5)), Vector3(-0.3, -0.42, 0.02), RUNKO)
 	B.mesh(n, B.cyl(0.34, 0.4, 0.3, 24), Vector3(0, -0.06, 0.12), TUMMA)
 	B.mesh(n, B.cyl(0.24, 0.24, 0.45, 24), Vector3(0, 0.75, 0.0), RUNKO)  # okulaarin varsi
@@ -80,7 +89,7 @@ func _rakenna_runko() -> void:
 func _rakenna_rumpu(koro: bool, paikka: Vector3) -> void:
 	var kiinteä := Node3D.new()
 	kiinteä.position = paikka
-	add_child(kiinteä)
+	_laite.add_child(kiinteä)
 	var rumpu := Node3D.new()
 	kiinteä.add_child(rumpu)
 	_rummut.append(rumpu)
@@ -132,6 +141,7 @@ func _rakenna_kupla(pysty: bool, paikka: Vector3) -> void:
 	if pysty:
 		n.rotation_degrees.z = -90.0  # paikallinen +X osoittaa alas
 	add_child(n)
+	_kuplarungot.append(n)
 	B.mesh(n, B.boxm(Vector3(0.82, 0.22, 0.14)), Vector3(0, 0, -0.08), TUMMA)
 	B.mesh(n, B.boxm(Vector3(0.72, 0.14, 0.02)), Vector3(0, 0, 0.0), Color(0.6, 0.78, 0.28))
 	for x: float in [-0.11, 0.11]:
@@ -139,7 +149,7 @@ func _rakenna_kupla(pysty: bool, paikka: Vector3) -> void:
 	var kupla := B.mesh(n, B.capsule(0.052, 0.2), Vector3(0, 0, 0.02), ASTEIKKO, Vector3(0, 0, 90))
 	kupla.scale.z = 0.4
 	_kuplat.append(kupla)
-	_kuplatekstit.append(_teksti(self, "KOROKUPLA" if pysty else "SIVUKUPLA", paikka + (Vector3(0, 0.49, 0) if pysty else Vector3(0, -0.2, 0)), 32, ASTEIKKO))
+	_kuplatekstit.append(_teksti(self, "KOROKUPLA" if pysty else "SIVUKUPLA", paikka + NIMET[0 if pysty else 1][0], 32, ASTEIKKO))
 
 
 ## Käsipyörä: kehä, puolat ja nuppi. Kääntyy z-akselin ympäri.
@@ -175,9 +185,9 @@ func _teksti(vanhempi: Node, teksti: String, paikka: Vector3, koko: int, vari: C
 
 
 ## Rummut, käsky, kuplat ja kammet ajan tasalle ja yksi ruutu piirtoon. Kuplat -1..1 (0 = keskellä). aktiivinen =
-## [sivu, koro]: käännettävän rummun lukema on kullanvärinen. Näkymä on sama kummallekin, mutta nuolet ja kammet vain
-## pelaajan omissa säätimissä: suuntaajalla rummut ja suuntakampi, apusuuntaajalla korko- ja sivukampi. kammet =
-## [suunta, korko, sivu] (rad), kampi_vuorossa = pelaajan kampi on nyt käytössä.
+## [sivu, koro]: käännettävän rummun lukema on kullanvärinen. Suuntaajalla näkyy koko suuntain ja suuntakampi,
+## apusuuntaajalla vain kuplat sekä korko- ja sivukampi. kammet = [suunta, korko, sivu] (rad), kampi_vuorossa =
+## pelaajan kampi on nyt käytössä.
 func paivita(koko: Vector2i, sivu: float, koro: float, kasky_sivu: float, kasky_koro: float,
 		korokupla: float, sivukupla: float, aktiivinen: Array,
 		apu: bool, kammet: Array, kampi_vuorossa: bool) -> void:
@@ -200,8 +210,11 @@ func paivita(koko: Vector2i, sivu: float, koro: float, kasky_sivu: float, kasky_
 		_lukemat[i].modulate = KULTA if aktiivinen[i] else ASTEIKKO
 	_rumputekstit[0].text = "SIVU" if apu else "SIVU  ←→"
 	_rumputekstit[1].text = "KORO" if apu else "KORO  ↑↓"
-	_kuplatekstit[0].text = "KOROKUPLA ↑↓" if apu else "KOROKUPLA"
-	_kuplatekstit[1].text = "SIVUKUPLA ←→" if apu else "SIVUKUPLA"
+	_laite.visible = not apu
+	var m := 1 if apu else 0
+	for i in 2:
+		_kuplarungot[i].position = KUPLAT[i][m]
+		_kuplatekstit[i].position = KUPLAT[i][m] + NIMET[i][m]
 	for i in 3:
 		_kammet[i].visible = apu == (i > 0)
 		(_kammet[i].get_child(0) as Node3D).rotation.z = -float(kammet[i])
@@ -211,7 +224,9 @@ func paivita(koko: Vector2i, sivu: float, koro: float, kasky_sivu: float, kasky_
 		var x := clampf(k[i], -1.0, 1.0)
 		_kuplat[i].position.x = x * KUPLA_VARA
 		_kuplat[i].material_override = B.mat(Color(0.3, 1.0, 0.4) if absf(x) < 0.2 else Color(0.96, 0.98, 0.88))
-	var korkeus := maxf(ALA.y, ALA.x * koko.y / maxf(koko.x, 1))
+	var ala := APU_ALA if apu else ALA
+	var katse := Vector3.ZERO if apu else KATSE
+	var korkeus := maxf(ala.y, ala.x * koko.y / maxf(koko.x, 1))
 	var etaisyys := korkeus * 0.5 / tan(deg_to_rad(_kamera.fov) * 0.5)
-	_kamera.look_at_from_position(KATSE + SUUNTA.normalized() * etaisyys, KATSE)
+	_kamera.look_at_from_position(katse + SUUNTA.normalized() * etaisyys, katse)
 	render_target_update_mode = SubViewport.UPDATE_ONCE

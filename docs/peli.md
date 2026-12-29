@@ -62,9 +62,10 @@
    toistot ja ilmoitukset kuuluvat ääneen kaikissa rooleissa, jokaisella puhujalla omalla synteettisellä äänellään; panosta,
    sivu ja koro kuuluvat johtajan komennossa koneen puhesynteesillä (suomenkielinen järjestelmäääni;
    ilman sitä ne luetaan puhekuplista), eikä niitä toisteta
-   (`scripts/komennot.gd`, äänet `tools/aanet/tee_komennot.py`). Suuntaajalla ja apusuuntaajalla
-   on sama näkymä: vasemmalla kollimaattorikuva tähtäyslinjoineen ja oikealla 3D-suuntain (`scripts/suuntain3d.gd`),
-   jossa rummut ja libellit ovat kiinni samassa laitteessa. Säätimet ovat eri:
+   (`scripts/komennot.gd`, äänet `tools/aanet/tee_komennot.py`). Suuntaajan näkymässä
+   on vasemmalla kollimaattorikuva tähtäyslinjoineen ja oikealla 3D-suuntain (`scripts/suuntain3d.gd`), jossa rummut ja
+   libellit ovat kiinni samassa laitteessa. Apusuuntaajan näkymässä on näkymä kohdealueelle ja alhaalla vain kuplat
+   kampineen.
 
    | Rooli | Säätimet | Tietokoneen ohjaama pari |
    |---|---|---|

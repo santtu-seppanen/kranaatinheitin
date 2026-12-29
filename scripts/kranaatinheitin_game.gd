@@ -7756,12 +7756,18 @@ func vihje_teksti() -> String:
 func _update_cam(delta: float) -> void:
 	# Suuntaimen kuva on peilattu: luvun ja putken kääntö liikuttavat kuvaa kuten oikeassa suuntaimessa.
 	_svc.pivot_offset = _svc.size * 0.5
-	_svc.scale = Vector2(-1.0 if _sight_view() else 1.0, 1.0)
-	var siirto := _tahtaimen_keskus(_size()).x - _size().x * 0.5 if _sight_view() else 0.0  # kuva ympyrän keskelle
+	var kollimaattori := _sight_view() and not apu
+	_svc.scale = Vector2(-1.0 if kollimaattori else 1.0, 1.0)
+	var siirto := _tahtaimen_keskus(_size()).x - _size().x * 0.5 if kollimaattori else 0.0  # kuva ympyrän keskelle
 	_svc.offset_left = siirto
 	_svc.offset_right = siirto
 	if _sight_view():
 		_cam.near = 0.3  # oma kypärä ja suuntain pois edestä
+		if apu:  # apusuuntaaja ei katso suuntaimeen vaan kohdealueelle
+			var maali := _maali_sr()
+			_cam.fov = APU_FOV
+			_cam.look_at_from_position(KIIKARI_EYE + Vector3(0, 0.6, 0), ground_at(maali.x, maali.y))
+			return
 		_cam.fov = SCOPE_FOV
 		# Kollimaattori on kallistettu niin, että laatan keskusta (pallot, 1 m maasta 20 m päässä) osuu vaakaristikkoon.
 		var pitch := atan2(LAATTA_Y - _scope_eye.y, LAATTA_D)
@@ -8020,7 +8026,7 @@ func _draw_bubble(r: String, text: String, s: Vector2, k: float) -> void:
 	var on := ch != null and not _cam.is_position_behind(head)
 	if on:
 		tip = _cam.unproject_position(head) * (s / Vector2(_vp.size))
-		if _sight_view():  # suuntaimen kuva on peilattu
+		if _sight_view() and not apu:  # suuntaimen kuva on peilattu
 			tip.x = s.x - tip.x + _svc.offset_left
 	if not on or not Rect2(Vector2.ZERO, s).has_point(tip):  # puhuja kuvan ulkopuolella: kupla yläreunaan, ei valintojen päälle
 		tip.y = 30 * k
@@ -8159,7 +8165,7 @@ func _draw_roles(s: Vector2, k: float) -> void:
 	var kuvaus := {"johtaja": "Laskijan arvot pöytäkirjaan, komento ryhmälle ja merkit HUOMIO, TULTA ajallaan." if koord() else
 			"Tulikomennot pöytäkirjasta, havainnot kiikarilla, haarukointi ja merkit HUOMIO, TULTA.",
 		"suuntaaja": "Suuntaimen sivu ja koro, suuntakammella tähtäys ja VALMIS ajallaan.",
-		"apusuuntaaja": "Korko- ja sivukammella kuplat keskelle. Asemaan: vastin ja tuen vastaanotto.",
+		"apusuuntaaja": "Korko- ja sivukammella kuplat keskelle, näkymä kohdealueelle. Asemaan: vastin ja tuen vastaanotto.",
 		"laskija": "Tähystyksen koordinaatit tasolle, mittari neulaan ja ampuma-arvot mittarilta."}
 	for i in _roolit().size():
 		var r: String = _roolit()[i]
@@ -8948,18 +8954,24 @@ func _kaskyn_laatikko(s: Vector2, k: float) -> Rect2:
 	return Rect2(s.x * 0.5 - 310 * k, y, 620 * k, 40 * k)
 
 
+const APU_FOV := 24.0  # apusuuntaajan näkymä kohdealueelle
+
+
 ## Suuntaajan näkymä yhdessä ruudussa: vasemmalla kollimaattorikuva tähtäyslinjoineen, oikealla 3D-suuntain, jossa
-## rummut asetetaan ja kuplat tasataan.
+## rummut asetetaan. Apusuuntaajalla näkymä kohdealueelle ja alhaalla vain kuplat kampineen.
 func _draw_sight(s: Vector2, k: float) -> void:
 	var font := ThemeDB.fallback_font
 	var c := s * 0.5
 	var pic := sight_picture()
-	_draw_kollimaattori(s, k, pic)
+	if not apu:
+		_draw_kollimaattori(s, k, pic)
 	var act_s := not apu and ((phase == "suuntaus" and _lay_step == 0) or (phase == "kasky" and _dial_s_on))
 	var act_e := not apu and ((phase == "suuntaus" and _lay_step == 0) or (phase == "kasky" and _dial_e_on))
 	var ala := _suuntaimen_ala(s)
 	_suuntain3d.paivita(Vector2i(ala.size), dial_s, dial_e, ordered_s, ordered_e, -(tube_e - sight_e) / 12.0, tilt / 8.0,
 		[act_s, act_e], apu, [_crank_a.x, _crank_a.y, tilt * 1.5], phase == "suuntaus" and (apu or _lay_step == 1))
+	if apu:
+		MG.box(_view, ala, Color(0.04, 0.05, 0.04, 0.82), int(8 * k), 0)
 	_view.draw_texture_rect(_suuntain3d.get_texture(), ala, false)
 	_draw_suuntaajan_tiedot(s, k, font, c, pic)
 
@@ -8975,6 +8987,8 @@ func _tahtaimen_sade(s: Vector2) -> float:
 
 ## 3D-suuntaimen alue ruudulla; puhelimella ylempänä ja pienempänä, jotteivät NOPEA ja Enter peitä sitä.
 func _suuntaimen_ala(s: Vector2) -> Rect2:
+	if apu:  # kammet alhaalla keskellä, käskylaatikon ja nappien välissä
+		return Rect2(s.x * 0.31, s.y * (0.5 if kosketus else 0.54), s.x * 0.38, s.y * (0.34 if kosketus else 0.37))
 	if kosketus:
 		return Rect2(s.x * 0.52, s.y * 0.04, s.x * 0.44, s.y * 0.55)
 	return Rect2(s.x * 0.54, s.y * 0.1, s.x * 0.45, s.y * 0.73)
