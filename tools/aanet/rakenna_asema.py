@@ -66,15 +66,31 @@ def kirjoita(nimi, *kerrokset):
         w.writeframes(z.tobytes())
 
 
+def rapina(rng, kesto=0.16):
+    """Pientä rapinaa: harvoja, lyhyitä kohinajyviä (lehtien ja neulasten ritinä), ei matalaa tömähdystä."""
+    y = [0.0] * int(kesto * SR)
+    for _ in range(22):
+        alku = int(rng.betavariate(1.3, 2.6) * (len(y) - 200))
+        pituus, taso, edellinen = rng.randint(30, 160), rng.uniform(0.2, 1.0), 0.0
+        for i in range(pituus):
+            v = rng.uniform(-1.0, 1.0)
+            y[alku + i] += (v - edellinen) * 0.5 * taso * math.exp(-4.0 * i / pituus)  # ylipäästö: ohut ritinä
+            edellinen = v
+    return y
+
+
+def askeleet():
+    for i in range(4):
+        kirjoita("as_askel_%d.wav" % i, (rapina(random.Random(20 + i)), 1.0))
+
+
 def main():
     k = sys.argv[1]
     haku = lambda kuvio: sorted(glob.glob(os.path.join(k, kuvio), recursive=True))[0]
-    lehdet = [haku("askel/**/leaves01.*"), haku("askel/**/leaves02.*")]
     muta = haku("askel/**/mud02.*")
     sora = haku("askel/**/gravel.*")
     puu = lambda n: haku("wm/**/%s.*" % n)
-    for i in range(4):  # sammal: lehtien rahina pehmennettynä, alla pieni tömähdys
-        kirjoita("as_askel_%d.wav" % i, (lue(lehdet[i % 2], 4200 - 700 * (i // 2)), 0.8), (tomahdys(75 + 6 * i, 38, 0.15), 0.6))
+    askeleet()
     kangas = os.path.join(ULOS, "cloth.ogg")
     for i in range(3):
         kirjoita("as_kahina_%d.wav" % i, (lue(kangas, 3500, 0.02 + 0.2 * i, 0.22), 1.0))

@@ -48,7 +48,8 @@
    Kranaatti valuu putkeen ("suuih") ja lähtee ("pum"); räjähdys kuuluu läheltä, kun kamera seuraa kranaattia, ja
    heittimelle viiveellä (ääni kulkee noin 340 m/s); kuulosuojaimet vaimentavat. Tulitoiminnassa komennot,
    toistot ja ilmoitukset kuuluvat ääneen kaikissa rooleissa, jokaisella puhujalla omalla synteettisellä äänellään; panosta,
-   sivua ja koroa ei puhuta, vaan ne luetaan puhekuplista
+   sivu ja koro kuuluvat johtajan komennossa koneen puhesynteesillä (suomenkielinen järjestelmäääni;
+   ilman sitä ne luetaan puhekuplista), eikä niitä toisteta
    (`scripts/komennot.gd`, äänet `tools/aanet/tee_komennot.py`). Suuntaajan näkymä suuntaimen läpi on peilattu kuten oikeassa
    suuntaimessa; jos laatta on kuvan ulkopuolella, reunan nuoli näyttää sen suunnan. Aloitusnäkymässä näkyy koko
    heitinasema: maavallin sisällä heittimenjohtaja, suuntaaja, lataaja ja panostaja, jonka vieressä ammuslaatikon
@@ -99,8 +100,9 @@ omia.
 
 ## Sekuntikello
 
-Kello mittaa aikaa komennon alusta. Vihreä sektori on tavoiteaika ja punainen sen ylitys; ilman tavoiteaikaa koko
-kehä on vihreä. Laskijalla kello on aina tuliasematason vieressä ja heittimenjohtajalla pöytäkirjan vieressä ja
+Kello mittaa aikaa komennon alusta. Vihreä sektori on tavoiteaika ja punainen sen ylitys; kun suuntauksen tarve on pieni
+(korjaus, suorasuuntaus tai sivu ruuvin liikevaran sisällä), tavoiteaika on 15 s lyhyempi (vähintään 10 s). Ilman
+tavoiteaikaa koko kehä on vihreä. Laskijalla kello on aina tuliasematason vieressä ja heittimenjohtajalla pöytäkirjan vieressä ja
 ampumanäkymässä, suorasuuntauksessa myös suuntaajalla. Puhelimella heittimenjohtajan kello on samassa kohdassa kuin laskijan.
 
 | Tilanne | Tavoiteaika | Kello pysähtyy |

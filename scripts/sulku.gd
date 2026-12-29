@@ -282,6 +282,8 @@ func _sijoita_tj() -> void:
 ## Valitsee seuraavan sulun ennakkoajan päästä, kuitenkin ennen läpimurtorajaa.
 func _valitse() -> void:
 	var t: float = kello + ENNAKKO["laskija" if peli.laskija else "johtaja" if peli._tm.hj() else "suuntaaja"][peli.taso] + _lento(kello) + _lisa  # ennakko + lentoaika
+	if kasketty and peli.pieni_suuntaus():  # korjaus: lyhyempi tavoiteaika
+		t -= peli.PIENI_LYHENNYS
 	while t > kello and paikka(t).y < RAJA + 12.0:
 		t -= 0.5
 	sulku_t = t

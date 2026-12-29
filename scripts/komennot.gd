@@ -55,20 +55,22 @@ static func _luku(n: int) -> Array:
 	return out
 
 
-## Kuplan tekstistä ääneen sanottava osa: panosta, sivua ja koroa ei puhuta (ne luetaan kuplasta). Tyhjä = ei puhetta.
-static func puhuttava(teksti: String) -> String:
-	# Sivu ("23-25!"), koro lukusanana ("tuhatsata!"), panos ja laskijan arvot.
+## Tulikomennon lukuosa: panos, sivu ("23-25!") tai koro lukusanana ("tuhatsata!"), myös peruslukemakomento.
+static func arvokomento(teksti: String) -> bool:
 	var luku := "(yksi|kaksi|kolme|neljä|viisi|kuusi|seitsemän|kahdeksan|yhdeksän|kymmenen|kymmentä|toista|sataa|sata|tuhatta|tuhat|nolla)"
-	if RegEx.create_from_string("^(\\d+-\\d\\d|%s+)!?$" % luku).search(teksti) != null:
+	return teksti.ends_with(" panos!") or teksti.begins_with("Peruslukemilla suuntaa") \
+		or RegEx.create_from_string("^(\\d+-\\d\\d|%s+)!?$" % luku).search(teksti) != null
+
+
+## Kuplan tekstistä näytellyllä äänellä sanottava osa: panosta, sivua ja koroa ei toisteta. Tyhjä = ei puhetta.
+static func puhuttava(teksti: String) -> String:
+	if arvokomento(teksti) or teksti.begins_with("Panos ") or teksti.begins_with("Millä panoksella"):
 		return ""
-	if teksti.ends_with(" panos!") or teksti.begins_with("Panos ") or teksti.begins_with("Millä panoksella"):
-		return ""
-	if teksti.begins_with("Peruslukemilla suuntaa"):
-		return "Peruslukemilla suuntaa!"
 	if teksti.begins_with("Kuuluuko siellä?"):
 		return "Kuuluuko siellä?"
 	if teksti.begins_with("Lataan "):  # "Lataan kerran ensimmäisellä!" -> "Lataan kerran!"
 		return teksti.substr(0, teksti.rfind(" ")) + "!"
+	teksti = teksti.trim_prefix("Häh? ")  # lyhyt äännähdys kuulosti naurahdukselta: vain kuplaan
 	for arvo: String in ["ammus ja panos", "sivuttaissuunta", "koro"]:
 		teksti = teksti.replace(" Ensin %s." % arvo, "")
 	return teksti

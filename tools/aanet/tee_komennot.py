@@ -45,7 +45,7 @@ AMMUNTA = [k + v for k in KERRAT for v in [" ampukaa!", " lataa!"]] + ["Isku, am
 LOPUT = ["Tuli seis, tehtävä päättyi.", "Maali on tuhottu.", "Maali on pelästytetty, jos ei muuta.", "Maalissa! Nyt isku!",
          "Tuli seis!", "Hyökkäys torjuttu, loput perääntyvät.", "Vihollinen pääsi läpi esteestä.",
          "Kranaatit loppuivat, este ei pitänyt."]
-HAH = ["Häh?", "Ei se mee noin."] + ["Ensin %s." % s for s in ["varoitus", "ampumiskomento", "tulta"]]
+HAH = ["Ei se mee noin."] + ["Ensin %s." % s for s in ["varoitus", "ampumiskomento", "tulta"]]
 
 
 def johtaja():

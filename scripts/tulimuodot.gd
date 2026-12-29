@@ -118,7 +118,7 @@ func laskija_kaskee() -> void:
 	peli._say("valvoja", komento, 6.0, uusi)  # edellinen ilmoitus on jo sanottu
 	if muoto == "tuloaika":
 		lento = roundf(peli.lentoaika(peli.range_of(arvot.e, arvot.p), arvot.e))
-		tuloaika = ceilf((kello + TULOAJAN_ENNAKKO + lento) / 5.0) * 5.0
+		tuloaika = ceilf((kello + peli.tavoite(TULOAJAN_ENNAKKO) + lento) / 5.0) * 5.0
 		peli._narrate("TULENJOHTO: Tuloaika %s!   LASKIJA: lentoaika %d s." % [kellonaika(tuloaika), int(lento)], 12.0)
 
 

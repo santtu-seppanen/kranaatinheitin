@@ -41,7 +41,8 @@
 - sot_ryske_0–2.wav (iskemän ryske): "75 CC0 breaking/falling/hit SFX" ja "100 CC0 metal and wood SFX"
   (https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx, .../100-cc0-metal-and-wood-sfx), CC0. Leikattu
   (`tools/aanet/rakenna_ryske.py`).
-- as_*.wav (asemaanajon askeleet, varusteiden kahina ja osien lasku): "Different steps on wood, stone, leaves, gravel
+- as_askel_*.wav (asemaanajon askeleet, pieni rapina): syntetisoitu tätä peliä varten (`tools/aanet/rakenna_asema.py`), CC0.
+- muut as_*.wav (varusteiden kahina ja osien lasku): "Different steps on wood, stone, leaves, gravel
   and mud" (https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) ja "100 CC0 metal and
   wood SFX", CC0, sekä cloth.ogg; matalat tömähdykset ja putken soinnahdus syntetisoitu. `tools/aanet/rakenna_asema.py`.
 - komennot/**/*.mp3 (heitinryhmän puhutut tulitoiminnan repliikit): Chatterbox-puhemalli (MIT), malliääninä
