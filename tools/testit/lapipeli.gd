@@ -201,6 +201,7 @@ func _tarkista_saatimet(peli: Node) -> void:
 		_vika("suuntakampi ei käänny")
 	print("TESTI säätimet: %s" % rooli)
 	if apu:
+		await _kadet_vakaat(peli)
 		await _tasaa_oikeasti(peli)
 	else:
 		await _suuntaa_oikeasti(peli)
@@ -241,6 +242,35 @@ func _suuntaa_oikeasti(peli: Node) -> void:
 	if absf(float(peli.get("tube_s")) - float(peli.get("ordered_s"))) > 1.0:
 		_vika("puolivälistä suoristettu putki ei ole kohdallaan")
 	print("TESTI puoliväli: %s" % ", ".join(kuplat))
+
+
+## Heittimen ääriasennoissa kädet pysyvät paikallaan: ranteen ratkaisu ei saa heilua asennosta toiseen.
+func _kadet_vakaat(peli: Node) -> void:
+	var sivu: float = peli.get("tube_s")
+	var koro: float = peli.get("tube_e")
+	for i in 200:  # ensin tuen jalat maahan: niitä kannettaessa kädet liikkuvat mukana
+		await get_tree().create_timer(0.05).timeout
+		if i > 40 and float(peli.get("_jalkaote")) == 0.0:
+			break
+	for e: float in [200.0, 300.0, 351.0, 600.0, 750.0]:
+		peli.set("tube_e", e)
+		await get_tree().create_timer(0.8).timeout
+		for i in 15:  # kuormitetulla koneella 0,8 s on vain muutama ruutu
+			await get_tree().process_frame
+		var ennen := {}
+		var hyppyja := 0
+		for i in 12:
+			await get_tree().process_frame
+			for r: String in ["suuntaaja", "apusuuntaaja"]:
+				var ch: Node3D = peli.get("_people")[r]
+				for lr: String in ["_l", "_r"]:
+					var p: Vector3 = ch.to_global(ch.bone_position("hand" + lr))
+					hyppyja += int(ennen.has(r + lr) and p.distance_to(ennen[r + lr]) > 0.04)
+					ennen[r + lr] = p
+		if hyppyja > 0:
+			_vika("kädet heiluvat, koro %d: %d hyppyä" % [int(e), hyppyja])
+	peli.set("tube_s", sivu)
+	peli.set("tube_e", koro)
 
 
 ## Apusuuntaaja kuittaa vain keskellä olevat kuplat ja on muuten hiljaa.

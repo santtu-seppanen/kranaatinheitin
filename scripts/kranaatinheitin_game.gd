@@ -2733,13 +2733,17 @@ func _pose_hands() -> void:
 		_miehisto_heittimella()
 	var sj: Node3D = null if asemaan else _people.get("suuntaaja")
 	if sj != null and sj.skeleton != null:
-		# Kumarassa pää tulee vasemman käsivarren viereen, ja läpimenokorjaus viskoisi kättä ruudusta toiseen.
-		sj.lapimenot = _suoja <= 0.0
+		# Suuntaaja on aina kumarassa suuntaimella: pää on vasemman käsivarren vieressä, ja läpimenokorjaus viskoisi kättä
+		# ruudusta toiseen.
+		sj.lapimenot = false
 		var face := _heitin.global_basis * Vector3(-1, 0, 0)  # kiekkojen ulkopinta (heittimestä vasemmalle, suuntaajaa kohti)
 		var nupit := _heitin.to_global(_heitin.get_meta("tahtain", Vector3.ZERO)) + face * 0.05  # suuntaimen kylki
-		_hand(sj, "_l", nupit, -face, -1.0, Vector3.UP)
+		# Ranteiden suunnat ovat kiinteät heittimeen nähden: edellisen ruudun kädestä tai olkapäästä laskettu suunta heiluisi
+		# tai kääntyisi ympäri, kun kohde on lähellä olkapäätä.
+		var sormet := _heitin.global_basis * Vector3(0, 0.6, -0.8)
+		_hand(sj, "_l", nupit, -face, -1.0, sormet, PALM_GAP, 1.0, Vector3.ZERO, true)
 		var pyora := _heitin.to_global(_heitin.get_meta("suuntaruuvi", Vector3.ZERO) + Vector3(0, 0.055, 0))  # sivupyörän päältä
-		_hand(sj, "_r", pyora, Vector3.DOWN, 1.0, -sj.global_basis.z)
+		_hand(sj, "_r", pyora, Vector3.DOWN, 1.0, _heitin.global_basis * Vector3(0.9, 0, -0.44), PALM_GAP, 1.0, Vector3.ZERO, true)
 	if not asemaan:
 		_suojautuminen(get_process_delta_time())
 		_ojenna_kranaatti(get_process_delta_time())
@@ -3147,6 +3151,8 @@ func _suojautuminen(delta: float) -> void:
 	_suoja = move_toward(_suoja, 1.0 if alas else 0.0, delta / 0.4)
 	for r: String in ["suuntaaja", "apusuuntaaja"]:
 		var noja: float = APU_VASEMMALLA_NOJA if r == "apusuuntaaja" and _sight_view() and not apu else POLVI_NOJA[r]
+		if r == "suuntaaja":  # matalalla putkella sivupyörä on alempana ja edempänä, pystyssä suuntain nousee lähelle olkapäätä
+			noja += 0.5 * clampf((tube_e - 500.0) / 200.0, 0.0, 1.25) - 0.4 * clampf((480.0 - tube_e) / 200.0, 0.0, 1.2)
 		_kumarra(_people[r], noja + smoothstep(0.0, 1.0, _suoja) * SUOJA_KUMARRUS[r])
 	var jo: Node3D = _people.johtaja
 	# Johtaja katsoo miehistöä selkä suorana, kunnes on antanut TULTA-merkin.
