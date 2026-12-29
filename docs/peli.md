@@ -60,7 +60,9 @@
    toistot ja ilmoitukset kuuluvat ääneen kaikissa rooleissa, jokaisella puhujalla omalla synteettisellä äänellään; panosta,
    sivu ja koro kuuluvat johtajan komennossa koneen puhesynteesillä (suomenkielinen järjestelmäääni;
    ilman sitä ne luetaan puhekuplista), eikä niitä toisteta
-   (`scripts/komennot.gd`, äänet `tools/aanet/tee_komennot.py`). Suuntaajan näkymä suuntaimen läpi on peilattu kuten oikeassa
+   (`scripts/komennot.gd`, äänet `tools/aanet/tee_komennot.py`). Suuntaaja asettaa rummut ja tasaa kuplat
+   3D-suuntaimessa (`scripts/suuntain3d.gd`), jossa rummut ja libellit ovat kiinni samassa laitteessa; tähdätessä näkyy
+   kollimaattorikuva. Suuntaajan näkymä suuntaimen läpi on peilattu kuten oikeassa
    suuntaimessa; jos laatta on kuvan ulkopuolella, reunan nuoli näyttää sen suunnan. Aloitusnäkymässä näkyy koko
    heitinasema: maavallin sisällä heittimenjohtaja, suuntaaja, lataaja ja panostaja, jonka vieressä ammuslaatikon
    kannella on tulitehtävän 5 kranaattia panostettuna (kranaatti häviää, kun lataaja ottaa sen). Laskija seisoo
@@ -379,8 +381,7 @@ Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 Kosketusnäytöllä (`scripts/kosketus.gd`) ruudun kulmissa on napit, jotka painavat samoja toimintoja kuin näppäimet:
 nuoliristi vasemmalla, iso Enter oikealla ja tauko tilanneruudun alla. Enterin vieressä on johtajalla KIIKARI (pidettäessä nuolet kääntävät sitä, ja vaikealla viereen tulee VIHJE, ja suorasuuntauksessa sormimitan nappi) ja
 NOPEA (Shift) silloin, kun pöytäkirja on auki, ja suuntaajalla NOPEA suuntauksen aikana. J/K:ta ei tarvita.
-Näppäinohjeriviä ei puhelimella näytetä, ja uusi harjoitus aloitetaan taukovalikosta. Nappien kuvat ovat Kenneyn Mobile Controls -paketista (`assets/kosketus/`). Suuntaajan kupla
-siirtyy kosketustilassa oikeaan yläkulmaan nuoliristin tieltä. Työpöydällä napit saa näkyviin: `godot ./ -- --kosketus`.
+Näppäinohjeriviä ei puhelimella näytetä, ja uusi harjoitus aloitetaan taukovalikosta. Nappien kuvat ovat Kenneyn Mobile Controls -paketista (`assets/kosketus/`). Työpöydällä napit saa näkyviin: `godot ./ -- --kosketus`.
 
 ## Turvallisuusrikkeet
 

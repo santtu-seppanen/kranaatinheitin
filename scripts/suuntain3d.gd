@@ -1,0 +1,189 @@
+extends SubViewport
+## Suuntaajan suuntain 3D:nä: rummut ja kuplat ovat kiinni samassa laitteessa. Sivurumpu pyörii pystyakselin ympäri
+## (luvut kasvavat oikealle, ←→) ja kororumpu vaaka-akselin ympäri (luvut kasvavat alas, ↑↓). Kierros on 100 piirua,
+## sadat näkyvät erillisessä ikkunassa. Oma maailma ja kamera; piirretään vain, kun peli pyytää (paivita).
+
+const B := preload("res://scripts/build.gd")
+
+const ASTE := TAU / 100.0  # rummun kierto piirua kohti
+const R := 0.5  # rumpujen säde
+const RUNKO := Color(0.22, 0.26, 0.15)
+const TUMMA := Color(0.07, 0.08, 0.07)
+const ASTEIKKO := Color(0.9, 0.9, 0.84)
+const KULTA := Color(1.0, 0.82, 0.25)
+const PUNAINEN := Color(0.85, 0.12, 0.08)
+const KUPLA_VARA := 0.24  # kuplan liike putkessa keskeltä reunaan
+## Kameran paikka ja katsepiste vaiheittain.
+const KUVAT := {
+	"rummut": [Vector3(0.12, 0.85, 4.5), Vector3(0.12, 0.12, 0.0)],
+	"kuplat": [Vector3(-0.45, -0.32, 3.0), Vector3(-0.45, -0.46, 0.0)],
+}
+
+var _kamera: Camera3D
+var _rummut: Array[Node3D] = []  # [sivu, koro]
+var _merkit: Array[Node3D] = []  # käskyn lukema rummussa
+var _sadat: Array[Label3D] = []
+var _lukemat: Array[Label3D] = []
+var _kuplat: Array[MeshInstance3D] = []  # [korokupla, sivukupla]
+var _kuva := ""
+var _paikka := Vector3.ZERO
+var _katse := Vector3.ZERO
+
+
+func _init() -> void:
+	own_world_3d = true
+	msaa_3d = Viewport.MSAA_4X
+	render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+
+func _ready() -> void:
+	var ymparisto := WorldEnvironment.new()
+	ymparisto.environment = Environment.new()
+	ymparisto.environment.background_mode = Environment.BG_COLOR
+	ymparisto.environment.background_color = Color(0.1, 0.11, 0.09)
+	ymparisto.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	ymparisto.environment.ambient_light_color = Color(0.75, 0.78, 0.8)
+	ymparisto.environment.ambient_light_energy = 0.55
+	add_child(ymparisto)
+	var valo := DirectionalLight3D.new()
+	valo.rotation_degrees = Vector3(-40, -30, 0)
+	add_child(valo)
+	_kamera = Camera3D.new()
+	_kamera.fov = 40.0
+	add_child(_kamera)
+	_rakenna_runko()
+	_rakenna_rumpu(false, Vector3(0, 0.28, 0.12))
+	_rakenna_rumpu(true, Vector3(1.0, -0.22, 0.12))
+	_rakenna_kupla(true, Vector3(-0.92, -0.3, 0.42))
+	_rakenna_kupla(false, Vector3(-0.3, -0.62, 0.42))
+
+
+## Liikkumattomat osat yhdeksi verkoksi.
+func _rakenna_runko() -> void:
+	var n := Node3D.new()
+	add_child(n)
+	B.mesh(n, B.boxm(Vector3(1.9, 0.72, 0.5)), Vector3(-0.3, -0.42, 0.02), RUNKO)
+	B.mesh(n, B.cyl(0.34, 0.4, 0.3, 24), Vector3(0, -0.06, 0.12), TUMMA)
+	B.mesh(n, B.cyl(0.24, 0.24, 0.45, 24), Vector3(0, 0.75, 0.0), RUNKO)  # okulaarin varsi
+	B.mesh(n, B.cyl(0.2, 0.2, 0.7, 24), Vector3(0, 1.05, 0.12), RUNKO, Vector3(70, 0, 0))
+	B.mesh(n, B.cyl(0.27, 0.22, 0.22, 24), Vector3(0, 1.17, 0.48), TUMMA, Vector3(70, 0, 0))
+	B.mesh(n, B.cyl(0.13, 0.13, 0.5, 16), Vector3(0.55, -0.22, 0.12), TUMMA, Vector3(0, 0, 90))  # kororummun akseli
+	B.mesh(n, B.cyl(0.07, 0.07, 1.1, 12), Vector3(-0.3, -1.25, 0.0), TUMMA)  # jalka heittimeen
+	for x: float in [-1.14, 0.54]:
+		for y: float in [-0.14, -0.7]:
+			B.mesh(n, B.cyl(0.04, 0.04, 0.03, 8), Vector3(x, y, 0.28), TUMMA, Vector3(90, 0, 0))
+	B.merge(n)
+	_teksti(n, "SUUNTAIN", Vector3(0.28, -0.4, 0.275), 40, ASTEIKKO)
+
+
+func _rakenna_rumpu(koro: bool, paikka: Vector3) -> void:
+	var kiinteä := Node3D.new()
+	kiinteä.position = paikka
+	add_child(kiinteä)
+	var rumpu := Node3D.new()
+	kiinteä.add_child(rumpu)
+	_rummut.append(rumpu)
+	var akseli := Vector3(0, 0, 90) if koro else Vector3.ZERO
+	var leveys := 0.5 if koro else 0.34
+	B.mesh(rumpu, B.cyl(R - 0.01, R - 0.01, leveys, 48), Vector3.ZERO, TUMMA, akseli)
+	var reuna := Vector3(leveys * 0.5 + 0.09, 0, 0) if koro else Vector3(0, -leveys * 0.5 - 0.04, 0)
+	B.mesh(rumpu, B.cyl(R * 0.82, R * 0.82, 0.18 if koro else 0.08, 20), reuna, RUNKO, akseli)
+	for m in 100:
+		var pituus := 0.1 if m % 10 == 0 else (0.075 if m % 5 == 0 else 0.045)
+		var viiva := Node3D.new()
+		rumpu.add_child(viiva)
+		if koro:
+			viiva.rotation.x = m * ASTE
+			B.mesh(viiva, B.boxm(Vector3(pituus, 0.007, 0.004)), Vector3(-leveys * 0.5 + pituus * 0.5, 0, R), ASTEIKKO)
+		else:
+			viiva.rotation.y = m * ASTE
+			B.mesh(viiva, B.boxm(Vector3(0.007, pituus, 0.004)), Vector3(0, leveys * 0.5 - pituus * 0.5, R), ASTEIKKO)
+	B.merge(rumpu)
+	for m in range(0, 100, 10):
+		var varsi := Node3D.new()
+		rumpu.add_child(varsi)
+		if koro:
+			varsi.rotation.x = m * ASTE
+		else:
+			varsi.rotation.y = m * ASTE
+		_teksti(varsi, "%02d" % m, Vector3(0.07 if koro else 0.0, 0.0 if koro else -0.03, R + 0.006), 64, ASTEIKKO)
+	var merkki := Node3D.new()
+	rumpu.add_child(merkki)
+	_merkit.append(merkki)
+	B.mesh(merkki, B.boxm(Vector3(0.06, 0.02, 0.012) if koro else Vector3(0.02, 0.06, 0.012)),
+		Vector3(-leveys * 0.5 - 0.02, 0, R) if koro else Vector3(0, leveys * 0.5 + 0.02, R), KULTA)
+	# Kiinteä lukemaviiva rummun edessä.
+	if koro:
+		B.mesh(kiinteä, B.boxm(Vector3(0.12, 0.012, 0.012)), Vector3(-leveys * 0.5 - 0.02, 0, R + 0.02), PUNAINEN)
+	else:
+		B.mesh(kiinteä, B.boxm(Vector3(0.012, 0.12, 0.012)), Vector3(0, leveys * 0.5 + 0.02, R + 0.02), PUNAINEN)
+	var alla := Vector3(0.02, -R - 0.17, R * 0.7) if koro else Vector3(0, -0.3, R + 0.08)
+	var ikkuna := alla + Vector3(-0.3 if koro else -0.44, 0, 0)
+	B.mesh(kiinteä, B.boxm(Vector3(0.2, 0.16, 0.02)), ikkuna - Vector3(0, 0, 0.015), ASTEIKKO)
+	_sadat.append(_teksti(kiinteä, "", ikkuna, 72, TUMMA, 0))
+	_lukemat.append(_teksti(kiinteä, "", alla, 80, ASTEIKKO))
+	_teksti(kiinteä, "KORO  ↑↓" if koro else "SIVU  ←→", alla + Vector3(0, -0.15, 0), 44, KULTA)
+
+
+func _rakenna_kupla(pysty: bool, paikka: Vector3) -> void:
+	var n := Node3D.new()
+	n.position = paikka
+	if pysty:
+		n.rotation_degrees.z = -90.0  # paikallinen +X osoittaa alas
+	add_child(n)
+	B.mesh(n, B.boxm(Vector3(0.82, 0.22, 0.14)), Vector3(0, 0, -0.08), TUMMA)
+	B.mesh(n, B.boxm(Vector3(0.72, 0.14, 0.02)), Vector3(0, 0, 0.0), Color(0.6, 0.78, 0.28))
+	for x: float in [-0.11, 0.11]:
+		B.mesh(n, B.boxm(Vector3(0.012, 0.14, 0.012)), Vector3(x, 0, 0.045), PUNAINEN)
+	var kupla := B.mesh(n, B.capsule(0.052, 0.2), Vector3(0, 0, 0.02), ASTEIKKO, Vector3(0, 0, 90))
+	kupla.scale.z = 0.4
+	_kuplat.append(kupla)
+	_teksti(self, "KOROKUPLA ↑↓" if pysty else "SIVUKUPLA ←→", paikka + (Vector3(0, 0.49, 0) if pysty else Vector3(0, -0.2, 0)), 32, ASTEIKKO)
+
+
+func _teksti(vanhempi: Node, teksti: String, paikka: Vector3, koko: int, vari: Color, reunus := 8) -> Label3D:
+	var l := Label3D.new()
+	l.text = teksti
+	l.position = paikka
+	l.font_size = koko
+	l.pixel_size = 0.0018
+	l.modulate = vari
+	l.outline_size = reunus
+	l.double_sided = false
+	vanhempi.add_child(l)
+	return l
+
+
+## Rummut, käsky ja kuplat ajan tasalle ja yksi ruutu piirtoon. kuva = "rummut" tai "kuplat"; kuplat -1..1 kuten
+## kaksiulotteisissa libelleissä. aktiivinen = [sivu, koro]: käännettävän rummun lukema on kullanvärinen.
+func paivita(koko: Vector2i, kuva: String, sivu: float, koro: float, kasky_sivu: float, kasky_koro: float,
+		korokupla: float, sivukupla: float, aktiivinen: Array, delta: float) -> void:
+	size = koko
+	var arvot := [sivu, koro]
+	var kaskyt := [kasky_sivu, kasky_koro]
+	for i in 2:
+		var v: float = arvot[i]
+		var kulma := -fposmod(v, 100.0) * ASTE
+		if i == 0:
+			_rummut[i].rotation.y = kulma
+			_merkit[i].rotation.y = fposmod(kaskyt[i], 100.0) * ASTE
+		else:
+			_rummut[i].rotation.x = kulma
+			_merkit[i].rotation.x = fposmod(kaskyt[i], 100.0) * ASTE
+		_merkit[i].visible = absf(kaskyt[i] - v) <= 30.0  # kauempana merkki näyttäisi väärän sadan
+		var n := int(roundf(v))
+		_sadat[i].text = str(n / 100)
+		_lukemat[i].text = "%d-%02d" % [n / 100, n % 100] if i == 0 else str(n)
+		_lukemat[i].modulate = KULTA if aktiivinen[i] else ASTEIKKO
+	var k := [korokupla, sivukupla]
+	for i in 2:
+		var x := clampf(k[i], -1.0, 1.0)
+		_kuplat[i].position.x = x * KUPLA_VARA
+		_kuplat[i].material_override = B.mat(Color(0.3, 1.0, 0.4) if absf(x) < 0.2 else Color(0.96, 0.98, 0.88))
+	var kohde: Array = KUVAT[kuva]
+	var t := 1.0 if _kuva == "" else 1.0 - exp(-8.0 * delta)
+	_kuva = kuva
+	_paikka = _paikka.lerp(kohde[0], t)
+	_katse = _katse.lerp(kohde[1], t)
+	_kamera.look_at_from_position(_paikka, _katse)
+	render_target_update_mode = SubViewport.UPDATE_ONCE

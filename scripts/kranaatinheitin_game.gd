@@ -35,6 +35,7 @@ const Tulimuodot := preload("res://scripts/tulimuodot.gd")
 const Sormimitta := preload("res://scripts/sormimitta.gd")
 const Ote := preload("res://scripts/ote.gd")
 const Komennot := preload("res://scripts/komennot.gd")
+const Suuntain3D := preload("res://scripts/suuntain3d.gd")
 const Pose := preload("res://scripts/pose.gd")
 const Looks := preload("res://scripts/looks.gd")
 const HintBar := preload("res://scripts/hint_bar.gd")
@@ -186,6 +187,7 @@ var _vp: SubViewport
 var _stage: Node3D
 var _cam: Camera3D
 var _view: Control
+var _suuntain3d: Suuntain3D
 var _keys: Control
 var _heitin: Node3D  # suunta (yaw) nivelen ympäri
 var _parts := {}  # osien solmut (pystytys näyttää vuorotellen)
@@ -355,6 +357,8 @@ func _ready() -> void:
 	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_view.draw.connect(_draw_ui)
 	add_child(_view)
+	_suuntain3d = Suuntain3D.new()
+	add_child(_suuntain3d)
 	_taso_leike = Control.new()
 	_taso_leike.clip_contents = true
 	_taso_leike.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -8895,7 +8899,23 @@ func _kaskyn_laatikko(s: Vector2, k: float) -> Rect2:
 	return Rect2(s.x * 0.5 - 310 * k, y, 620 * k, 40 * k)
 
 
+## Suuntaajan näkymä: rummut ja kuplat asetetaan 3D-suuntaimessa, tähtäys tehdään kollimaattorikuvasta.
 func _draw_sight(s: Vector2, k: float) -> void:
+	var font := ThemeDB.fallback_font
+	var c := s * 0.5
+	var pic := sight_picture()
+	if phase == "suuntaus" and _lay_step == 1:
+		_draw_kollimaattori(s, k, pic)
+	else:
+		var act_s := (phase == "suuntaus" and _lay_step == 0) or (phase == "kasky" and _dial_s_on)
+		var act_e := (phase == "suuntaus" and _lay_step == 0) or (phase == "kasky" and _dial_e_on)
+		_suuntain3d.paivita(Vector2i(s), "kuplat" if phase == "suuntaus" and _lay_step == 2 else "rummut", dial_s, dial_e,
+			ordered_s, ordered_e, -(tube_e - sight_e) / 12.0, tilt / 8.0, [act_s, act_e], get_process_delta_time())
+		_view.draw_texture_rect(_suuntain3d.get_texture(), Rect2(Vector2.ZERO, s), false)
+	_draw_suuntaajan_tiedot(s, k, font, c, pic)
+
+
+func _draw_kollimaattori(s: Vector2, k: float, pic: Dictionary) -> void:
 	var font := ThemeDB.fallback_font
 	var c := s * 0.5
 	var rad := s.y * 0.44
@@ -8915,7 +8935,6 @@ func _draw_sight(s: Vector2, k: float) -> void:
 		_view.draw_line(c + Vector2(v * ppm, -h * k), c + Vector2(v * ppm, h * k), hair, 1.5)
 		if v % 50 == 0:
 			_view.draw_string(font, c + Vector2(v * ppm - 20 * k, 24 * k), "%d" % absi(v), HORIZONTAL_ALIGNMENT_CENTER, 40 * k, int(12 * k), hair)
-	var pic := sight_picture()
 	for item in [["laatta" if koord() else String(MAAMERKIT[target_i][0]).to_lower(), pic.L]]:  # laatta kuvan ulkopuolella: nuoli reunaan (apukeppi löytyy laatan vierestä)
 		var px: float = item[1] * ppm
 		if absf(px) > rad - 20 * k:
@@ -8931,17 +8950,16 @@ func _draw_sight(s: Vector2, k: float) -> void:
 		_view.draw_arc(tp, 26 * k, 0, TAU, 48, kelta, 3.0 * k, true)
 		_view.draw_string_outline(font, tp + Vector2(-100, -36) * k, MAAMERKIT[target_i][0], HORIZONTAL_ALIGNMENT_CENTER, 200 * k, int(14 * k), 6, Color.BLACK)
 		_view.draw_string(font, tp + Vector2(-100, -36) * k, MAAMERKIT[target_i][0], HORIZONTAL_ALIGNMENT_CENTER, 200 * k, int(14 * k), Color(1.0, 0.85, 0.3))
+
+
+## Käsky, tarkkuus, johtajan repliikki ja aikapalkki kummankin näkymän päällä.
+func _draw_suuntaajan_tiedot(s: Vector2, k: float, font: Font, c: Vector2, pic: Dictionary) -> void:
 	# Käsky ja tarkkuus pienessä laatikossa oikeassa alakulmassa, jottei se peitä suuntaimen kuvaa. Puhelimella napit
 	# ovat kulmissa, joten siellä laatikko on alhaalla keskellä.
 	var top := Rect2(s.x - 246 * k, s.y - 92 * k, 230 * k, 76 * k)
 	if kosketus:
 		top.position = Vector2(c.x - top.size.x * 0.5, s.y - 92 * k)
 	var x0 := top.position.x + 14 * k
-	# Rummut katsotaan sivusta: sivu juoksee vasemmalta oikealle, koro ylhäältä alas.
-	var act_s := (phase == "suuntaus" and _lay_step == 0) or (phase == "kasky" and _dial_s_on)
-	var act_e := (phase == "suuntaus" and _lay_step == 0) or (phase == "kasky" and _dial_e_on)
-	_draw_drum(Rect2(16 * k, s.y * 0.5 - 30 * k, 300 * k, 60 * k), dial_s, ordered_s, false, act_s, "SIVURUMPU  ←→", k)
-	_draw_drum(Rect2(s.x - 16 * k - 104 * k, s.y * 0.5 - 100 * k, 104 * k, 200 * k), dial_e, ordered_e, true, act_e, "KORORUMPU  ↑↓", k)
 	var good := absf(pic.asym) <= 2.0
 	var acc: float = pic.acc
 	var acc_col := Color(0.4, 1.0, 0.5) if good else (Color(1.0, 0.85, 0.4) if acc > 50.0 else Color(1.0, 0.45, 0.35))
@@ -8959,97 +8977,10 @@ func _draw_sight(s: Vector2, k: float) -> void:
 		var mr := _kaskyn_laatikko(s, k)
 		MG.kentta(_view, mr, k)
 		_view.draw_string(font, mr.position + Vector2(0, 27 * k), msg, HORIZONTAL_ALIGNMENT_CENTER, mr.size.x, int(18 * k), Color(1.0, 0.9, 0.5))
-	# Kuplat vasemmalla alhaalla (kosketusnappien kanssa oikealla ylhäällä, nuoliristin tieltä).
-	var kc := Vector2(s.x - 90 * k, 150 * k) if kosketus else Vector2(c.x - 360 * k, s.y - 110 * k)
-	_draw_libellit(kc, k)
 	var f := clampf(_lay_clock / suuntausaika(), 0, 1)
 	var tr := Rect2(top.position.x, top.position.y - 14 * k, top.size.x, 8 * k)
 	_view.draw_rect(tr, Color(0.2, 0.2, 0.18))
 	_view.draw_rect(Rect2(tr.position, Vector2(tr.size.x * f, tr.size.y)), Color(0.4, 0.85, 0.3).lerp(Color(0.95, 0.25, 0.15), f))
-
-
-## Rumpu sivusta katsottuna: asteikko liukuu ikkunan läpi, lukema on keskiviivalla. Vaaka: luvut kasvavat oikealle, pysty: alas.
-## Kultainen kolmio = käskyn lukema (jos näkyvissä). Aktiivinen rumpu on korostettu.
-## Suuntaimen kaksi putkilibelliä, kuten heittimen suuntaimessa: korotuskupla (↑↓ korotusruuvi) ja sivukupla
-## (←→ sivun tasaus). Kumpikin tasataan erikseen keskelle — yksi pyöreä rasialibelli ei vastaa oikeaa suuntainta
-## eikä opeta, kumpaa ruuvia käytetään. c = ryhmän keskipiste.
-func _draw_libellit(c: Vector2, k: float) -> void:
-	# Kupla pakenee kallistusta: putken korkeammassa päässä. Korotuskupla (pystyssä, ylhäällä putken suun puoli) kertoo
-	# putken poikkeaman suuntaimeen merkitystä korosta, sivukupla (vaakassa) heittimen sivuttaiskallistuksen.
-	_draw_libelli(c + Vector2(0, -50) * k, "KOROKUPLA  ↑↓", -(tube_e - sight_e) / 12.0, true, k)
-	_draw_libelli(c + Vector2(0, 46) * k, "SIVUKUPLA  ←→", tilt / 8.0, false, k)
-
-
-func _draw_libelli(keski: Vector2, nimi: String, arvo: float, pysty: bool, k: float) -> void:
-	var font := ThemeDB.fallback_font
-	var lev := (130.0 if pysty else 168.0) * k
-	var kork := 30.0 * k
-	var akseli := Vector2.DOWN if pysty else Vector2.RIGHT
-	var poikki := Vector2.RIGHT if pysty else Vector2.DOWN
-	var koko := akseli * lev + poikki * kork
-	var r := Rect2(keski - koko * 0.5, koko)
-	_view.draw_string(font, Vector2(keski.x - 84 * k, r.position.y - 6 * k), nimi, HORIZONTAL_ALIGNMENT_CENTER, 168 * k, int(12 * k), Color(0.92, 0.92, 0.86))
-	MG.box(_view, r.grow(3 * k), Color(0.12, 0.12, 0.1), int(kork * 0.6), 0)
-	MG.box(_view, r, Color(0.72, 0.9, 0.5, 0.95), int(kork * 0.5), 0)
-	for suunta: float in [-1.0, 1.0]:  # tasausviivat: kuplan pituus keskellä
-		var viiva := keski + akseli * (suunta * kork * 0.62)
-		var puoli := poikki * (kork * 0.5 - 2 * k)
-		_view.draw_line(viiva - puoli, viiva + puoli, Color(0.25, 0.4, 0.2), 1.5)
-	var v := clampf(arvo, -1.0, 1.0)
-	var bp := keski + akseli * (v * (lev * 0.5 - kork * 0.55))
-	# Kupla: soikea, putken suuntainen.
-	var kupla := PackedVector2Array()
-	for j in 25:
-		var a := TAU * j / 24.0
-		kupla.append(bp + akseli * (cos(a) * kork * 0.55) + poikki * (sin(a) * kork * 0.36))
-	_view.draw_colored_polygon(kupla, Color(0.35, 1.0, 0.45, 0.95) if absf(v) < 0.2 else Color(0.96, 0.98, 0.88, 0.95))
-	_view.draw_polyline(kupla, Color(0.2, 0.3, 0.15), 1.5)
-	_view.draw_circle(bp + Vector2(-kork * 0.18, -kork * 0.12), 3.0 * k, Color(1, 1, 1, 0.8))
-
-
-func _draw_drum(r: Rect2, v: float, want: float, vertical: bool, active: bool, title: String, k: float) -> void:
-	var font := ThemeDB.fallback_font
-	var px := 6.4 * k if not vertical else 2.6 * k  # px / piiru
-	_view.draw_string(font, r.position + Vector2(0, -8 * k), title, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * k), Color(1.0, 0.9, 0.5) if active else Color(0.7, 0.72, 0.65))
-	MG.box(_view, r, Color(0.86, 0.85, 0.78), int(6 * k), int(2 * k), Color(1.0, 0.85, 0.3) if active else Color(0.25, 0.25, 0.22), 3 if active else 2)
-	var mid := r.get_center()
-	var half := (r.size.y if vertical else r.size.x) * 0.5
-	var lo := int(floorf(v - half / px)) - 1
-	var hi := int(ceilf(v + half / px)) + 1
-	var ink := Color(0.1, 0.1, 0.08)
-	for q in range(lo, hi + 1):
-		var d := (float(q) - v) * px
-		if absf(d) > half - 3 * k:
-			continue
-		var big := q % 10 == 0
-		var mid_t := q % 5 == 0
-		var len := (14.0 if big else (9.0 if mid_t else 5.0)) * k
-		if not vertical:
-			var x := mid.x + d
-			_view.draw_line(Vector2(x, r.position.y + 3 * k), Vector2(x, r.position.y + 3 * k + len), ink, 1.5 if big else 1.0)
-			if big:
-				_view.draw_string(font, Vector2(x - 30 * k, r.end.y - 12 * k), suunta_text(float(q)), HORIZONTAL_ALIGNMENT_CENTER, 60 * k, int(15 * k), ink)
-		else:
-			var y := mid.y + d
-			_view.draw_line(Vector2(r.position.x + 3 * k, y), Vector2(r.position.x + 3 * k + len, y), ink, 1.5 if big else 1.0)
-			if big:
-				_view.draw_string(font, Vector2(r.position.x + 26 * k, y + 5 * k), "%d" % q, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * k), ink)
-	# Käskyn lukema.
-	var wd := (want - v) * px
-	if absf(wd) < half - 6 * k:
-		var tp := mid + (Vector2(wd, 0) if not vertical else Vector2(0, wd))
-		if not vertical:
-			_view.draw_colored_polygon(PackedVector2Array([Vector2(tp.x, r.position.y - 1 * k), Vector2(tp.x - 7 * k, r.position.y - 11 * k), Vector2(tp.x + 7 * k, r.position.y - 11 * k)]), Color(1.0, 0.8, 0.2))
-		else:
-			_view.draw_colored_polygon(PackedVector2Array([Vector2(r.position.x - 1 * k, tp.y), Vector2(r.position.x - 11 * k, tp.y - 7 * k), Vector2(r.position.x - 11 * k, tp.y + 7 * k)]), Color(1.0, 0.8, 0.2))
-	# Lukemaviiva ja lukema.
-	var red := Color(0.85, 0.12, 0.1)
-	if not vertical:
-		_view.draw_line(Vector2(mid.x, r.position.y), Vector2(mid.x, r.end.y), red, 2.5)
-		_view.draw_string(font, Vector2(r.position.x, r.end.y + 20 * k), suunta_text(v), HORIZONTAL_ALIGNMENT_LEFT, -1, int(18 * k), Color(0.4, 1.0, 0.5) if int(roundf(v)) == int(roundf(want)) else Color(1.0, 0.85, 0.4))
-	else:
-		_view.draw_line(Vector2(r.position.x, mid.y), Vector2(r.end.x, mid.y), red, 2.5)
-		_view.draw_string(font, Vector2(r.position.x, r.end.y + 20 * k), "%d" % int(roundf(v)), HORIZONTAL_ALIGNMENT_LEFT, -1, int(18 * k), Color(0.4, 1.0, 0.5) if int(roundf(v)) == int(roundf(want)) else Color(1.0, 0.85, 0.4))
 
 
 ## Kiikarinäkymä: kaksi pyöreää näkökenttää mustan maskin sisällä ja piiruasteikko (10 piirun välein, numerot 20:n välein).
