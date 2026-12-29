@@ -77,7 +77,7 @@ func _aja() -> void:
 			await _kuva("mitali")
 		match vaihe:
 			"taso":
-				peli.call("valitse_taso", "asemaanmeno" if _lippu("asema") else "vaikea" if "--vaikea" in OS.get_cmdline_user_args() else "tutustuminen")
+				peli.call("valitse_taso", "vaikea" if "--vaikea" in OS.get_cmdline_user_args() else "tutustuminen")
 			"menetelma":
 				peli.call("valitse_menetelma", "joukkue" if _lippu("joukkue") else "koord" if rooli == "laskija" or _lippu("sulku") or _lippu("sekoitus") or _lippu("koord") else "suora")
 			"rooli":
@@ -101,8 +101,6 @@ func _aja() -> void:
 				await _komenna(peli)
 			"pystytys":
 				jumi = 0  # asemaanajo katsotaan loppuun (noin 30 s)
-				if _lippu("asema"):
-					await _asemaanmeno(peli)
 			"ammunta":  # joukkueen isku kestää hetken: katsotaan --katso-ajossa, muuten ohitetaan
 				if peli.get("_tm").hj() and (peli.get("_tm").odottaa() or peli.call("isku")):
 					jumi = 0  # tuloaikaa odotetaan pitkään, eikä johtaja voi ohittaa iskua (ODOTA rajaa koko ajon)
@@ -166,8 +164,33 @@ func _tarkista_saatimet(peli: Node) -> void:
 		return
 	_saatimet_tehty = true
 	var apu := rooli == "apusuuntaaja"
-	if not apu:
-		peli.call("lay_confirm")  # tähtäysvaiheeseen
+	if not apu:  # rumpujen merkintä ei liikuta heitintä
+		peli.set("_lay_step", 0)
+		var ennen := Vector2(peli.get("tube_s"), peli.get("tube_e"))
+		var rummut := Vector2(peli.get("dial_s"), peli.get("dial_e"))
+		await _paina("right")
+		await _paina("forward")
+		if Vector2(peli.get("dial_s"), peli.get("dial_e")) == rummut:
+			_vika("rummut eivät käänny")
+		if Vector2(peli.get("tube_s"), peli.get("tube_e")) != ennen:
+			_vika("rumpujen merkintä liikutti heitintä")
+		# Puolivälisääntö: kampi kääntää puoliväliin ja suoristus tuo loput.
+		var s0 := float(peli.get("tube_s"))
+		var t0 := float(peli.get("tilt"))
+		peli.set("tilt", 0.0)
+		peli.set("_tilt_k", 0.1)
+		peli.call("turn_screws", 10.0, 0.0, 0.0)
+		peli.call("turn_screws", 0.0, 0.0, -float(peli.get("tilt")))
+		if not is_equal_approx(float(peli.get("tube_s")), s0 + 20.0):
+			_vika("suoristus ei tuonut putkea puolivälistä kohdalleen")
+		peli.set("tube_s", s0)
+		peli.set("tilt", t0)
+		peli.set("dial_s", peli.get("ordered_s"))
+		peli.set("dial_e", peli.get("ordered_e"))
+		if int(peli.get("_lay_step")) == 0:
+			peli.call("lay_confirm")  # tähtäysvaiheeseen
+		if bool(peli.call("voi_palata")):
+			_vika("oikeilta rummuilta pääsi takaisin")
 	var koro := float(peli.get("tube_e"))
 	var sivu := float(peli.get("tube_s"))
 	await _paina("forward")
@@ -177,38 +200,71 @@ func _tarkista_saatimet(peli: Node) -> void:
 	if not apu and float(peli.get("tube_s")) == sivu:
 		_vika("suuntakampi ei käänny")
 	print("TESTI säätimet: %s" % rooli)
+	if apu:
+		await _tasaa_oikeasti(peli)
+	else:
+		await _suuntaa_oikeasti(peli)
 
 
-## Asemaanmenon oma vaihe: Enter liian aikaisin ei kelpaa, oikea suoritus kelpaa (oikealla näppäinpainalluksella).
-var _asema_tehty := {}
+## Odottaa, kunnes ehto täyttyy (enintään 20 s peliaikaa). Palauttaa sinä aikana nähdyt puhekuplat "rooli: teksti".
+func _kuplat_kunnes(peli: Node, ehto: Callable) -> Array:
+	var nahty := []
+	for i in 400:
+		for b: Array in peli.get("_bubbles"):
+			var t := "%s: %s" % [b[0], b[1]]
+			if not t in nahty:
+				nahty.append(t)
+		if ehto.call():
+			return nahty
+		await get_tree().create_timer(0.05).timeout
+	_vika("suuntaus jäi kesken: %s" % ", ".join(nahty))
+	return nahty
 
 
-func _asemaanmeno(peli: Node) -> void:
-	var t: RefCounted = peli.call("asematehtava")
-	if t == null:
-		return _vika("asemaanmenossa ei ole pelaajan vaiheita")
-	if not t.odottaa():
-		return
-	var v: String = t.vaihe()
-	if v != "kiinnitys" and v != "tuki":  # alkuarvot ovat aina väärin
-		await _enter()
-		if t.vaihe() != v or t.virhe == "":
-			_vika("asemaanmenon väärä suoritus kelpasi: " + v)
-	await _kuva("asema_" + v)
-	var ohjaus: Array = {"keha": ["right", "keha"], "seivas": ["right", "seivas"], "tuki": ["forward", "paikka"],
-		"suuntain": ["right", "sivu"], "kiinnitys": ["forward", "paikka"], "ruudut": ["forward", "ruutu_i"],
-		"paikka": ["right", "piste"], "perus": ["right", "viiva"], "vastin": ["forward", "paikka"],
-		"vastaanotto": ["forward", "paikka"]}[v]
-	var ennen: Variant = t.get(ohjaus[1])
-	await _paina(ohjaus[0])
-	if t.get(ohjaus[1]) == ennen:
-		_vika("asemaanmenon näppäinohjaus ei vaikuta: " + v)
-	t.ratkaise()
-	await _enter()
-	if t.vaihe() == v:
-		_vika("asemaanmenon oikea suoritus ei kelvannut: %s (%s)" % [v, t.virhe])
-	_asema_tehty[v] = true
-	print("TESTI asemaanmeno: %s" % v)
+## Puolivälisääntö alusta loppuun ilman valmiiksi asetettuja arvoja: ensin arvio menee pieleen, sitten korjataan.
+func _suuntaa_oikeasti(peli: Node) -> void:
+	peli.set("tilt", 0.0)
+	peli.set("tube_s", float(peli.get("ordered_s")) - 60.0)
+	peli.set("tube_e", float(peli.get("ordered_e")) - 8.0)
+	peli.call("turn_screws", 15.0, 0.0, 0.0)  # vasta neljännes matkasta
+	peli.call("lay_confirm")
+	var kuplat := await _kuplat_kunnes(peli, func() -> bool: return int(peli.get("_lay_step")) == 1)
+	var jaljella := float(peli.get("ordered_s")) - float(peli.get("tube_s"))
+	if absf(jaljella - 30.0) > 1.0:
+		_vika("suoristus toi putken väärään kohtaan: jäljellä %.1f, piti olla 30" % jaljella)
+	peli.call("turn_screws", 15.0, 0.0, 0.0)
+	peli.call("lay_confirm")
+	kuplat += await _kuplat_kunnes(peli, func() -> bool: return String(peli.get("phase")) != "suuntaus")
+	for t: String in ["suuntaaja: Onko?", "apusuuntaaja: On!", "apusuuntaaja: On – on!"]:
+		if not t in kuplat:
+			_vika("repliikki puuttuu: " + t)
+	if absf(float(peli.get("tube_s")) - float(peli.get("ordered_s"))) > 1.0:
+		_vika("puolivälistä suoristettu putki ei ole kohdallaan")
+	print("TESTI puoliväli: %s" % ", ".join(kuplat))
+
+
+## Apusuuntaaja kuittaa vain keskellä olevat kuplat ja on muuten hiljaa.
+func _tasaa_oikeasti(peli: Node) -> void:
+	peli.set("tilt", 0.0)
+	peli.set("tube_s", float(peli.get("ordered_s")) - 60.0)
+	peli.set("_onko_kysytty", false)
+	await _kuplat_kunnes(peli, func() -> bool: return bool(peli.get("_onko_kysytty")))
+	peli.set("tube_e", float(peli.get("sight_e")) - 10.0)
+	var kuittaus := func() -> String:
+		(peli.get("_bubbles") as Array).clear()
+		peli.call("lay_confirm")
+		for b: Array in peli.get("_bubbles"):
+			if b[0] == "apusuuntaaja":
+				return b[1]
+		return ""
+	var saatu := [kuittaus.call()]
+	peli.call("turn_screws", 0.0, 0.0, -float(peli.get("tilt")))
+	saatu.append(kuittaus.call())
+	peli.call("turn_screws", 0.0, 10.0, 0.0)
+	saatu.append(kuittaus.call())
+	if saatu != ["", "On!", "On – on!"] or String(peli.get("phase")) == "suuntaus":
+		_vika("apusuuntaajan kuittaukset väärin: %s" % [saatu])
+	print("TESTI kuittaukset: %s" % [saatu])
 
 
 ## Johtajan tulikomento: komento vihkosta oikeilla luvuilla, sitten Enter, kunnes tuli on annettu.
@@ -419,8 +475,6 @@ func _lopeta() -> void:
 		pakolliset = ["kasky", "ruotu", "loppuruotu", "tulos"]
 	if _lippu("rike"):
 		pakolliset = ["varustus", "taso", "rooli", "pystytys", "kasky", "rike"]
-	if _lippu("asema") and _asema_tehty.size() != preload("res://scripts/asematehtava.gd").VAIHEET[rooli].size():
-		_vika("asemaanmenon vaiheita jäi tekemättä: %s" % ", ".join(_asema_tehty.keys()))
 	for pakollinen in pakolliset:
 		if not _nahdyt.has(pakollinen):
 			_vika("vaihe '%s' jäi käymättä" % pakollinen)

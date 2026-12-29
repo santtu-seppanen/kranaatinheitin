@@ -11,7 +11,7 @@ maastopuvussa, joten järjestelmästä on jäljellä vain se osa, jota maastopuk
 | Quaternius-hahmomallin koko haara (`setup`, vaatevarjostin, kenkäverkot, anatomia, hiusverkot) | kaikki hahmot ovat MPFB-runkoja |
 | Naisrungot ja ikärungot, 9 ruumiintyyppiä → 2 (`m_norm`, `m_heavy`) | harjoituksessa ei ole muita |
 | Paljaan vartalon lisäosat (`*_lisa.glb`), karvoitusmaski ja ihovarjostin | kaikki ovat puettuja; iho on vain kasvoissa ja käsissä |
-| Hatut, kampaukset, hameet, reput, rannekello, kassit | varusteina vain kypärä, kuulosuojaimet ja kiikari |
+| Hatut, kampaukset, hameet, rannekello, kassit | varusteina vain kypärä, kuulosuojaimet, kiikari ja heitinryhmän taisteluliivi taskuineen sekä johtajan ja laskijan sirpaleliivi (`scripts/liivi.gd`) |
 | Hiusten heilahdus, rintojen ja vatsan hyllyntä, kontaktipainumat | näkyvät vain paljaalla iholla ja pitkillä hiuksilla |
 | Ajoneuvokirjasto (2 900 riviä) | maalialueen sotilasajoneuvo (`_lisaa_ajoneuvo`) |
 | Pelaajan sininen tuulipuku ja vaihto maastopukuun, oma kangasmateriaali (`_cloth_mat`), lenkkarit | kaikki ovat maastopuvussa alusta asti; yksi kangasmateriaali vähemmän (piirtokutsuja 425 → 417) |
@@ -33,8 +33,9 @@ Tavoite on simulaattori, joten pelkistetyt primitiivit on korvattu tekstuureilla
 - **Viholliset** (`scripts/vihollinen.gd`): MPFB-miesrunko mantteleineen, paistettuna animaatioruuduiksi
   (`tools/paista_vihollinen.tscn` -> `vihollinen.res`: seisoo, kävelee, juoksee, maassa, kuolee). Peli vaihtaa verkkoa,
   joten sotilaalla ei ole luurankoa eikä asennonlaskentaa. Noin 3 700 kolmiota hahmoa kohden.
-- **Oma ryhmä**: komposiittikypärä maastokankaalla ja leukahihnalla, oliivinvihreät kuulosuojaimet, puvussa
-  haalistunut sävy, laskokset ja lahkeissa maata (`shaders/mpfb_cloth.gdshader`).
+- **Oma ryhmä**: komposiittikypärä maastokankaalla ja leukahihnalla, oliivinvihreät kuulosuojaimet, M05-puvussa
+  laskokset ja lahkeissa maata (`shaders/mpfb_cloth.gdshader`), pystykaulus, hihan lippu ja reisitaskut
+  (`scripts/maastopuku.gd`) sekä taisteluliivi tai sirpaleliivi (`scripts/liivi.gd`).
 - **Valo**: AgX-sävytys, pilvitaivas ja aurinko takaoikealta (`AURINKO`). Sen ja aseman välissä ei kasva puita, ettei
   ryhmä jää metsän varjoon. Forward+-renderöijällä ja laadulla keski tai korkea lisäksi kontaktivarjot (SSAO), hehku ja
   lähimetsän varjot 90 m:iin; selaimessa varjot ulottuvat 40 m:iin eikä puilla ole varjoja.
@@ -43,11 +44,10 @@ Tavoite on simulaattori, joten pelkistetyt primitiivit on korvattu tekstuureilla
 ## Maastopuvun piirto
 
 Alkuperäinen M91-kuvio laskettiin varjostimessa joka kuvapisteelle: neljä fbm-kutsua eli 12 kohinanäytettä per
-kuvapiste, ja jokaisella hahmolla oli oma materiaalinsa. Nyt kuvio paistetaan kerran 512 × 512 -tekstuuriksi
+kuvapiste, ja jokaisella hahmolla oli oma materiaalinsa. Nyt kuvio (M05) on paistettu kerran tekstuuriksi
 (`looks.gd camo_texture`) ja kaikki paidat ja housut käyttävät samaa materiaalia (`camo_material`). Kuvio on
 kankaan UV-alueella kerran, joten läiskien koko vastaa oikeaa kuviota, ja mipmapit poistavat kaukaa kimmeltelyn.
-Paistaminen on GDScriptiä ja maksaa kerran käynnistyksessä: 1024 × 1024 vei 344 ms, 512 × 512 vie 86 ms eikä
-kuviossa näy eroa.
+M05-kuvion rosoreuna vaatii 1024 × 1024 kuvapistettä; kuva on paistettu valmiiksi, joten se ei hidasta käynnistystä.
 
 Myös iho, silmät, saappaat ja hiukset jaetaan: materiaali haetaan välimuistista avaimella (verkko, runkotyyppi,
 väri), joten kuusi hahmoa ei tee 36:ta materiaalia vaan kuusi. Käyttämättömät kampaukset, kengät ja vaatekappaleet
@@ -152,7 +152,7 @@ Käynnistyksen rakennusvaiheet saa näkyviin diagnostiikka-ajossa (`LATAUS`-rivi
   vei kaikilla animaatioilla ~250 ms.
 - Animaatiot luetaan riisutusta tiedostosta `assets/characters/ual_kaytossa.scn` (200 kt: luuranko ja käytetyt
   animaatiot), jonka `tools/riisu_animaatiot.gd` tekee 7 Mt:n UAL-paketista. Alkuperäinen glb on viennistä pois.
-- M91-maastokuvio on valmis kuva `assets/characters/maastokuvio.png` (`tools/tee_maastokuvio.gd`); paistaminen
+- M05-maastokuvio on valmis kuva `assets/characters/maastokuvio.png` (`tools/tee_maastokuvio.gd`); paistaminen
   GDScriptillä vei ~90 ms joka käynnistyksessä.
 - Hahmojen rakennus: 400 ms → 136 ms.
 - MPFB-rungot luetaan riisutuista tiedostoista `assets/characters/mpfb/*_kaytossa.scn` (`tools/riisu_hahmot.gd`:

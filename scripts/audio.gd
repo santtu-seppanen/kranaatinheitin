@@ -153,8 +153,8 @@ func sano(puhuja: String, avaimet: Array, kiireellinen := false) -> void:
 
 ## Koneen puhesynteesi (tulikomennon luvut): suomenkielinen järjestelmäääni, miesääni jos on. Ilman suomen ääntä
 ## luvut näkyvät vain puhekuplassa. Vuorottelee samassa jonossa näyteltyjen repliikkien kanssa.
-func synteesi(teksti: String) -> void:
-	_puhejono.append([{"tts": teksti}, Time.get_ticks_msec(), true])
+func synteesi(teksti: String, korkeus := 0.85) -> void:
+	_puhejono.append([{"tts": teksti, "korkeus": korkeus}, Time.get_ticks_msec(), true])
 	if not _puhuu():
 		_puhu_seuraava()
 
@@ -171,6 +171,16 @@ func _vaienna() -> void:
 		DisplayServer.tts_stop()
 
 
+## Tauko pysäyttää myös koneen puheen (soittimet pysähtyvät puun mukana).
+func tauota(paalla: bool) -> void:
+	if _tts_t < 0.0:
+		return
+	if paalla:
+		DisplayServer.tts_pause()
+	else:
+		DisplayServer.tts_resume()
+
+
 func _process(delta: float) -> void:
 	if _tts_t < 0.0:
 		return
@@ -180,7 +190,7 @@ func _process(delta: float) -> void:
 		_puhu_seuraava()
 
 
-func _puhu_synteesilla(teksti: String) -> bool:
+func _puhu_synteesilla(teksti: String, korkeus: float) -> bool:
 	if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
 		return false
 	if not _tts_haettu:
@@ -190,7 +200,7 @@ func _puhu_synteesilla(teksti: String) -> bool:
 	if _tts_aani == "" or AudioServer.is_bus_mute(sfx) or AudioServer.is_bus_mute(0):
 		return false
 	var taso := db_to_linear(AudioServer.get_bus_volume_db(sfx) + AudioServer.get_bus_volume_db(0))
-	DisplayServer.tts_speak(teksti, _tts_aani, clampi(roundi(90.0 * taso), 0, 100), 0.85, 1.35, 0, true)  # matala ja ripeä
+	DisplayServer.tts_speak(teksti, _tts_aani, clampi(roundi(90.0 * taso), 0, 100), korkeus, 1.35, 0, true)  # matala ja ripeä
 	_tts_t = 0.0
 	return true
 
@@ -204,7 +214,8 @@ static func _hae_aani() -> String:
 		nimet[String(v.get("id", ""))] = String(v.get("name", ""))
 	for mies: String in MIESAANET:
 		for id in fi:
-			if String(nimet.get(id, "")).containsn(mies):
+			var nimi := String(nimet.get(id, ""))
+			if nimi.containsn(mies) and not nimi.containsn("female"):  # "male" löytyisi myös naisäänestä
 				return id
 	return fi[0]
 
@@ -227,7 +238,7 @@ func _puhu_seuraava() -> void:
 		return
 	var seuraava: Variant = _puhejono.pop_front()[0]
 	if seuraava is Dictionary:
-		if not _puhu_synteesilla(seuraava.tts):
+		if not _puhu_synteesilla(seuraava.tts, seuraava.korkeus):
 			_puhu_seuraava()
 		return
 	_puhe.stream = load(seuraava)

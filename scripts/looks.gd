@@ -1,18 +1,15 @@
 extends RefCounted
-## Hahmojen ulkonäöt character.gd:lle: tässä pelissä kaikki ovat reserviläisiä M91-maastopuvussa alusta asti, ja
-## asusteina on vain armeijan varusteet (kypärä, kuulosuojaimet, kiikari). Maastopuvun kuvio on yksi jaettu tekstuuri ja materiaali kaikille (camo_material).
+## Hahmojen ulkonäöt character.gd:lle: tässä pelissä kaikki ovat varusmiehiä M05-maastopuvussa alusta asti, ja
+## asusteina on vain armeijan varusteet (kypärä, kuulosuojaimet, kiikari, liivit). Maastopuvun kuvio on yksi jaettu tekstuuri ja materiaali kaikille (camo_material).
 
 const Lukko := preload("res://scripts/lukko.gd")
 const Character := preload("res://scripts/character.gd")
 const MpfbRig := preload("res://scripts/mpfb_rig.gd")
 
 const PLAYER_HAIR := Color(0.82, 0.66, 0.4)
-## M91-maastopuvun värit: vaalea ja tumma vihreä, ruskea ja musta täplä.
-const M91 := [Color(0.5, 0.55, 0.34), Color(0.33, 0.41, 0.22), Color(0.17, 0.24, 0.13), Color(0.33, 0.25, 0.15),
-	Color(0.07, 0.08, 0.06)]
-## Maastokuvion tekstuurin koko. Kuvio on suurilaikkuinen, joten 512 riittää (läiskä on noin 20 kuvapistettä);
-## paistaminen on GDScriptiä ja maksaa kerran käynnistyksessä: 1024 vei 344 ms, 512 vie 86 ms.
-const CAMO_PX := 512
+## M05-maastopuvun värit: tummanvihreä pohja, ruskea, hiilenmusta ja vaaleanvihreä.
+const M05 := [Color(0.25, 0.29, 0.18), Color(0.41, 0.33, 0.26), Color(0.18, 0.18, 0.185), Color(0.41, 0.47, 0.28)]
+const CAMO_PX := 1024  # läiskien rosoreuna (noin 3 mm) tarvitsee tarkkuutta; kuva on valmiiksi paistettu
 
 const SKULL_REF := Vector3(0, 0.088, -0.01)  # vertailumallin kallon keskipiste: asusteiden kiinteät offsetit
 const SKULL_MALE := Vector3(0, 0.1, -0.014)  # miehen MPFB-kallon keskipiste pituudella 1,8 (skull_fit)
@@ -39,7 +36,7 @@ static func kypara_material() -> StandardMaterial3D:
 	if _kypara_mat == null:
 		_kypara_mat = StandardMaterial3D.new()
 		_kypara_mat.albedo_texture = camo_texture()
-		_kypara_mat.albedo_color = Color(0.70, 0.66, 0.60)
+		_kypara_mat.albedo_color = Color(0.92, 0.9, 0.86)
 		_kypara_mat.uv1_scale = Vector3(0.8, 0.9, 1)
 		_kypara_mat.normal_enabled = true
 		_kypara_mat.normal_texture = load(RYPYT)
@@ -59,11 +56,11 @@ static func camo_material() -> ShaderMaterial:
 		return _camo_mat
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/mpfb_cloth.gdshader")
-	m.set_shader_parameter("color", Color(0.72, 0.68, 0.62))  # pesty ja haalistunut puuvilla, ei neonvihreä
+	m.set_shader_parameter("color", Color(0.95, 0.94, 0.9))
 	m.set_shader_parameter("rough", 0.9)
 	m.set_shader_parameter("tex", camo_texture())
 	m.set_shader_parameter("rypyt", load(RYPYT))
-	m.set_shader_parameter("tex_scale", 1.0)  # kuvio kerran kankaan UV-alueella (läiskän koko kuten M91:ssä)
+	m.set_shader_parameter("tex_scale", 1.0)  # kuvio kerran kankaan UV-alueella (läiskän koko kuten M05:ssä)
 	_camo_mat = m
 	return m
 
@@ -90,8 +87,7 @@ static func huomiotakki_material() -> ShaderMaterial:
 	return _takki_mat
 
 
-## M91-tyylinen maastokuvio (kurkkusalaatti) tekstuurina: vaalea- ja tummanvihreät ja ruskeat läiskät ja pienet
-## mustat täplät arvokohinasta. Saumaton (toistuva kohina), mipmapit mukana: kaukana hahmo ei kimmellä.
+## M05-tyylinen maastokuvio tekstuurina: pystysuuntaiset rosoreunaiset läiskät. Mipmapit mukana: kaukana ei kimmellä.
 static func camo_texture() -> Texture2D:
 	if _camo_tex != null:
 		return _camo_tex
@@ -106,25 +102,28 @@ static func camo_texture() -> Texture2D:
 static func bake_camo() -> Image:
 	var n := CAMO_PX
 	var img := Image.create_empty(n, n, true, Image.FORMAT_RGB8)
-	var noise := FastNoiseLite.new()
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	noise.fractal_octaves = 3
-	noise.frequency = 0.9 / float(n) * 26.0
-	var fine := FastNoiseLite.new()
-	fine.noise_type = FastNoiseLite.TYPE_VALUE
-	fine.frequency = 4.0 / float(n) * 26.0
-	# Kolme läiskäkerrosta eri kohdilta kohinaa (siirto = eri kuvio) ja päälle pienet mustat täplät.
+	var laiska := FastNoiseLite.new()
+	laiska.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	laiska.fractal_octaves = 2
+	laiska.frequency = 11.0 / n
+	var roso := FastNoiseLite.new()  # solukohina siirtää näytepistettä: reuna hampaiksi
+	roso.noise_type = FastNoiseLite.TYPE_CELLULAR
+	roso.cellular_return_type = FastNoiseLite.RETURN_CELL_VALUE
+	roso.fractal_type = FastNoiseLite.FRACTAL_NONE
+	roso.frequency = 150.0 / n
 	for y in n:
 		for x in n:
-			var c: Color = M91[0]
-			if noise.get_noise_2d(x + 311.0, y + 111.0) > 0.04:
-				c = M91[1]
-			if noise.get_noise_2d(x * 1.3 + 941.0, y * 1.3 + 411.0) > 0.2:
-				c = M91[2]
-			if noise.get_noise_2d(x * 1.1 + 1777.0, y * 1.1 + 777.0) > 0.28:
-				c = M91[3]
-			if fine.get_noise_2d(x, y) > 0.72:
-				c = M91[4]
+			var dx := roso.get_noise_2d(x, y) * 0.011 * n
+			var dy := roso.get_noise_2d(x + 5000.0, y) * 0.011 * n
+			var u := (x + dx) * 1.35  # läiskät ovat pystyyn venyneitä
+			var v := (y + dy) * 0.85
+			var c: Color = M05[0]
+			if absf(laiska.get_noise_2d(u + 311.0, v + 111.0)) < 0.17:  # ruskea kulkee juovina läiskien välissä
+				c = M05[1]
+			if laiska.get_noise_2d(u + 1941.0, v + 411.0) > 0.24:
+				c = M05[2]
+			if laiska.get_noise_2d(u * 1.3 + 3777.0, v * 1.3 + 777.0) > 0.33:
+				c = M05[3]
 			img.set_pixel(x, y, c)
 	img.generate_mipmaps()
 	return img

@@ -279,10 +279,24 @@ func _sijoita_tj() -> void:
 			break
 
 
+## Onko hetken t sulku pieni siirto? Suuntaajalla ratkaisee matka putken nykyisestä suunnasta uuteen sulkuun: edellisen
+## suuntauksen koko ei kerro seuraavasta.
+func _pieni_siirto(t: float) -> bool:
+	if not peli.vaikea():
+		return false
+	if peli.role != "suuntaaja":
+		return peli.pieni_suuntaus()
+	var ennen := sulku_t
+	sulku_t = t
+	var s: float = sulku_sr().x - peli._suunnastus
+	sulku_t = ennen
+	return absf(s - peli.tube_s) <= peli.JALKA_VARA
+
+
 ## Valitsee seuraavan sulun ennakkoajan päästä, kuitenkin ennen läpimurtorajaa.
 func _valitse() -> void:
 	var t: float = kello + ENNAKKO["laskija" if peli.laskija else "johtaja" if peli._tm.hj() else "suuntaaja"][peli.taso] + _lento(kello) + _lisa  # ennakko + lentoaika
-	if kasketty and peli.pieni_suuntaus():  # korjaus: lyhyempi tavoiteaika
+	if kasketty and _pieni_siirto(t - peli.PIENI_LYHENNYS):  # korjaus: lyhyempi tavoiteaika
 		t -= peli.PIENI_LYHENNYS
 	while t > kello and paikka(t).y < RAJA + 12.0:
 		t -= 0.5

@@ -15,8 +15,8 @@ const Pose := preload("res://scripts/pose.gd")
 const Sormimitta := preload("res://scripts/sormimitta.gd")
 const Komennot := preload("res://scripts/komennot.gd")
 
-const KESTO_SUORA := 21.4
-const KESTO_KOORD := 27.6
+const KESTO_SUORA := 23.1
+const KESTO_KOORD := 29.3
 const PUTKI_VIIVE := 1.5  # koordinaattimenetelmässä putki lasketaan vasta seipään iskujen jälkeen, etteivät äänet sotkeennu
 const ASKEL := 0.65  # kävelyaskeleen pituus (m)
 const TEMPO := 1.25  # koko asemaanajon nopeus: taulukoiden ajat ja vauhdit kerrotaan tällä
@@ -42,26 +42,26 @@ const REITIT := {
 		[7.4, [KOHTA, [1.2, Vector3(0.62, 0, 0.4)], [1.2, Vector3(0.78, 0, 1.05)]]]],
 	APU: [[4.9, [Vector3(0.1, 0, 7.2), [2.4, Vector3(0.05, 0, 3.4)], [1.6, Vector3(0.02, 0, 1.7)], [1.2, Vector3(0.0, 0, 0.62)]]],
 		[11.5, [Vector3(0.0, 0, 0.62), [1.2, Vector3(0.52, 0, 0.16)], [1.3, Vector3(0.76, 0, -0.5)], [1.2, Vector3(0.48, 0, -1.02)]]],
-		[19.5, [Vector3(0.48, 0, -1.02), [1.3, Vector3(-0.05, 0, -1.45)], [1.2, Vector3(-0.46, 0, -0.84)]]]],
-	"suuntaaja": [[9.7, [Vector3(-0.6, 0, 7.0), [2.4, Vector3(-0.35, 0, 3.4)], [1.6, Vector3(-0.8, 0, 1.6)], [1.4, Vector3(-1.05, 0, 0.1)],
+		[21.2, [Vector3(0.48, 0, -1.02), [1.3, Vector3(-0.05, 0, -1.45)], [1.2, Vector3(-0.45, 0, -0.68)]]]],
+	"suuntaaja": [[11.4, [Vector3(-0.6, 0, 7.0), [2.4, Vector3(-0.35, 0, 3.4)], [1.6, Vector3(-0.8, 0, 1.6)], [1.4, Vector3(-1.05, 0, 0.1)],
 			[1.2, Vector3(-0.72, 0, -0.85)]]],
-		[15.8, [Vector3(-0.72, 0, -0.85), [0.8, Vector3(-0.62, 0, -0.24)]]]],
-	"lataaja": [[13.3, [Vector3(0.6, 0, 7.2), [2.4, Vector3(0.2, 0, 3.4)], [1.6, Vector3(0.15, 0, 1.7)], [1.3, Vector3(0.55, 0, 0.25)]]],
-		[19.3, [Vector3(0.55, 0, 0.25), [0.8, Vector3(0.66, 0, -0.3)]]]],
+		[17.5, [Vector3(-0.72, 0, -0.85), [0.8, Vector3(-0.35, 0, 0.1)]]]],
+	"lataaja": [[15.0, [Vector3(0.6, 0, 7.2), [2.4, Vector3(0.2, 0, 3.4)], [1.6, Vector3(0.15, 0, 1.7)], [1.3, Vector3(0.55, 0, 0.25)]]],
+		[21.0, [Vector3(0.55, 0, 0.25), [0.8, Vector3(0.66, 0, -0.3)]]]],
 }
 ## Asento pysähdyksissä: rooli -> [[aika, animaatio], ...], ennen ensimmäistä seisoo.
 const ASENNOT := {
 	"johtaja": [],
 	PANOSTAJA: [[9.0, "Crouch_Idle"]],
 	APU: [[8.5, "Crouch_Idle"]],
-	"suuntaaja": [[13.8, "Crouch_Idle"]],
-	"lataaja": [[19.8, "Crouch_Idle"]],
+	"suuntaaja": [[15.5, "Crouch_Idle"]],
+	"lataaja": [[21.5, "Crouch_Idle"]],
 }
 ## Osa: [kantaja, näkyviin, asetus alkaa, asetus päättyy]
 const OSAT := {
 	"vastin": [APU, 4.9, 8.8, 9.7],
-	"tuki": ["suuntaaja", 9.7, 14.2, 15.2],
-	"putki": ["lataaja", 13.3, 17.4, 18.8],
+	"tuki": ["suuntaaja", 11.4, 15.9, 16.9],
+	"putki": ["lataaja", 15.0, 19.1, 20.5],
 }
 const ISKUT := [10.1, 10.8]  # vastimen lyönnit paikalleen
 ## Osoittaminen vastimen paikkaan: rooli -> [alkaa, päättyy]
@@ -81,8 +81,6 @@ var _kiinnityspiste := true  # johtaja vie seipään (ei suorasuuntauksessa)
 var _kesto := KESTO_KOORD
 var _viive := 0.0  # putken laskun ja sitä seuraavien liikkeiden myöhästys (PUTKI_VIIVE)
 var _askel := {}  # rooli -> kuljettu osuus askeleista
-var tehtava: RefCounted  # asemaanmeno: pelaajan omat vaiheet (asematehtava.gd), muuten null
-var _seisoo := false  # aikajana odottaa pelaajaa
 
 
 func aloita(game: Node) -> void:
@@ -94,8 +92,7 @@ func aloita(game: Node) -> void:
 		_lahto[osa] = [n.transform, _keskikohta(n)]
 		n.visible = false
 	_laatta = peli.get("_laatta")
-	# Asemaanmenossa johtaja suuntaa seipään myös suorasuuntauksessa: se määrää aseman perussuunnan.
-	_kiinnityspiste = peli.call("koord") or (tehtava != null and tehtava.rooli == "johtaja")
+	_kiinnityspiste = peli.call("koord")
 	_kesto = KESTO_KOORD if _kiinnityspiste else KESTO_SUORA
 	_laatta.visible = _kiinnityspiste
 	_viive = PUTKI_VIIVE if _kiinnityspiste else 0.0
@@ -123,13 +120,13 @@ func aloita(game: Node) -> void:
 		[6.6, kerro.bind("Apusuuntaaja tuo vastimen, ja panostaja väistyy.")],
 		[9.6, aani.bind("as_maa", -5.0, 1.0)],
 		[ISKUT[0], _iske], [ISKUT[1], _iske],
-		[11.2, kerro.bind("Suuntaaja tuo tuen.")],
-		[15.1, aani.bind("as_tumps", -7.0, 0.85)],
-		[15.2, aani.bind("as_salpa", -14.0, 0.85)],
-		[15.3, kerro.bind("Apusuuntaaja pitää tukea, lataaja tuo putken.")],
-		[18.7 + _viive, aani.bind("as_putki", -6.0, 1.0)],
-		[19.0 + _viive, aani.bind("as_salpa", -12.0, 1.15)],
-		[18.9 + _viive, kerro.bind("Putki kiinnitetään tukeen.")],
+		[12.9, kerro.bind("Suuntaaja tuo tuen.")],
+		[16.8, aani.bind("as_tumps", -7.0, 0.85)],
+		[16.9, aani.bind("as_salpa", -14.0, 0.85)],
+		[17.0, kerro.bind("Apusuuntaaja pitää tukea, lataaja tuo putken.")],
+		[20.4 + _viive, aani.bind("as_putki", -6.0, 1.0)],
+		[20.7 + _viive, aani.bind("as_salpa", -12.0, 1.15)],
+		[20.6 + _viive, kerro.bind("Putki kiinnitetään tukeen.")],
 	]
 	if _kiinnityspiste:
 		_tapahtumat += [
@@ -225,13 +222,9 @@ func _process(delta: float) -> void:
 	if _valmis:
 		return
 	t += delta * TEMPO
-	if tehtava != null:
-		var raja := minf(tehtava.portti(), _kesto)
-		_seisoo = t >= raja
-		t = minf(t, raja)
 	while not _tapahtumat.is_empty() and t >= float(_tapahtumat[0][0]):
 		(_tapahtumat.pop_front()[1] as Callable).call()
-	if t >= _kesto and (tehtava == null or tehtava.valmis_kaikki()):
+	if t >= _kesto:
 		peli.call("_pystytys_valmis")
 		return
 	_aseta(delta)
@@ -249,8 +242,6 @@ func _aseta(delta: float) -> void:
 	peli.set("_cam_eye", Vector3(2.5, 1.9, -2.7) if alku else Vector3(5.5, 5.5, 8.0) if _kiinnityspiste else Vector3(4.0, 3.3, 5.2))
 	peli.set("_cam_look", Vector3(-0.1, 0.75, 0.9) if alku else Vector3(0, 0.2, -8.0) if _kiinnityspiste else Vector3(-0.1, 0.45, -0.1))
 	peli.set("_cam_fov", 52.0)
-	if tehtava != null:
-		tehtava.paivita(t)
 
 
 func kesto() -> float:
@@ -261,15 +252,7 @@ func _aseta_hahmo(r: String, delta: float) -> void:
 	var ch: Node3D = peli.get("_people")[r]
 	var paikka := _paikka(r, t)
 	var vauhti := (_paikka(r, t + 0.05) - _paikka(r, t - 0.05)) / 0.1
-	var v := 0.0 if _seisoo else vauhti.length() * TEMPO
-	if tehtava != null and tehtava.ohjaa_hahmoa(r):
-		if r == APU and tehtava.valmis_kaikki():  # omat vaiheet tehty: pelaajan hahmo kävelee takaisin reitille
-			var ennen: Vector3 = tehtava.paikka
-			tehtava.paikka = paikka if delta == INF else ennen.move_toward(paikka, tehtava.KAVELY * delta)
-			tehtava.vauhti = Vector3.ZERO if delta == INF or delta <= 0.0 else (tehtava.paikka - ennen) / delta
-		paikka = tehtava.paikka
-		vauhti = tehtava.vauhti
-		v = vauhti.length()
+	var v := vauhti.length() * TEMPO
 	ch.position = paikka
 	if delta != INF:
 		_askeleet(r, ch, v, delta)
@@ -295,7 +278,7 @@ func _aseta_hahmo(r: String, delta: float) -> void:
 		ch.call("play", "Walk", 0.2, clampf(v / KAVELY, 0.5, 1.9))
 	elif not (r == APU and t >= ISKUT[0] and t < 11.4):  # lyönnit saavat soida rauhassa
 		var asento := "Idle"
-		for a: Array in [] if tehtava != null and tehtava.ohjaa_hahmoa(r) and not tehtava.valmis_kaikki() else ASENNOT[r]:  # pelaaja seisoo
+		for a: Array in ASENNOT[r]:
 			if t >= float(a[0]) + (_viive if r == "lataaja" else 0.0):
 				asento = a[1]
 		ch.call("play", asento, 0.35)
@@ -362,7 +345,7 @@ func kadet() -> void:
 		var ch: Node3D = people[o[0]]
 		var puoli: float = {"vastin": 0.27, "tuki": 0.1, "putki": 0.24}[osa]
 		nyt[o[0]] = [keski, ch.global_basis.x.normalized() * puoli]
-	if t >= float(OSAT.tuki[3]) and t < 19.2 + _viive:  # apusuuntaaja pitää tukea, kunnes putki on kiinni
+	if t >= float(OSAT.tuki[3]) and t < 20.9 + _viive:  # apusuuntaaja pitää tukea, kunnes putki on kiinni
 		var loppu: Transform3D = _lahto.putki[0]
 		var kaulus := _heitin.to_global(loppu * Vector3(0, 0.62, 0))
 		nyt[APU] = [kaulus, (people[APU] as Node3D).global_basis.x.normalized() * 0.09]

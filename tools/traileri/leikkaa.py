@@ -66,7 +66,7 @@ TEKSTIT = [
     ("selite", 9, 0.2, 2.9, {"otsikko": "Sääsanoma METB3: tuuli, lämpötila ja tiheys"}),
     ("selite", 10, 0.2, 4.2, {"otsikko": "Korjaus tulenjohdon suunnasta korjausneliöllä"}),
     ("luku", 11, 0.1, 3.0, {"nro": "03", "otsikko": "JOHTAMINEN", "ala": "Tulikomentopöytäkirja, selkeä komento ja toisto"}),
-    ("luku", 13, 0.0, 2.2, {"nro": "04", "otsikko": "SUUNTAUS", "ala": "Arvot suuntaimeen, risti ja apukeppi, kuplat"}),
+    ("luku", 13, 0.0, 2.2, {"nro": "04", "otsikko": "SUUNTAUS", "ala": "Arvot suuntaimeen, puoliväliin ja kuplat keskelle"}),
     ("luku", 17, 0.1, 2.6, {"nro": "05", "otsikko": "TULIKOMENNOT", "ala": "Eri komento, eri vaikutus kohteessa"}),
     ("komento", 18, 0.0, 2.8, {"otsikko": "KERRAN AMPUKAA!", "ala": "Haarukointi: tähystä iskemä ja korjaa"}),
     ("komento", 20, 0.0, 4.2, {"otsikko": "NELJÄ KERTAA AMPUKAA!", "ala": "Tehoammunta: sarja maaliin"}),

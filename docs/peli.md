@@ -2,9 +2,9 @@
 
 ## Kulku
 
-1. **Varustus.** Ryhmä on alusta asti M91-maastopuvussa ja kypärässä, suojaimet kaulalla. Kun ensimmäinen tulitehtävä alkaa, vänrikki
+1. **Varustus.** Ryhmä on alusta asti M05-maastopuvussa ja kypärässä, suojaimet kaulalla. Kun ensimmäinen tulitehtävä alkaa, vänrikki
    komentaa "Kovapanosammunta alkaa, suojatkaa kuulonne!" ja suojaimet menevät päähän.
-2. **Vaikeustaso, menetelmä ja rooli.** Ensin vaikeustaso (tutustuminen, vaikea tai asemaanmeno, ks. alla), sitten suorasuuntaus,
+2. **Vaikeustaso, menetelmä ja rooli.** Ensin vaikeustaso (tutustuminen tai vaikea), sitten suorasuuntaus,
    koordinaattimenetelmä tai koordinaattimenetelmä joukkueena ja lopuksi heittimenjohtaja, suuntaaja, apusuuntaaja tai (koordinaattimenetelmässä)
    laskija.
    Valinta tehdään ←/→ ja vahvistetaan Enterillä, tai napautetaan (klikataan) korttia. Muut roolit hoitaa NPC-miehistö, joka toistaa komennot oikein:
@@ -16,19 +16,8 @@
    tuo vastimen, jolloin panostaja väistyy, ja lyö sen paikalleen, suuntaaja tuo tuen ja antaa sen apusuuntaajalle, ja
    lataaja tuo putken vastimeen ja tukeen. Laatta ja apukeppi (vain koordinaattimenetelmä) tulevat näkyviin
    tulitehtävän alkaessa ja suuntain ensimmäisessä suuntauksessa. Ryhmä tietää tehtävänsä: asemaanajossa ei puhuta
-   alun käskyn jälkeen, ja vaiheet kerrotaan vain tekstinä. Kestää 17 s, koordinaattimenetelmässä 22 s; Enter
+   alun käskyn jälkeen, ja vaiheet kerrotaan vain tekstinä. Suuntaaja lähtee vasta, kun vastin on lyöty paikalleen. Kestää 18 s, koordinaattimenetelmässä 23 s; Enter
    ohittaa.
-   **Asemaanmeno** on alkuvalinnan kolmas taso: säännöt ovat samat kuin vaikealla, mutta teet asemaanajossa itse
-   oman roolisi osan (`scripts/asematehtava.gd`). Muut tekevät omansa kuten yllä, ja asemaanajo odottaa sinua.
-   Väärää suoritusta ei hyväksytä, eikä vaiheita voi ohittaa. Niistä ei anneta pisteitä.
-
-   | Rooli | Vaiheet |
-   |---|---|
-   | heittimen johtaja | käännä käsisuuntakehä perussuuntaan 10-00 (±10 piirua), ohjaa kiinnityspisteseiväs hiusristikkoon (±3 piirua); myös suorasuuntauksessa |
-   | suuntaaja | vie tuki apusuuntaajalle, aseta suuntaimeen sivu 30-00 ja koro 500, kiinnitä suuntain heittimeen |
-   | apusuuntaaja | vie vastin panostajan osoittamaan kohtaan, ota tuki vastaan suuntaajalta |
-   | laskija | numeroi tason ruutu, merkitse heittimen paikka (±10 m), piirrä perussuunta (±10 piirua) |
-
 4. **Kolme tulitehtävää:** haarukointi puupinon luona, toinen suunta tynnyreillä ja kiireellinen tehtävä
    pressutaululla. Jokaisen sarjan jälkeen nähdään osumat maalissa ja kaatuneet hahmomaalit.
    Suorasuuntauksessa aloitetaan aina peruslukemista (ks. Suorasuuntauksen aloitus). Koordinaattimenetelmässä kartta-arvio
@@ -62,18 +51,29 @@
    toistot ja ilmoitukset kuuluvat ääneen kaikissa rooleissa, jokaisella puhujalla omalla synteettisellä äänellään; panosta,
    sivu ja koro kuuluvat johtajan komennossa koneen puhesynteesillä (suomenkielinen järjestelmäääni;
    ilman sitä ne luetaan puhekuplista), eikä niitä toisteta
-   (`scripts/komennot.gd`, äänet `tools/aanet/tee_komennot.py`). Suuntaajan näkymässä
-   on vasemmalla kollimaattorikuva tähtäyslinjoineen ja oikealla 3D-suuntain (`scripts/suuntain3d.gd`), jossa rummut ja
-   libellit ovat kiinni samassa laitteessa. Apusuuntaajan näkymässä on näkymä kohdealueelle ja alhaalla vain kuplat
-   kampineen.
+   (`scripts/komennot.gd`, äänet `tools/aanet/tee_komennot.py`). Suuntaaja katsoo
+   heittimen takaa suuntaimen yli: putki on oikealla, KRH SNT -suuntain (`scripts/suuntain.gd`) sen vasemmalla puolella ja
+   apusuuntaaja vasemmalla. Rummut käännetään samassa kuvassa, ja asteikot kääntyvät lukemien mukana. Kollimaattori ei
+   suurenna: keltainen viiva näkyy mustan laatikon ikkunassa, ja sitä verrataan laattaan ja apukeppiin suuntaimen yli
+   (→ vie putkea ja viivaa oikealle). Kuplat ovat suurennettuina vasemmassa alakulmassa. Apusuuntaaja katsoo heitintä tuen puolelta ryhmä paikoillaan: korkokampi (pylvään
+   vaihteessa) ja sivukampi (tanko pylvään alapäästä jalkaan) on ympyröity, kampien kääntö liikuttaa putkea ja
+   suuntainta (liioiteltuna), ja kuplat näkyvät suurennettuina vasemmalla.
 
    | Rooli | Säätimet | Tietokoneen ohjaama pari |
    |---|---|---|
    | suuntaaja | suuntaimen sivu ja koro (←→, ↑↓), sitten suuntakampi (←→), jolla kollimaattori tähdätään; Enter | apusuuntaaja tasaa kuplat |
    | apusuuntaaja | korkokampi (↑↓) ja sivukampi (←→), joilla kuplat tuodaan keskelle; Enter | suuntaaja kääntää rummut ja suuntakammen |
 
-   Suuntaajan näkymä suuntaimen läpi on peilattu kuten oikeassa
-   suuntaimessa; jos laatta on kuvan ulkopuolella, reunan nuoli näyttää sen suunnan. Aloitusnäkymässä näkyy koko
+   Kun rummut ovat oikein, niihin ei enää palata: jäljellä on suuntaus yhdessä apusuuntaajan
+   kanssa. Komennon osa toistetaan 8 sekunnissa, tai johtaja kysyy perään (vaikealla −5
+   pistettä). Rumpujen merkintä ei liikuta heitintä. Se liikkuu vasta tähtäyksen jälkeen, kun putkea siirretään kammella.
+   Suuntaaja kääntää putken puoliväliin ja kysyy "Onko?". Apusuuntaaja tasaa ensin sivukuplan ja sitten korokuplan ja
+   kuittaa kummankin erikseen: "On – on!". Jos kupla ei ole keskellä, hän on siitä hiljaa. Suoristus siirtää putken loput (puolivälisääntö). Katse kääntyy
+   kollimaattorin mukana, joten viiva pysyy laatikossa ja jäljellä oleva matka näkyy maastossa; tutustumistasolla lähtö ja
+   kohde on merkitty. Suuntaus kelpaa 5 piirun tarkkuudella (vaikealla 3), ja ohi mennyttä saa korjata viisi kertaa;
+   suuressa siirrossa suuntaaja käskee siirtää jalat.
+
+   Jos laatta tai apukeppi on kuvan ulkopuolella, reunan nuoli näyttää sen suunnan. Aloitusnäkymässä näkyy koko
    heitinasema: maavallin sisällä heittimenjohtaja, suuntaaja, lataaja ja panostaja, jonka vieressä ammuslaatikon
    kannella on tulitehtävän 5 kranaattia panostettuna (kranaatti häviää, kun lataaja ottaa sen). Laskija seisoo
    tuliasematasonsa ääressä vallin ulkopuolella huutomatkan päässä, ja harjoituksen johtaja (vänrikki,
@@ -121,6 +121,9 @@ pysäyttää sekuntikellon. Tutustumistasolla ohjerivi näyttää seuraavan merk
 omia.
 
 ## Sekuntikello
+
+**Tutustumistasolla ei ole aikarajoja**: kello näyttää vain kuluneen ajan, eikä hitaus vähennä pisteitä (esteessä ja
+tuloajassa hetki tulee silti tehtävästä itsestään). Alla olevat ajat koskevat vaikeaa tasoa.
 
 Kello mittaa aikaa komennon alusta. Vihreä sektori on tavoiteaika ja punainen sen ylitys; kun suuntauksen tarve on pieni
 (koordinaattimenetelmässä korjaus tai sivu ruuvin liikevaran sisällä), tavoiteaika on 15 s lyhyempi (vähintään 10 s). Ilman
@@ -443,7 +446,7 @@ ampumataulukoita:
 
 - Ryhmän tehtävät (heittimenjohtaja, suuntaaja, apusuuntaaja, lataaja, panostaja, ammusmiehet): suuntaaja asettaa
   arvot suuntaimelle ja suuntaa heittimen, apusuuntaaja tasaa kuplat ([Wikipedia: Kranaatinheitinryhmä](https://fi.wikipedia.org/wiki/Kranaatinheitinryhm%C3%A4)).
-  Asemaanmenon kantojako (apusuuntaaja tuo vastimen ja ottaa tuen vastaan) on pelin oma: ainoa löytynyt julkinen
+  Asemaanajon kantojako (apusuuntaaja tuo vastimen ja ottaa tuen vastaan) on pelin oma: ainoa löytynyt julkinen
   lähde ([Wikipedia: Ryhmä](https://fi.wikipedia.org/wiki/Ryhm%C3%A4_(Suomen_puolustusvoimat))) antaa apusuuntaajalle
   putken, suuntaajalle tuen ja lataajalle vastimen. Suurissa sivun muutoksissa apusuuntaaja ja lataaja siirtävät tuen jalkoja.
 - Laskija (tasoryhmä) muuntaa tulenjohdon korjaukset ampuma-arvoiksi; "saapas" eli kulmaviivain, sivu kaarelta ja koro

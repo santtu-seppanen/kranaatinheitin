@@ -45,7 +45,7 @@ func _napauta(toiminto: String) -> bool:
 ## Napautus valintakortin yläosaan (hiiritapahtumana, jonka Godot tekee kosketuksesta).
 func _kortti(peli: Node, i: int) -> void:
 	var s: Vector2 = peli.call("_size")
-	var r: Rect2 = peli.call("_kortti_rect", s, s.y / 720.0, i, 3)  # vaikeustasokortteja on kolme
+	var r: Rect2 = peli.call("_kortti_rect", s, s.y / 720.0, i, peli.TASOT.size())
 	var e := InputEventMouseButton.new()
 	e.button_index = MOUSE_BUTTON_LEFT
 	e.position = r.get_center()
@@ -67,7 +67,7 @@ func _aja() -> void:
 	await get_tree().process_frame
 	_ok(_nappi("right").size != Vector2.ZERO, "vaikeustason valinnassa nuolet")
 	_kortti(peli, 1)
-	_ok(String(peli.phase) == "menetelma" and peli.call("vaikea") and not peli.itse_asemaan, "kortin napautus valitsee vaikean tason")
+	_ok(String(peli.phase) == "menetelma" and peli.call("vaikea"), "kortin napautus valitsee vaikean tason")
 	_kortti(peli, 1)
 	_ok(String(peli.phase) == "menetelma", "kaksoisnapautus ei valitse seuraavaa korttia")
 	await get_tree().create_timer(0.5).timeout

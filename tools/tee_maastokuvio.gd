@@ -1,5 +1,5 @@
 extends SceneTree
-## Paistaa M91-maastokuvion (looks.gd bake_camo) kuvaksi assets/characters/maastokuvio.png, jotta peli ei paista sitä
+## Paistaa M05-maastokuvion (looks.gd bake_camo) kuvaksi assets/characters/maastokuvio.png, jotta peli ei paista sitä
 ## joka käynnistyksessä. Ajo: godot --headless --script res://tools/tee_maastokuvio.gd
 
 

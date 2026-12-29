@@ -159,14 +159,14 @@ func _k_asema() -> void:
 	aja_kamera("osoitus", Vector3(2.4, 1.6, -2.4), Vector3(0, 0.75, 0.6), 44, Vector3(2.2, 1.5, -2.3), Vector3(0, 0.7, 0.5), 40, 2.8)
 	await _asemaan(8.4)
 	aja_kamera("vastin", Vector3(1.9, 0.55, -1.0), Vector3(0, 0.35, 0.2), 42, Vector3(1.7, 0.5, -1.1), Vector3(0, 0.35, 0.2), 38, 2.4)
-	await _asemaan(13.0)
+	await _asemaan(14.0)
 	aja_kamera("tuki", Vector3(-3.0, 1.0, -3.0), Vector3(-0.2, 0.7, 0.2), 46, Vector3(-2.4, 0.9, -3.0), Vector3(0, 0.6, -0.3), 42, 2.2)
-	await _asemaan(15.3)
-	aja_kamera("putki", Vector3(2.6, 1.3, 2.4), Vector3(0.1, 0.7, 0.0), 46, Vector3(2.5, 0.9, 1.6), Vector3(0.1, 0.7, -0.2), 40, 2.2)
 	await _asemaan(17.5)
 	var l: Vector3 = peli._laatta.global_position
 	aja_kamera("seivas", l + Vector3(2.3, 1.2, 1.5), l + Vector3(0, 0.95, 0.15), 46, l + Vector3(2.0, 1.1, 1.5), l + Vector3(0, 0.95, 0.15), 42, 2.0)
-	await _asemaan(23.5)
+	await _asemaan(19.4)  # putki vasta seipään jälkeen
+	aja_kamera("putki", Vector3(-2.7, 1.35, -1.9), Vector3(0.1, 0.7, -0.2), 46, Vector3(-2.2, 1.15, -2.1), Vector3(0.1, 0.7, -0.25), 40, 3.6)
+	await _asemaan(25.2)
 	aja_kamera("valmis", Vector3(3.4, 1.9, 3.6), Vector3(-0.3, 0.9, -0.8), 46, Vector3(2.6, 1.7, 3.8), Vector3(-0.3, 1.0, -0.8), 42, 4.0)
 	await odota(4.0)
 
@@ -350,7 +350,6 @@ func _k_suuntaus() -> void:
 	await aloita("suuntaaja", "suora")
 	await asemaan_heti()
 	peli.manual_dial = true
-	peli.force_q = 13.0  # laatta ja apukeppi kokonaan kuvassa
 	peli._est_s = 3120.0
 	peli._est_r = 580.0
 	peli.advance()
@@ -366,29 +365,23 @@ func _k_suuntaus() -> void:
 	peli._note_t = 0.0
 	var s0: float = peli.dial_s
 	var e0: float = peli.dial_e
-	var tila := {"tilt": 7.0}
-	_joka_ruutu = func(_d: float) -> void:
-		if peli.phase == "suuntaus":
-			peli.tilt = tila.tilt
+	peli.tilt = 0.0
 	await liuku(1.3, func(u: float) -> void: peli.dial_s = roundf(lerpf(s0, peli.ordered_s, u)))
 	await liuku(1.1, func(u: float) -> void: peli.dial_e = roundf(lerpf(e0, peli.ordered_e, u)))
+	peli.tube_s = peli.ordered_s - 84.0
+	peli.tube_e = peli.ordered_e - 9.0
+	peli._lay_step = 0
 	peli.lay_confirm()
 	peli._note_t = 0.0
 	merkki("suuntaa")
-	var ts: float = peli.ordered_s - 42.0
-	await liuku(2.6, func(u: float) -> void: peli.tube_s = lerpf(ts, peli.ordered_s, u))
-	peli.tube_s = peli.ordered_s
-	await odota(0.8)
-	peli.lay_confirm()
-	peli._note_t = 0.0
-	merkki("kuplat")
-	var te: float = peli.ordered_e - 9.0
-	await liuku(1.8, func(u: float) -> void:
-		peli.tube_e = lerpf(te, peli.ordered_e, u)
-		tila.tilt = lerpf(7.0, 0.0, u))
-	peli.tube_e = peli.ordered_e
 	await odota(0.5)
-	peli.lay_confirm()
+	var alku: float = peli.tube_s
+	await liuku(2.1, func(u: float) -> void: peli.turn_screws(alku + 42.0 * u - peli.tube_s, 0.0, 0.0))  # puoliväliin
+	await odota(0.7)
+	merkki("kuplat")
+	peli.lay_confirm()  # "Onko?" – apusuuntaaja tasaa: "On – on!"
+	peli._note_t = 0.0
+	await odota_kunnes(func() -> bool: return peli.phase != "suuntaus", 12.0)
 	merkki("valmis")
 	await odota(1.5)
 
