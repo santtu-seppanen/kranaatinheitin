@@ -7714,6 +7714,9 @@ func _update_cam(delta: float) -> void:
 	# Suuntaimen kuva on peilattu: luvun ja putken kääntö liikuttavat kuvaa kuten oikeassa suuntaimessa.
 	_svc.pivot_offset = _svc.size * 0.5
 	_svc.scale = Vector2(-1.0 if _sight_view() else 1.0, 1.0)
+	var siirto := _tahtaimen_keskus(_size()).x - _size().x * 0.5 if _sight_view() else 0.0  # kuva ympyrän keskelle
+	_svc.offset_left = siirto
+	_svc.offset_right = siirto
 	if _sight_view():
 		_cam.near = 0.3  # oma kypärä ja suuntain pois edestä
 		_cam.fov = SCOPE_FOV
@@ -7830,6 +7833,7 @@ func _draw_ui() -> void:
 		_draw_status(s, k)
 		if _sight_view():
 			_draw_sight(s, k)  # kuplat piirretään vasta tämän päälle
+			_bubble_rects.append(_suuntaimen_ala(s))
 			if phase == "kasky" and not _pending.is_empty():
 				_bubble_rects.append(_kaskyn_laatikko(s, k))
 	if (kirja_auki() or kirjanappi_kaytossa()) and not kosketus:
@@ -7973,7 +7977,7 @@ func _draw_bubble(r: String, text: String, s: Vector2, k: float) -> void:
 	if on:
 		tip = _cam.unproject_position(head) * (s / Vector2(_vp.size))
 		if _sight_view():  # suuntaimen kuva on peilattu
-			tip.x = s.x - tip.x
+			tip.x = s.x - tip.x + _svc.offset_left
 	if not on or not Rect2(Vector2.ZERO, s).has_point(tip):  # puhuja kuvan ulkopuolella: kupla yläreunaan, ei valintojen päälle
 		tip.y = 30 * k
 	tip = tip.clamp(Vector2(30, 30) * k, s - Vector2(30, 120) * k)
@@ -8899,26 +8903,42 @@ func _kaskyn_laatikko(s: Vector2, k: float) -> Rect2:
 	return Rect2(s.x * 0.5 - 310 * k, y, 620 * k, 40 * k)
 
 
-## Suuntaajan näkymä: rummut ja kuplat asetetaan 3D-suuntaimessa, tähtäys tehdään kollimaattorikuvasta.
+## Suuntaajan näkymä yhdessä ruudussa: vasemmalla kollimaattorikuva tähtäyslinjoineen, oikealla 3D-suuntain, jossa
+## rummut asetetaan ja kuplat tasataan.
 func _draw_sight(s: Vector2, k: float) -> void:
 	var font := ThemeDB.fallback_font
 	var c := s * 0.5
 	var pic := sight_picture()
-	if phase == "suuntaus" and _lay_step == 1:
-		_draw_kollimaattori(s, k, pic)
-	else:
-		var act_s := (phase == "suuntaus" and _lay_step == 0) or (phase == "kasky" and _dial_s_on)
-		var act_e := (phase == "suuntaus" and _lay_step == 0) or (phase == "kasky" and _dial_e_on)
-		_suuntain3d.paivita(Vector2i(s), "kuplat" if phase == "suuntaus" and _lay_step == 2 else "rummut", dial_s, dial_e,
-			ordered_s, ordered_e, -(tube_e - sight_e) / 12.0, tilt / 8.0, [act_s, act_e], get_process_delta_time())
-		_view.draw_texture_rect(_suuntain3d.get_texture(), Rect2(Vector2.ZERO, s), false)
+	_draw_kollimaattori(s, k, pic)
+	var act_s := (phase == "suuntaus" and _lay_step == 0) or (phase == "kasky" and _dial_s_on)
+	var act_e := (phase == "suuntaus" and _lay_step == 0) or (phase == "kasky" and _dial_e_on)
+	var ala := _suuntaimen_ala(s)
+	_suuntain3d.paivita(Vector2i(ala.size), dial_s, dial_e, ordered_s, ordered_e, -(tube_e - sight_e) / 12.0, tilt / 8.0,
+		[act_s, act_e])
+	_view.draw_texture_rect(_suuntain3d.get_texture(), ala, false)
 	_draw_suuntaajan_tiedot(s, k, font, c, pic)
+
+
+## Kollimaattorikuvan ympyrän keskipiste ja säde.
+func _tahtaimen_keskus(s: Vector2) -> Vector2:
+	return Vector2(s.x * 0.29, s.y * 0.55)
+
+
+func _tahtaimen_sade(s: Vector2) -> float:
+	return minf(s.y * 0.4, s.x * 0.24)
+
+
+## 3D-suuntaimen alue ruudulla; puhelimella ylempänä ja pienempänä, jotteivät NOPEA ja Enter peitä sitä.
+func _suuntaimen_ala(s: Vector2) -> Rect2:
+	if kosketus:
+		return Rect2(s.x * 0.52, s.y * 0.04, s.x * 0.44, s.y * 0.55)
+	return Rect2(s.x * 0.54, s.y * 0.1, s.x * 0.45, s.y * 0.76)
 
 
 func _draw_kollimaattori(s: Vector2, k: float, pic: Dictionary) -> void:
 	var font := ThemeDB.fallback_font
-	var c := s * 0.5
-	var rad := s.y * 0.44
+	var c := _tahtaimen_keskus(s)
+	var rad := _tahtaimen_sade(s)
 	var dark := Color(0.03, 0.035, 0.03)
 	var big := s.length()
 	_view.draw_arc(c, rad + big * 0.5, 0, TAU, 128, dark, big)

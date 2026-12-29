@@ -13,11 +13,9 @@ const ASTEIKKO := Color(0.9, 0.9, 0.84)
 const KULTA := Color(1.0, 0.82, 0.25)
 const PUNAINEN := Color(0.85, 0.12, 0.08)
 const KUPLA_VARA := 0.24  # kuplan liike putkessa keskeltä reunaan
-## Kameran paikka ja katsepiste vaiheittain.
-const KUVAT := {
-	"rummut": [Vector3(0.12, 0.85, 4.5), Vector3(0.12, 0.12, 0.0)],
-	"kuplat": [Vector3(-0.45, -0.32, 3.0), Vector3(-0.45, -0.46, 0.0)],
-}
+const KATSE := Vector3(0.02, 0.18, 0.0)  # kameran katsepiste ja suunta siitä kameraan
+const SUUNTA := Vector3(0.02, 0.16, 1.0)
+const ALA := Vector2(2.95, 3.0)  # näkyviin mahtuva leveys ja korkeus katsepisteen tasossa
 
 var _kamera: Camera3D
 var _rummut: Array[Node3D] = []  # [sivu, koro]
@@ -25,13 +23,10 @@ var _merkit: Array[Node3D] = []  # käskyn lukema rummussa
 var _sadat: Array[Label3D] = []
 var _lukemat: Array[Label3D] = []
 var _kuplat: Array[MeshInstance3D] = []  # [korokupla, sivukupla]
-var _kuva := ""
-var _paikka := Vector3.ZERO
-var _katse := Vector3.ZERO
-
 
 func _init() -> void:
 	own_world_3d = true
+	transparent_bg = true  # pelin tumman rajauksen päälle
 	msaa_3d = Viewport.MSAA_4X
 	render_target_update_mode = SubViewport.UPDATE_DISABLED
 
@@ -39,8 +34,7 @@ func _init() -> void:
 func _ready() -> void:
 	var ymparisto := WorldEnvironment.new()
 	ymparisto.environment = Environment.new()
-	ymparisto.environment.background_mode = Environment.BG_COLOR
-	ymparisto.environment.background_color = Color(0.1, 0.11, 0.09)
+	ymparisto.environment.background_mode = Environment.BG_CLEAR_COLOR
 	ymparisto.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	ymparisto.environment.ambient_light_color = Color(0.75, 0.78, 0.8)
 	ymparisto.environment.ambient_light_energy = 0.55
@@ -154,10 +148,9 @@ func _teksti(vanhempi: Node, teksti: String, paikka: Vector3, koko: int, vari: C
 	return l
 
 
-## Rummut, käsky ja kuplat ajan tasalle ja yksi ruutu piirtoon. kuva = "rummut" tai "kuplat"; kuplat -1..1 kuten
-## kaksiulotteisissa libelleissä. aktiivinen = [sivu, koro]: käännettävän rummun lukema on kullanvärinen.
-func paivita(koko: Vector2i, kuva: String, sivu: float, koro: float, kasky_sivu: float, kasky_koro: float,
-		korokupla: float, sivukupla: float, aktiivinen: Array, delta: float) -> void:
+## Rummut, käsky ja kuplat ajan tasalle ja yksi ruutu piirtoon. Kuplat -1..1 (0 = keskellä). aktiivinen = [sivu, koro]: käännettävän rummun lukema on kullanvärinen.
+func paivita(koko: Vector2i, sivu: float, koro: float, kasky_sivu: float, kasky_koro: float,
+		korokupla: float, sivukupla: float, aktiivinen: Array) -> void:
 	size = koko
 	var arvot := [sivu, koro]
 	var kaskyt := [kasky_sivu, kasky_koro]
@@ -180,10 +173,7 @@ func paivita(koko: Vector2i, kuva: String, sivu: float, koro: float, kasky_sivu:
 		var x := clampf(k[i], -1.0, 1.0)
 		_kuplat[i].position.x = x * KUPLA_VARA
 		_kuplat[i].material_override = B.mat(Color(0.3, 1.0, 0.4) if absf(x) < 0.2 else Color(0.96, 0.98, 0.88))
-	var kohde: Array = KUVAT[kuva]
-	var t := 1.0 if _kuva == "" else 1.0 - exp(-8.0 * delta)
-	_kuva = kuva
-	_paikka = _paikka.lerp(kohde[0], t)
-	_katse = _katse.lerp(kohde[1], t)
-	_kamera.look_at_from_position(_paikka, _katse)
+	var korkeus := maxf(ALA.y, ALA.x * koko.y / maxf(koko.x, 1))
+	var etaisyys := korkeus * 0.5 / tan(deg_to_rad(_kamera.fov) * 0.5)
+	_kamera.look_at_from_position(KATSE + SUUNTA.normalized() * etaisyys, KATSE)
 	render_target_update_mode = SubViewport.UPDATE_ONCE

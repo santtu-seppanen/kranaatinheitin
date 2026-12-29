@@ -61,8 +61,8 @@
    sivu ja koro kuuluvat johtajan komennossa koneen puhesynteesillä (suomenkielinen järjestelmäääni;
    ilman sitä ne luetaan puhekuplista), eikä niitä toisteta
    (`scripts/komennot.gd`, äänet `tools/aanet/tee_komennot.py`). Suuntaaja asettaa rummut ja tasaa kuplat
-   3D-suuntaimessa (`scripts/suuntain3d.gd`), jossa rummut ja libellit ovat kiinni samassa laitteessa; tähdätessä näkyy
-   kollimaattorikuva. Suuntaajan näkymä suuntaimen läpi on peilattu kuten oikeassa
+   3D-suuntaimessa (`scripts/suuntain3d.gd`), jossa rummut ja libellit ovat kiinni samassa laitteessa; samassa ruudussa
+   sen vasemmalla puolella näkyy koko ajan kollimaattorikuva tähtäyslinjoineen. Suuntaajan näkymä suuntaimen läpi on peilattu kuten oikeassa
    suuntaimessa; jos laatta on kuvan ulkopuolella, reunan nuoli näyttää sen suunnan. Aloitusnäkymässä näkyy koko
    heitinasema: maavallin sisällä heittimenjohtaja, suuntaaja, lataaja ja panostaja, jonka vieressä ammuslaatikon
    kannella on tulitehtävän 5 kranaattia panostettuna (kranaatti häviää, kun lataaja ottaa sen). Laskija seisoo
