@@ -22,6 +22,7 @@ const JAKSO := 7.0  # syöksy ja suojautuminen yhteensä (s)
 const SYOKSY := {"tutustuminen": 3.0, "vaikea": 4.5}  # juoksun osuus jaksosta (s)
 const ENNAKKO := {"laskija": {"tutustuminen": 49.0, "vaikea": 42.0}, "johtaja": {"tutustuminen": 49.0, "vaikea": 42.0},
 	"suuntaaja": {"tutustuminen": 64.0, "vaikea": 56.0}}
+const KORJAUKSEN_LYHENNYS := 15.0  # vaikealla: korjauskomennon ennakko on enintään näin paljon lyhyempi
 const KOMENTOAIKA := 9.0  # laskijan komennosta VALMIIseen (s)
 const LOPPUKOMENTO := 4.6  # suuntaajan VALMIISTA laukaisuun (s)
 const LISAAIKA := 10.0  # myöhästymisen jälkeen TJ antaa pidemmän ennakon
@@ -279,25 +280,13 @@ func _sijoita_tj() -> void:
 			break
 
 
-## Onko hetken t sulku pieni siirto? Suuntaajalla ratkaisee matka putken nykyisestä suunnasta uuteen sulkuun: edellisen
-## suuntauksen koko ei kerro seuraavasta.
-func _pieni_siirto(t: float) -> bool:
-	if not peli.vaikea():
-		return false
-	if peli.role != "suuntaaja":
-		return peli.pieni_suuntaus()
-	var ennen := sulku_t
-	sulku_t = t
-	var s: float = sulku_sr().x - peli._suunnastus
-	sulku_t = ennen
-	return absf(s - peli.tube_s) <= peli.JALKA_VARA
-
-
 ## Valitsee seuraavan sulun ennakkoajan päästä, kuitenkin ennen läpimurtorajaa.
 func _valitse() -> void:
 	var t: float = kello + ENNAKKO["laskija" if peli.laskija else "johtaja" if peli._tm.hj() else "suuntaaja"][peli.taso] + _lento(kello) + _lisa  # ennakko + lentoaika
-	if kasketty and _pieni_siirto(t - peli.PIENI_LYHENNYS):  # korjaus: lyhyempi tavoiteaika
-		t -= peli.PIENI_LYHENNYS
+	if kasketty and peli.vaikea():  # korjaus: ennakko lyhenee sitä enemmän, mitä pienempi siirto uuteen sulkuun on
+		sulku_t = t
+		var siirto := Vector2(absf(sulku_sr().x - peli._suunnastus - peli.tube_s), 0.0)
+		t -= maxf(0.0, KORJAUKSEN_LYHENNYS - peli.siirtolisa(siirto))
 	while t > kello and paikka(t).y < RAJA + 12.0:
 		t -= 0.5
 	sulku_t = t

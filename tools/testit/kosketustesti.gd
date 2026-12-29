@@ -57,13 +57,7 @@ func _aja() -> void:
 	await get_tree().create_timer(1.5).timeout
 	var peli: Node = main.get("game")
 	_ok(main.get("_kosketus") != null, "kosketusnapit näkyvissä")
-	_ok(String(peli.phase) == "varustus", "harjoitus alkaa varustuksesta")
-	_ok(_nappi("forward").size == Vector2.ZERO, "varustuksessa ei nuolia")
-	for i in 30:
-		if String(peli.phase) == "taso":
-			break
-		await _napauta("interact")
-		await get_tree().create_timer(0.3).timeout
+	_ok(String(peli.phase) == "taso", "harjoitus alkaa vaikeustason valinnasta")
 	await get_tree().process_frame
 	_ok(_nappi("right").size != Vector2.ZERO, "vaikeustason valinnassa nuolet")
 	_kortti(peli, 1)

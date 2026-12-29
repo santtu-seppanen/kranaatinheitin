@@ -48,9 +48,8 @@
    Kaatuva puu kaataa alle jäävät viholliset ja sytyttää bensatynnyrit.
    Kranaatti valuu putkeen ("suuih") ja lähtee ("pum"); räjähdys kuuluu läheltä, kun kamera seuraa kranaattia, ja
    heittimelle viiveellä (ääni kulkee noin 340 m/s); kuulosuojaimet vaimentavat. Tulitoiminnassa komennot,
-   toistot ja ilmoitukset kuuluvat ääneen kaikissa rooleissa, jokaisella puhujalla omalla synteettisellä äänellään; panosta,
-   sivu ja koro kuuluvat johtajan komennossa koneen puhesynteesillä (suomenkielinen järjestelmäääni;
-   ilman sitä ne luetaan puhekuplista), eikä niitä toisteta
+   toistot ja ilmoitukset kuuluvat ääneen kaikissa rooleissa, jokaisella puhujalla omalla synteettisellä komentoäänellään. Johtajan luvut
+   kootaan kahdesta äänitteestä (sivu "kolmekymmentäyksi" + "kaksi kuusi"); toistossa luvut luetaan puhekuplasta
    (`scripts/komennot.gd`, äänet `tools/aanet/tee_komennot.py`). Suuntaaja katsoo
    heittimen takaa suuntaimen yli: putki on oikealla, KRH SNT -suuntain (`scripts/suuntain.gd`) sen vasemmalla puolella ja
    apusuuntaaja vasemmalla. Rummut käännetään samassa kuvassa, ja asteikot kääntyvät lukemien mukana. Kollimaattori ei
@@ -65,8 +64,7 @@
    | apusuuntaaja | korkokampi (↑↓) ja sivukampi (←→), joilla kuplat tuodaan keskelle; Enter | suuntaaja kääntää rummut ja suuntakammen |
 
    Kun rummut ovat oikein, niihin ei enää palata: jäljellä on suuntaus yhdessä apusuuntaajan
-   kanssa. Komennon osa toistetaan 8 sekunnissa, tai johtaja kysyy perään (vaikealla −5
-   pistettä). Rumpujen merkintä ei liikuta heitintä. Se liikkuu vasta tähtäyksen jälkeen, kun putkea siirretään kammella.
+   kanssa. Rumpujen merkintä ei liikuta heitintä. Se liikkuu vasta tähtäyksen jälkeen, kun putkea siirretään kammella.
    Suuntaaja kääntää putken puoliväliin ja kysyy "Onko?". Apusuuntaaja tasaa ensin sivukuplan ja sitten korokuplan ja
    kuittaa kummankin erikseen: "On – on!". Jos kupla ei ole keskellä, hän on siitä hiljaa. Suoristus siirtää putken loput (puolivälisääntö). Katse kääntyy
    kollimaattorin mukana, joten viiva pysyy laatikossa ja jäljellä oleva matka näkyy maastossa; tutustumistasolla lähtö ja
@@ -81,7 +79,7 @@
    Nimetyt henkilöt näkyvät sukunimellä, ja nimen perässä on arvomerkki: harjoituksen johtaja on vänrikki (yksi
    ruusuke), heittimenjohtaja ja laskija alikersantteja (kaksi kulmaa), suuntaaja korpraali (yksi kulma) ja muut
    heitinmiehiä (ei merkkiä).
-5. **Ruotu.** Tehtävien välissä ryhmä riviin; lopuksi mitali (laskijalle, johtajalle, suuntaajalle tai apusuuntaajalle sen mukaan, mitä
+5. **Ruotu.** Tulitehtävästä jatketaan suoraan seuraavaan. Harjoituksen lopuksi ryhmä riviin ja mitali (laskijalle, johtajalle, suuntaajalle tai apusuuntaajalle sen mukaan, mitä
    pelattiin) tai huutia arvosanan mukaan. Laskijalla on sääsanoman laskemiseen 4 minuuttia lisäaikaa, ja yliaika vie
    enintään 20 pistettä: jos arvot olivat tarkat, vänrikki kehuu niitä ja huomauttaa vain ajasta.
 
@@ -125,8 +123,8 @@ omia.
 **Tutustumistasolla ei ole aikarajoja**: kello näyttää vain kuluneen ajan, eikä hitaus vähennä pisteitä (esteessä ja
 tuloajassa hetki tulee silti tehtävästä itsestään). Alla olevat ajat koskevat vaikeaa tasoa.
 
-Kello mittaa aikaa komennon alusta. Vihreä sektori on tavoiteaika ja punainen sen ylitys; kun suuntauksen tarve on pieni
-(koordinaattimenetelmässä korjaus tai sivu ruuvin liikevaran sisällä), tavoiteaika on 15 s lyhyempi (vähintään 10 s). Ilman
+Kello mittaa aikaa komennon alusta. Vihreä sektori on tavoiteaika ja punainen sen ylitys. Esteessä ja
+tuloajassa korjauskomennon aika lyhenee samalla siirtosäännöllä kuin suuntaajalla: pieni siirto enintään 15 s. Ilman
 tavoiteaikaa koko kehä on vihreä. Laskijalla kello on aina tuliasematason vieressä ja heittimenjohtajalla pöytäkirjan vieressä ja
 ampumanäkymässä, suorasuuntauksessa myös suuntaajalla. Puhelimella heittimenjohtajan kello on samassa kohdassa kuin laskijan.
 
@@ -134,8 +132,8 @@ ampumanäkymässä, suorasuuntauksessa myös suuntaajalla. Puhelimella heittimen
 |---|---|---|
 | este | hetki, jolloin este vielä ehtii | laskijan komento, VALMIS tai TULTA |
 | tuloaika (johtaja) | TULTA-hetki: tuloaika − lentoaika | TULTA |
-| suorasuuntaus, johtaja | 45 s tulitehtävän ensimmäiselle komennolle, 30 s toiselle, siitä eteenpäin 15 s; alkaa alusta joka tehtävässä | ensimmäinen TULTA |
-| suorasuuntaus, suuntaaja | samat 45 / 30 / 15 s suuntausta kohti | VALMIS |
+| suorasuuntaus, johtaja | 45 s tulitehtävän ensimmäiselle komennolle, 30 s toiselle, siitä eteenpäin 25 s (miehistön työ vie 9–12 s); alkaa alusta joka tehtävässä | ensimmäinen TULTA |
+| suuntaaja ja apusuuntaaja | siirron suuruuden mukaan: 12 s + 1 s / 15 piirua sivua + 1 s / 50 piirua koroa, enintään 45 s (20/20 → 14 s, 120/80 → 22 s, 350/200 → 39 s) | VALMIS |
 | muut | ei ole | laskijan komento tai TULTA |
 
 Johtajalle kello näyttää myös, montako sekuntia suuntaus valmistui ajoissa tai myöhässä (viimeistään 3 s ennen

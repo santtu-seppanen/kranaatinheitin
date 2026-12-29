@@ -92,9 +92,6 @@ func liuku(kesto: float, f: Callable) -> void:
 
 
 func aloita(rooli: String, menetelma: String, muoto := "normaali", maali := 0) -> void:
-	while peli.phase == "varustus":
-		peli.advance()
-		await get_tree().process_frame
 	peli.valitse_taso("tutustuminen")
 	peli.valitse_menetelma(menetelma)
 	peli.tulimuoto_pakotus = [muoto, muoto, muoto]

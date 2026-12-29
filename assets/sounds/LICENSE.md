@@ -45,10 +45,9 @@
 - muut as_*.wav (varusteiden kahina ja osien lasku): "Different steps on wood, stone, leaves, gravel
   and mud" (https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) ja "100 CC0 metal and
   wood SFX", CC0, sekä cloth.ogg; matalat tömähdykset ja putken soinnahdus syntetisoitu. `tools/aanet/rakenna_asema.py`.
-- komennot/**/*.mp3 (heitinryhmän puhutut tulitoiminnan repliikit): Chatterbox-puhemalli (MIT), malliääninä
-  Normipäivän näytellyt äänet (sanallisista kuvauksista tehtyjä, eivät oikeita ihmisiä): juuressa johtaja (poliisi),
-  alikansioissa suuntaaja (sivikki-timo), lataaja (esa), laskija (joni) ja valvoja (pekka).
-  `tools/aanet/tee_komennot.py`.
+- komennot/**/*.ogg (heitinryhmän puhe): VoxCPM2-puhemalli (Apache 2.0, OpenBMB). Puhujien äänet on tehty sanallisista
+  kuvauksista (malliäänet `tools/aanet/puhujat/`), eivätkä ne jäljittele oikeita ihmisiä: juuressa johtaja, alikansioissa
+  suuntaaja, apusuuntaaja, lataaja, laskija ja valvoja. `tools/aanet/tee_komennot.py`.
 - breath_0–4.ogg (raskas hengitys): "Heavy breathing 2" – ezwa, Wikimedia Commons,
   https://commons.wikimedia.org/wiki/File:Heavy_breathing_2.ogg (public domain). Leikattu hengityskierroksiksi,
   verkkohurina ja kohina poistettu (`tools/aanet/rakenna_pyora_hengitys.py`).

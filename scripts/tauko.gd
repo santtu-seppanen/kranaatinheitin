@@ -33,12 +33,10 @@ func _ready() -> void:
 	_view.draw.connect(_draw_ui)
 	add_child(_view)
 	get_tree().paused = true
-	Sfx.tauota(true)
 
 
 func _exit_tree() -> void:
 	get_tree().paused = false
-	Sfx.tauota(false)
 
 
 ## Näppäimet luetaan kyselemällä (kuten harjoituksessakin), jotta valikko toimii pysäytetyssä puussa ja testi voi

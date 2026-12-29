@@ -99,9 +99,6 @@ func _shot_mode() -> void:
 	if role != "":
 		game.set("auto", not etene)
 		await get_tree().create_timer(0.6).timeout
-		while game.get("phase") == "varustus":
-			game.call("advance")
-			await get_tree().process_frame
 		var m := "koord" if role == "laskija" or "--koord" in OS.get_cmdline_user_args() else "suora"
 		if "--joukkue" in OS.get_cmdline_user_args():
 			m = "joukkue"

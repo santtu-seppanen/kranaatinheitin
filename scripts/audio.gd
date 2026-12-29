@@ -35,10 +35,6 @@ const FILES := {
 const POOL := 16  # yhtä aikaa soivia ei-sijainnillisia ääniä
 const BUS := "SFX"
 const VANHENEE_MS := 5000
-const MIESAANET := ["Harri", "Reed", "Eddy", "Rocko", "Grandpa", "Onni", "male", "mies"]
-var _tts_t := -1.0  # puhesynteesin kesto tähän asti (s); -1 = hiljaa
-var _tts_haettu := false
-var _tts_aani := ""
 
 
 ## SFX-väylä (Settings luo sen asetuksia varten; tässä varmistus, ettei väylä puutu autoload-järjestyksestä riippuen).
@@ -151,80 +147,16 @@ func sano(puhuja: String, avaimet: Array, kiireellinen := false) -> void:
 	_jonoon(puhuja, avaimet)
 
 
-## Koneen puhesynteesi (tulikomennon luvut): suomenkielinen järjestelmäääni, miesääni jos on. Ilman suomen ääntä
-## luvut näkyvät vain puhekuplassa. Vuorottelee samassa jonossa näyteltyjen repliikkien kanssa.
-func synteesi(teksti: String, korkeus := 0.85) -> void:
-	_puhejono.append([{"tts": teksti, "korkeus": korkeus}, Time.get_ticks_msec(), true])
-	if not _puhuu():
-		_puhu_seuraava()
-
-
-func _puhuu() -> bool:
-	return _puhe.playing or _tts_t >= 0.0
-
-
 func _vaienna() -> void:
 	_puhejono.clear()
 	_puhe.stop()
-	if _tts_t >= 0.0:
-		_tts_t = -1.0
-		DisplayServer.tts_stop()
-
-
-## Tauko pysäyttää myös koneen puheen (soittimet pysähtyvät puun mukana).
-func tauota(paalla: bool) -> void:
-	if _tts_t < 0.0:
-		return
-	if paalla:
-		DisplayServer.tts_pause()
-	else:
-		DisplayServer.tts_resume()
-
-
-func _process(delta: float) -> void:
-	if _tts_t < 0.0:
-		return
-	_tts_t += delta
-	if _tts_t > 0.4 and not DisplayServer.tts_is_speaking() or _tts_t > 9.0:  # alussa synteesi ei vielä ilmoita puhuvansa
-		_tts_t = -1.0
-		_puhu_seuraava()
-
-
-func _puhu_synteesilla(teksti: String, korkeus: float) -> bool:
-	if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
-		return false
-	if not _tts_haettu:
-		_tts_haettu = true
-		_tts_aani = _hae_aani()
-	var sfx := AudioServer.get_bus_index(BUS)
-	if _tts_aani == "" or AudioServer.is_bus_mute(sfx) or AudioServer.is_bus_mute(0):
-		return false
-	var taso := db_to_linear(AudioServer.get_bus_volume_db(sfx) + AudioServer.get_bus_volume_db(0))
-	DisplayServer.tts_speak(teksti, _tts_aani, clampi(roundi(90.0 * taso), 0, 100), korkeus, 1.35, 0, true)  # matala ja ripeä
-	_tts_t = 0.0
-	return true
-
-
-static func _hae_aani() -> String:
-	var fi := DisplayServer.tts_get_voices_for_language("fi")
-	if fi.is_empty():
-		return ""
-	var nimet := {}
-	for v: Dictionary in DisplayServer.tts_get_voices():
-		nimet[String(v.get("id", ""))] = String(v.get("name", ""))
-	for mies: String in MIESAANET:
-		for id in fi:
-			var nimi := String(nimet.get(id, ""))
-			if nimi.containsn(mies) and not nimi.containsn("female"):  # "male" löytyisi myös naisäänestä
-				return id
-	return fi[0]
 
 
 func _jonoon(puhuja: String, avaimet: Array) -> void:
 	var nyt := Time.get_ticks_msec()
 	for a: String in avaimet:
 		_puhejono.append([Komennot.tiedosto(a, puhuja), nyt, a == avaimet[0]])
-	if not _puhuu():
+	if not _puhe.playing:
 		_puhu_seuraava()
 
 
@@ -236,12 +168,7 @@ func _puhu_seuraava() -> void:
 			_puhejono.pop_front()
 	if _puhejono.is_empty():
 		return
-	var seuraava: Variant = _puhejono.pop_front()[0]
-	if seuraava is Dictionary:
-		if not _puhu_synteesilla(seuraava.tts, seuraava.korkeus):
-			_puhu_seuraava()
-		return
-	_puhe.stream = load(seuraava)
+	_puhe.stream = load(_puhejono.pop_front()[0])
 	_puhe.play()
 
 

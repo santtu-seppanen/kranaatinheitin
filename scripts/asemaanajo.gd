@@ -15,7 +15,7 @@ const Pose := preload("res://scripts/pose.gd")
 const Sormimitta := preload("res://scripts/sormimitta.gd")
 const Komennot := preload("res://scripts/komennot.gd")
 
-const KESTO_SUORA := 23.1
+const KESTO_SUORA := 21.8
 const KESTO_KOORD := 29.3
 const PUTKI_VIIVE := 1.5  # koordinaattimenetelmässä putki lasketaan vasta seipään iskujen jälkeen, etteivät äänet sotkeennu
 const ASKEL := 0.65  # kävelyaskeleen pituus (m)
@@ -41,27 +41,25 @@ const REITIT := {
 	PANOSTAJA: [[0.7, [Vector3(0.5, 0, 7.5), [2.8, Vector3(0.3, 0, 3.6)], [2.7, KOHTA]]],
 		[7.4, [KOHTA, [1.2, Vector3(0.62, 0, 0.4)], [1.2, Vector3(0.78, 0, 1.05)]]]],
 	APU: [[4.9, [Vector3(0.1, 0, 7.2), [2.4, Vector3(0.05, 0, 3.4)], [1.6, Vector3(0.02, 0, 1.7)], [1.2, Vector3(0.0, 0, 0.62)]]],
-		[11.5, [Vector3(0.0, 0, 0.62), [1.2, Vector3(0.52, 0, 0.16)], [1.3, Vector3(0.76, 0, -0.5)], [1.2, Vector3(0.48, 0, -1.02)]]],
-		[21.2, [Vector3(0.48, 0, -1.02), [1.3, Vector3(-0.05, 0, -1.45)], [1.2, Vector3(-0.45, 0, -0.68)]]]],
-	"suuntaaja": [[11.4, [Vector3(-0.6, 0, 7.0), [2.4, Vector3(-0.35, 0, 3.4)], [1.6, Vector3(-0.8, 0, 1.6)], [1.4, Vector3(-1.05, 0, 0.1)],
-			[1.2, Vector3(-0.72, 0, -0.85)]]],
-		[17.5, [Vector3(-0.72, 0, -0.85), [0.8, Vector3(-0.35, 0, 0.1)]]]],
-	"lataaja": [[15.0, [Vector3(0.6, 0, 7.2), [2.4, Vector3(0.2, 0, 3.4)], [1.6, Vector3(0.15, 0, 1.7)], [1.3, Vector3(0.55, 0, 0.25)]]],
-		[21.0, [Vector3(0.55, 0, 0.25), [0.8, Vector3(0.66, 0, -0.3)]]]],
+		[11.4, [Vector3(0.0, 0, 0.62), [1.3, Vector3(-0.6, 0, 0.2)], [1.3, Vector3(-0.7, 0, -0.4)], [1.2, Vector3(-0.45, 0, -0.68)]]]],
+	"suuntaaja": [[11.6, [Vector3(-0.6, 0, 7.0), [2.4, Vector3(-0.4, 0, 3.4)], [1.7, Vector3(-0.4, 0, 1.4)], [1.3, Vector3(-0.35, 0, 0.1)]]]],
+	"lataaja": [[14.2, [Vector3(0.6, 0, 7.2), [2.4, Vector3(0.3, 0, 3.4)], [1.6, Vector3(0.3, 0, 1.7)], [1.3, Vector3(0.66, 0, -0.3)]]]],
 }
 ## Asento pysähdyksissä: rooli -> [[aika, animaatio], ...], ennen ensimmäistä seisoo.
 const ASENNOT := {
 	"johtaja": [],
-	PANOSTAJA: [[9.0, "Crouch_Idle"]],
+	PANOSTAJA: [],
 	APU: [[8.5, "Crouch_Idle"]],
-	"suuntaaja": [[15.5, "Crouch_Idle"]],
-	"lataaja": [[21.5, "Crouch_Idle"]],
+	"suuntaaja": [],
+	"lataaja": [[21.0, "Crouch_Idle"]],
 }
+## Omalla paikallaan polvistutaan heti ja pysytään siinä: sama asento jatkuu tulitehtävässä.
+const POLVILLE := {PANOSTAJA: 9.4, APU: 13.7, "suuntaaja": 15.9}
 ## Osa: [kantaja, näkyviin, asetus alkaa, asetus päättyy]
 const OSAT := {
 	"vastin": [APU, 4.9, 8.8, 9.7],
-	"tuki": ["suuntaaja", 11.4, 15.9, 16.9],
-	"putki": ["lataaja", 15.0, 19.1, 20.5],
+	"tuki": ["suuntaaja", 11.6, 15.9, 16.9],
+	"putki": ["lataaja", 14.2, 19.1, 20.5],
 }
 const ISKUT := [10.1, 10.8]  # vastimen lyönnit paikalleen
 ## Osoittaminen vastimen paikkaan: rooli -> [alkaa, päättyy]
@@ -104,10 +102,6 @@ func aloita(game: Node) -> void:
 		peli.get("_people")[r].call("clear_overrides")
 		_vapauta(r, peli.get("_people")[r])
 		var reitti: Array = (REITIT[r] as Array).duplicate(true)
-		if r == APU:
-			reitti[2][0] += _viive  # pitää tukea, kunnes putki on kiinni
-		elif r == "lataaja":
-			reitti[1][0] += _viive
 		_reitit[r] = reitti.map(_ajoita)
 	_reitit.johtaja += _johtajan_reitit().map(_ajoita)
 	var kerro := func(teksti: String) -> void: peli.call("_narrate", teksti, 3.0)
@@ -266,7 +260,7 @@ func _aseta_hahmo(r: String, delta: float) -> void:
 		if t >= float((_reitit[r][-1][0] as Array)[-1]) - 0.3:
 			tavoite = peli.SPOTS[r][1]
 	ch.rotation.y = tavoite if delta == INF else lerp_angle(ch.rotation.y, tavoite, 1.0 - exp(-KAANTO * delta))
-	var polvi: bool = r == PANOSTAJA and t >= float(POLVI[0]) and t < float(POLVI[1])
+	var polvi: bool = r == PANOSTAJA and t >= float(POLVI[0]) and t < float(POLVI[1]) or t >= float(POLVILLE.get(r, INF))
 	# Panostaja juoksee paikalleen asti ja polvistuu suoraan juoksusta; muut kävelevät viimeiset askeleet.
 	var juoksee := v > (0.7 if r == PANOSTAJA and t < float(POLVI[0]) else JUOKSUUN)
 	ch.call("liiku", v if juoksee else 0.0, polvi, delta == INF)
@@ -461,7 +455,7 @@ func valmis() -> void:
 	var people: Dictionary = peli.get("_people")
 	for r: String in REITIT:
 		_vapauta(r, people[r])
-		people[r].call("liiku", 0.0, false, true)
+		people[r].call("liiku", 0.0, POLVILLE.has(r), true)
 	peli.call("_set_cam", "wide")
 	_valmis = true
 

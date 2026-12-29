@@ -18,6 +18,7 @@ const VIIVE := {"tutustuminen": 4.0, "vaikea": 2.5}  # AMPUKAA: kranaatti suulla
 const TULOAIKAVARA := {"tutustuminen": 4.0, "vaikea": 2.0}  # ensimmäinen iskemä tuloajasta
 const YHTEISVARA := {"tutustuminen": 1.0, "vaikea": 0.6}  # oma TULTA joukkueenjohtajan TULTA-sanasta
 const TULOAJAN_ENNAKKO := 40.0  # komennon alusta TULTA-hetkeen (s): kirjaaminen, komento, suuntaus ja lataus
+const KORJAUKSEN_ENNAKKO := 25.0  # vaikealla korjauskomennossa, tämän päälle siirron suuruus (siirtolisa)
 
 var peli  # kranaatinheitin_game.gd
 var muoto := "normaali"  # tämän tulitehtävän tulimuoto
@@ -118,7 +119,10 @@ func laskija_kaskee() -> void:
 	peli._say("valvoja", komento, 6.0, uusi)  # edellinen ilmoitus on jo sanottu
 	if muoto == "tuloaika":
 		lento = roundf(peli.lentoaika(peli.range_of(arvot.e, arvot.p), arvot.e))
-		tuloaika = ceilf((kello + peli.tavoite(TULOAJAN_ENNAKKO) + lento) / 5.0) * 5.0
+		var ennakko := TULOAJAN_ENNAKKO
+		if peli.vaikea() and peli._shots > 0:
+			ennakko = minf(KORJAUKSEN_ENNAKKO + peli.siirtolisa(Vector2(absf(arvot.s - peli.tube_s), absf(arvot.e - peli.tube_e))), TULOAJAN_ENNAKKO)
+		tuloaika = ceilf((kello + ennakko + lento) / 5.0) * 5.0
 		peli._narrate("TULENJOHTO: Tuloaika %s!   LASKIJA: lentoaika %d s." % [kellonaika(tuloaika), int(lento)], 12.0)
 
 

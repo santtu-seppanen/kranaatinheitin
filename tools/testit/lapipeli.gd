@@ -122,7 +122,7 @@ func _aja() -> void:
 					peli.set("tube_" + k, peli.get("ordered_" + k))
 				peli.set("tilt", 0.0)
 				peli.call("lay_confirm")
-			"ruotu", "loppuruotu":
+			"loppuruotu":
 				# Ruodussa vänrikki puhuu ja kiinnittää mitalin omilla ajastimillaan: odotetaan rauhassa ja
 				# kiirehditään vasta, jos mitään ei tapahdu 20 sekuntiin.
 				if jumi > 60:
@@ -498,13 +498,13 @@ func _lopeta() -> void:
 	vaiheet.sort()
 	print("TESTI vaiheet: %s" % ", ".join(vaiheet))
 	# Kun maalialuetta ei näytetä, cutscene-vaihetta ei ole.
-	var pakolliset := ["varustus", "taso", "rooli", "pystytys", "kasky", "ammunta", "cutscene", "ruotu", "loppuruotu", "tulos"]
+	var pakolliset := ["taso", "rooli", "pystytys", "kasky", "ammunta", "cutscene", "loppuruotu", "tulos"]
 	if Settings.get_v("ei_maalialuetta"):
 		pakolliset.erase("cutscene")
 	if _lippu("sulku") and _lippu("huti"):
-		pakolliset = ["kasky", "ruotu", "loppuruotu", "tulos"]
+		pakolliset = ["kasky", "loppuruotu", "tulos"]
 	if _lippu("rike"):
-		pakolliset = ["varustus", "taso", "rooli", "pystytys", "kasky", "rike"]
+		pakolliset = ["taso", "rooli", "pystytys", "kasky", "rike"]
 	for pakollinen in pakolliset:
 		if not _nahdyt.has(pakollinen):
 			_vika("vaihe '%s' jäi käymättä" % pakollinen)
