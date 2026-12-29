@@ -77,7 +77,7 @@ func _aja() -> void:
 			await _kuva("mitali")
 		match vaihe:
 			"taso":
-				peli.call("valitse_taso", "vaikea" if "--vaikea" in OS.get_cmdline_user_args() else "tutustuminen")
+				peli.call("valitse_taso", "asemaanmeno" if _lippu("asema") else "vaikea" if "--vaikea" in OS.get_cmdline_user_args() else "tutustuminen")
 			"menetelma":
 				peli.call("valitse_menetelma", "joukkue" if _lippu("joukkue") else "koord" if rooli == "laskija" or _lippu("sulku") or _lippu("sekoitus") or _lippu("koord") else "suora")
 			"rooli":
@@ -101,6 +101,8 @@ func _aja() -> void:
 				await _komenna(peli)
 			"pystytys":
 				jumi = 0  # asemaanajo katsotaan loppuun (noin 30 s)
+				if _lippu("asema"):
+					await _asemaanmeno(peli)
 			"ammunta":  # joukkueen isku kestää hetken: katsotaan --katso-ajossa, muuten ohitetaan
 				if peli.get("_tm").hj() and (peli.get("_tm").odottaa() or peli.call("isku")):
 					jumi = 0  # tuloaikaa odotetaan pitkään, eikä johtaja voi ohittaa iskua (ODOTA rajaa koko ajon)
@@ -152,6 +154,37 @@ func _aja() -> void:
 			return _lopeta()
 	_vika("tulosruutu ei tullut %.0f sekunnissa (vaihe %s)" % [ODOTA, viimeksi])
 	_lopeta()
+
+
+## Asemaanmenon oma vaihe: Enter liian aikaisin ei kelpaa, oikea suoritus kelpaa (oikealla näppäinpainalluksella).
+var _asema_tehty := {}
+
+
+func _asemaanmeno(peli: Node) -> void:
+	var t: RefCounted = peli.call("asematehtava")
+	if t == null:
+		return _vika("asemaanmenossa ei ole pelaajan vaiheita")
+	if not t.odottaa():
+		return
+	var v: String = t.vaihe()
+	if v != "kiinnitys" and v != "tuki":  # alkuarvot ovat aina väärin
+		await _enter()
+		if t.vaihe() != v or t.virhe == "":
+			_vika("asemaanmenon väärä suoritus kelpasi: " + v)
+	await _kuva("asema_" + v)
+	var ohjaus: Array = {"keha": ["right", "keha"], "seivas": ["right", "seivas"], "tuki": ["forward", "paikka"],
+		"suuntain": ["right", "sivu"], "kiinnitys": ["forward", "paikka"], "ruudut": ["forward", "ruutu_i"],
+		"paikka": ["right", "piste"], "perus": ["right", "viiva"]}[v]
+	var ennen: Variant = t.get(ohjaus[1])
+	await _paina(ohjaus[0])
+	if t.get(ohjaus[1]) == ennen:
+		_vika("asemaanmenon näppäinohjaus ei vaikuta: " + v)
+	t.ratkaise()
+	await _enter()
+	if t.vaihe() == v:
+		_vika("asemaanmenon oikea suoritus ei kelvannut: %s (%s)" % [v, t.virhe])
+	_asema_tehty[v] = true
+	print("TESTI asemaanmeno: %s" % v)
 
 
 ## Johtajan tulikomento: komento vihkosta oikeilla luvuilla, sitten Enter, kunnes tuli on annettu.
@@ -362,6 +395,8 @@ func _lopeta() -> void:
 		pakolliset = ["kasky", "ruotu", "loppuruotu", "tulos"]
 	if _lippu("rike"):
 		pakolliset = ["varustus", "taso", "rooli", "pystytys", "kasky", "rike"]
+	if _lippu("asema") and _asema_tehty.size() != preload("res://scripts/asematehtava.gd").VAIHEET[rooli].size():
+		_vika("asemaanmenon vaiheita jäi tekemättä: %s" % ", ".join(_asema_tehty.keys()))
 	for pakollinen in pakolliset:
 		if not _nahdyt.has(pakollinen):
 			_vika("vaihe '%s' jäi käymättä" % pakollinen)

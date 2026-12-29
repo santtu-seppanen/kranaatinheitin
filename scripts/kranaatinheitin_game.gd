@@ -27,6 +27,7 @@ const B := preload("res://scripts/build.gd")
 const Korpi := preload("res://scripts/korpi.gd")
 const Rajahdys := preload("res://scripts/rajahdys.gd")
 const Asemaanajo := preload("res://scripts/asemaanajo.gd")
+const Asematehtava := preload("res://scripts/asematehtava.gd")
 const Vihollinen := preload("res://scripts/vihollinen.gd")
 const Vaunut := preload("res://scripts/vaunut.gd")
 const Sulku := preload("res://scripts/sulku.gd")
@@ -79,9 +80,9 @@ const CRANK_R := 0.06  # ruuvien käsipyörien säde
 ## p = panos (0–4, NPC-johtajan käsky), teho = tehoammunnan sarjan koko (NPC-johtaja). Maalina vihollisryhmä:
 ## puna-armeijan jalkamiehiä (JOKOT, kaatuvat osumasta) ja maaston esine (puupino, tynnyrit, pressutaulu) maamerkkinä.
 const TARGETS := [
-	{"id": "puupino", "desc": "vihollisryhmä puupinon luona rinteen juurella", "s": 3150.0, "r": 620.0, "par": 150.0, "lay": 30.0, "toiminta": 45.0, "p": 1, "teho": 3},
-	{"id": "tynnyrit", "desc": "vihollisryhmä tynnyrien takana vasemmalla", "s": 2880.0, "r": 480.0, "par": 120.0, "lay": 25.0, "toiminta": 40.0, "p": 1, "teho": 2},
-	{"id": "taulu", "desc": "KIIREELLINEN: vihollisryhmä pressutaulun luona rinteen yläosassa", "s": 3040.0, "r": 760.0, "par": 90.0, "lay": 16.0, "toiminta": 32.0, "p": 1, "teho": 3},
+	{"id": "puupino", "desc": "vihollisryhmä puupinon luona rinteen juurella", "s": 3150.0, "r": 620.0, "par": 150.0, "lay": 30.0, "p": 1, "teho": 3},
+	{"id": "tynnyrit", "desc": "vihollisryhmä tynnyrien takana vasemmalla", "s": 2880.0, "r": 480.0, "par": 120.0, "lay": 25.0, "p": 1, "teho": 2},
+	{"id": "taulu", "desc": "KIIREELLINEN: vihollisryhmä pressutaulun luona rinteen yläosassa", "s": 3040.0, "r": 760.0, "par": 90.0, "lay": 16.0, "p": 1, "teho": 3},
 ]
 ## Suorasuuntauksen tähtäyspisteet maaleittain: nimi suuntaimessa ja johtajan ohjeessa. Maamerkki on maalin edessä
 ## MAAMERKKI_ETEEN m ja sivussa 20 tai 30 piirua, ettei se peitä maalia. Se on maata ja lähimetsää korkeampi, joten se
@@ -3271,6 +3272,8 @@ func _read_input(delta: float) -> void:
 				vaihda_kirja()
 			return
 	match phase:
+		"pystytys" when asematehtava() != null:
+			asematehtava().ohjaa(delta)
 		"varustus", "pystytys", "havainto_info", "tulos", "rike":
 			if Input.is_action_just_pressed("interact"):
 				advance()
@@ -3349,13 +3352,13 @@ func palaa() -> void:
 	match phase:
 		"menetelma":
 			phase = "taso"
-			_sel = TASOT.find(taso)
+			_sel = TASOT.find("asemaanmeno" if itse_asemaan else taso)
 		"rooli":
 			phase = "menetelma"
 			_sel = MENETELMAT.find(menetelma)
 		"pystytys", "havainto_info":  # ryhmä on jo asemassa: uusi harjoitus, joka alkaa roolin valinnasta (main.gd)
 			_done = true
-			finished.emit({"quit": true, "palaa": {"taso": taso, "menetelma": menetelma, "rooli": "laskija" if laskija else role}})
+			finished.emit({"quit": true, "palaa": {"taso": taso, "itse": itse_asemaan, "menetelma": menetelma, "rooli": "laskija" if laskija else role}})
 			queue_free()
 		"kasky":
 			if _kirja_nakyvissa:
@@ -3380,6 +3383,7 @@ func palaa() -> void:
 ## Harjoitus suoraan roolin valintaan aiemmilla valinnoilla (palaa).
 func aloita_roolista(v: Dictionary) -> void:
 	taso = v.taso
+	itse_asemaan = v.itse
 	menetelma = v.menetelma
 	phase = "rooli"
 	_sel = maxi(0, _roolit().find(v.rooli))
@@ -3407,6 +3411,11 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 	var k: int = (ev as InputEventKey).keycode
 	if (ev as InputEventKey).echo:
 		return
+## Asemaanmenon pelaajan vaiheet pystytyksen ajan, muuten null.
+func asematehtava() -> RefCounted:
+	return _asema.tehtava if phase == "pystytys" and _asema != null and _asema.kaynnissa() else null
+
+
 ## E varustuksessa, pystytyksessä, havainnossa ja lopussa.
 func advance() -> void:
 	match phase:
@@ -3419,7 +3428,8 @@ func advance() -> void:
 				_sel = 0
 				_set_cam("wide")
 		"pystytys":
-			_pystytys_valmis()  # asemaanajon ohitus
+			if asematehtava() == null:
+				_pystytys_valmis()  # asemaanajon ohitus (asemaanmenossa vaiheita ei voi ohittaa)
 		"havainto_info":
 			_begin_command()
 		"ruotu":
@@ -3492,7 +3502,8 @@ func _panos_matkalle(r: float) -> int:
 ## pois — iskemät nähdään vain kiikarista (koordinaattimenetelmässä TJ:n ilmoituksesta), suuntauksen symmetria
 ## arvioidaan silmällä kollimaattorikuvasta, ja suuntaus ja tasaus toistetaan, kunnes heitin on suunnattu.
 var taso := "tutustuminen"  # "tutustuminen" tai "vaikea"
-const TASOT := ["tutustuminen", "vaikea"]
+const TASOT := ["tutustuminen", "vaikea", "asemaanmeno"]
+var itse_asemaan := false  # asemaanmeno: vaikea taso, ja pelaaja tekee oman osansa asemaanajosta itse
 
 
 func maalialue_piilossa() -> bool:
@@ -3510,14 +3521,15 @@ func _roolit() -> Array:
 func valitse_taso(v: String) -> void:
 	if phase != "taso":
 		return
-	taso = v
+	itse_asemaan = v == "asemaanmeno"
+	taso = "vaikea" if itse_asemaan else v
 	phase = "menetelma"
 	_sel = 0
 
 
 func valitse_menetelma(m: String) -> void:
 	if phase == "taso":  # testit ja kuvatila valitsevat menetelmän suoraan: tutustumistaso oletuksena
-		valitse_taso(taso)
+		valitse_taso("asemaanmeno" if itse_asemaan else taso)
 	if phase != "menetelma":
 		return
 	menetelma = m
@@ -3544,6 +3556,8 @@ func choose(r: String) -> void:
 	phase = "pystytys"
 	_asema = Asemaanajo.new()
 	add_child(_asema)
+	if itse_asemaan:
+		_asema.tehtava = Asematehtava.new(self, "laskija" if laskija else r)
 	_asema.aloita(self)
 	_say("valvoja", "Heitinryhmä, asemaan! %s: %s." % [_role_name("laskija" if laskija else r), "sää lasket, älä arvaa" if laskija else
 		("sää johdat, muut tottelee" if r == "johtaja" else "sää suuntaat, älä nuku")], 4.0)
@@ -3586,6 +3600,7 @@ func _start_target() -> void:
 	_obs_sarja = ""
 	_obs_korjaus = ""
 	_kirja.clear()
+	_komento_n = 0
 	_kirja_nakyvissa = false
 	_impacts.clear()
 	_shots = 0
@@ -3674,6 +3689,7 @@ func _begin_command() -> void:
 	_sarja_kesken = false
 	_kentta = 0
 	_komento_t = _tm.kello
+	_komento_n += 1
 	_toiminta_t = -1.0
 	_valmis_aika = -1.0
 	_lay_clock = 0.0
@@ -4040,6 +4056,9 @@ var _kortti_t := -1.0  # viimeisin kortin painallus: kaksoisnapautus ei valitse 
 ## Valintakortin napautus tai hiiren painallus valitsee ja vahvistaa sen kerralla (kosketus tuottaa hiiritapahtuman).
 func _kortin_painallus(ev: InputEvent) -> void:
 	var mb := ev as InputEventMouseButton
+	if asematehtava() != null and mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+		asematehtava().hiiri(mb.position)
+		return
 	if mb == null or not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT or _t - _kortti_t < 0.4:
 		return
 	for napit in get_tree().get_nodes_in_group("kosketus"):
@@ -5102,7 +5121,7 @@ func report_ready() -> void:
 		_narrate(_step_text(), 6.0)
 		_rejects += 1
 		return
-	var pts := 100.0 - 6.0 * absf(ds) - 6.0 * absf(de) - 4.0 * absf(tilt) - maxf(0.0, _lay_clock - tavoite(TARGETS[target_i].lay)) * 2.0 - _lay_pen
+	var pts := 100.0 - 6.0 * absf(ds) - 6.0 * absf(de) - 4.0 * absf(tilt) - maxf(0.0, _lay_clock - suuntausaika()) * 2.0 - _lay_pen
 	pts = clampf(pts, 0.0, 100.0)
 	_layings.append({"pts": pts, "ds": ds, "de": de, "tilt": tilt, "t": _lay_clock, "acc": pic.acc, "lay_pts": pts})
 	_diag("KRH suuntaus: suunta %.1f (käsky %s, virhe %.1f), kollimaattori risti-laatta %.1f, laatta-keppi %.1f, tarkkuus %.0f %%, korotus %.1f (virhe %.1f), kallistus %.1f, aika %.1f s, pisteet %.0f%s" % [
@@ -7751,7 +7770,7 @@ func _update_hint() -> void:
 		"rooli":
 			t = "%s valitse   %s vahvista rooli   %s takaisin   %s" % [Settings.pair("left", "right"), Settings.cap("interact"), Settings.cap("takaisin"), quit]
 		"pystytys":
-			t = "%s ohita   %s%s" % [Settings.cap("interact"), _takaisin_ohje("roolin valintaan"), quit]
+			t = "%s %s   %s%s" % [Settings.cap("interact"), "ohita" if asematehtava() == null else "vahvista", _takaisin_ohje("roolin valintaan"), quit]
 		"havainto_info":
 			t = "%s komentoon   %s%s" % [Settings.cap("interact"), _takaisin_ohje("roolin valintaan"), quit]
 		"kasky", "havainto", "ammunta":
@@ -7795,6 +7814,8 @@ func _draw_ui() -> void:
 		_bubble_rects.append(Rect2(280.0 * k, 0, nw, 14 * k + (nl * 19 * 1.3 + 22) * k))
 	if role != "" and phase in ["havainto_info", "kasky", "ammunta", "havainto", "suuntaus"]:
 		_bubble_rects.append(Rect2(0, 0, 270.0 * k, (_status_ala + 4.0) * k))  # tilanneruutu
+	if asematehtava() != null:
+		asematehtava().piirra(_view, s, k)
 	if phase == "taso":
 		_draw_tasot(s, k)
 	if phase == "menetelma":
@@ -8069,9 +8090,10 @@ func _draw_kortit(s: Vector2, k: float, nimet: Array, kuvaukset: Array) -> void:
 
 
 func _draw_tasot(s: Vector2, k: float) -> void:
-	_draw_kortit(s, k, ["Tutustuminen", "Vaikea"],
+	_draw_kortit(s, k, ["Tutustuminen", "Vaikea", "Asemaanmeno"],
 		["Harjoituksen kulku opastettuna: pöytäkirjassa korjaukset metreinä, iskemät näytetään sarjan jälkeen ja suuntauksesta näkyy tarkkuus.",
-		"Kuten oikeassa harjoituksessa: ei metrisiä korjauksia eikä tarkkuuslukemaa, iskemät vain kiikarista, suuntaus ja tasaus toistetaan kunnes heitin on suunnattu."])
+		"Kuten oikeasti: ei metrisiä korjauksia eikä tarkkuuslukemaa, iskemät vain kiikarista, suuntaus ja tasaus toistetaan.",
+		"Vaikea taso, ja asemaanajossa teet itse oman roolisi osan: suuntakehä ja seiväs, tuki ja suuntain tai tason valmistelu."])
 
 
 func _draw_menetelmat(s: Vector2, k: float) -> void:
@@ -8482,6 +8504,8 @@ func tietolaatikon_rivit() -> Array:
 const TIETO_LEVEYS := 228.0  # (px, 720p)
 
 
+const SUORA_TAVOITE := [45.0, 30.0, 15.0]  # suorasuuntaus: tulitehtävän 1., 2. ja sitä seuraavat komennot (s)
+var _komento_n := 0  # tulitehtävän komentojen määrä
 var _komento_t := 0.0  # harjoituksen kello (_tm.kello), kun komento alkoi
 var _toiminta_t := -1.0  # komennon alusta pelaajan suoritukseen (s); -1 = kello käy
 var _valmis_aika := -1.0  # kellon lukema, kun NPC-suuntaaja ilmoitti VALMIS
@@ -8493,12 +8517,12 @@ const AIKA_MIN := 10.0
 var _pieni_suuntaus := false  # suuntaaja: käsketty sivu on ruuvin liikevaran sisällä, eikä tuen jalkoja siirretä
 
 
-## Suuntaaja näkee muutoksen suuruuden käskystä. Muilla tavoiteaika alkaa ennen arvoja: pieni muutos on korjaus jo
-## ammuttuun maaliin, ja suorasuuntauksessa myös ensimmäinen komento (heitin on valmiiksi peruslukemilla maalin suunnassa).
+## Koordinaattimenetelmässä (suorasuuntauksella on omat rajansa, SUORA_TAVOITE) suuntaaja näkee muutoksen suuruuden
+## käskystä. Muilla tavoiteaika alkaa ennen arvoja: pieni muutos on korjaus jo ammuttuun maaliin.
 func pieni_suuntaus() -> bool:
 	if role == "suuntaaja":
 		return _pieni_suuntaus
-	return _shots > 0 or not koord()
+	return _shots > 0
 
 
 func tavoite(raja: float) -> float:
@@ -8510,7 +8534,7 @@ func kello_tiedot() -> Dictionary:
 	if sulku():
 		return {"aika": _sulku.pelaajan_aika(), "raja": _sulku.aikaraja(), "valmis": _sulku.valmis()}
 	if role == "suuntaaja":
-		return {"aika": _lay_clock, "raja": tavoite(float(TARGETS[_maali_i()].lay)), "valmis": phase != "suuntaus" and _lay_clock > 0.0}
+		return {"aika": _lay_clock, "raja": suuntausaika(), "valmis": phase != "suuntaus" and _lay_clock > 0.0}
 	var raja := INF
 	if _tm.hj() and _tm.muoto == "tuloaika" and not _tm.arvot.is_empty():  # TULTA-hetki
 		raja = _tm.tuloaika - _tm.lento - VALUU - 0.1 - _komento_t
@@ -8522,7 +8546,12 @@ func kello_tiedot() -> Dictionary:
 
 ## Suorasuuntauksen johtajan tavoiteaika komennosta TULTA-merkkiin.
 func toiminta_raja() -> float:
-	return tavoite(float(TARGETS[_maali_i()].toiminta) * (0.8 if vaikea() else 1.0))
+	return SUORA_TAVOITE[clampi(_komento_n - 1, 0, SUORA_TAVOITE.size() - 1)]
+
+
+## Suuntaajan tavoiteaika yhdelle suuntaukselle: suorasuuntauksessa sama kuin johtajalla.
+func suuntausaika() -> float:
+	return tavoite(float(TARGETS[_maali_i()].lay)) if koord() else toiminta_raja()
 
 
 ## Pelaajan osuus komennosta on tehty (laskijan komento, johtajan ensimmäinen TULTA): kello pysähtyy. Suorasuuntauksen
@@ -8933,8 +8962,7 @@ func _draw_sight(s: Vector2, k: float) -> void:
 	# Kuplat vasemmalla alhaalla (kosketusnappien kanssa oikealla ylhäällä, nuoliristin tieltä).
 	var kc := Vector2(s.x - 90 * k, 150 * k) if kosketus else Vector2(c.x - 360 * k, s.y - 110 * k)
 	_draw_libellit(kc, k)
-	var lim: float = TARGETS[target_i].lay if target_i < TARGETS.size() else 30.0
-	var f := clampf(_lay_clock / tavoite(lim), 0, 1)
+	var f := clampf(_lay_clock / suuntausaika(), 0, 1)
 	var tr := Rect2(top.position.x, top.position.y - 14 * k, top.size.x, 8 * k)
 	_view.draw_rect(tr, Color(0.2, 0.2, 0.18))
 	_view.draw_rect(Rect2(tr.position, Vector2(tr.size.x * f, tr.size.y)), Color(0.4, 0.85, 0.3).lerp(Color(0.95, 0.25, 0.15), f))

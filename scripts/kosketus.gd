@@ -52,8 +52,9 @@ func _asettele() -> void:
 	_napit.clear()
 	_napit.append(["esc", Rect2(18 * k, 142 * k, 64 * k, 64 * k)])  # tilanneruudun alla
 	var e := Vector2(s.x - 100 * k, s.y - 100 * k)
+	var asemaan: bool = game != null and game.call("asematehtava") != null
 	_napit.append(["interact", Rect2(e - Vector2(75, 75) * k, Vector2(150, 150) * k)])
-	if tauko or phase in ["taso", "menetelma", "rooli"] or komento or ruuvit:
+	if tauko or phase in ["taso", "menetelma", "rooli"] or komento or ruuvit or asemaan:
 		var c := Vector2(150 * k, s.y - 150 * k)  # nuoliristi: palojen kärjet kohti keskustaa
 		var n := 92 * k
 		for p: Array in [["forward", Vector2(0, -1)], ["back", Vector2(0, 1)], ["left", Vector2(-1, 0)], ["right", Vector2(1, 0)]]:
@@ -69,7 +70,7 @@ func _asettele() -> void:
 		_napit.append(["poytakirja", Rect2(96 * k, y * k, 64 * k, 64 * k)])  # tauon vieressä
 	if game != null and game.call("voi_palata"):
 		_napit.append(["takaisin", Rect2(174 * k, y * k, 64 * k, 64 * k)])
-	if (ruuvit and phase == "suuntaus") or lomake:  # nopeutus: suuntaajan ruuvit, johtajan lomakkeen luvut
+	if (ruuvit and phase == "suuntaus") or lomake or asemaan:  # nopeutus: suuntaajan ruuvit, johtajan lomakkeen luvut
 		_napit.append(["sprint", kaari.call(240.0)])
 	if game != null and game.call("_saa_nakyvissa"):  # laskennan ohjeet
 		_napit.append(["hint", kaari.call(280.0)])

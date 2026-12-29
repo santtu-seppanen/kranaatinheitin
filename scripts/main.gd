@@ -91,6 +91,10 @@ func _shot_mode() -> void:
 		await get_tree().process_frame
 	var etene := "--etene" in OS.get_cmdline_user_args()
 	var kirja_n := 99
+	var asema_n := 0
+	for a1 in OS.get_cmdline_user_args():
+		if a1.begins_with("--asema="):
+			asema_n = a1.substr(8).to_int()
 	for a2 in OS.get_cmdline_user_args():
 		if a2 == "--kirja":
 			kirja_n = 0
@@ -111,6 +115,8 @@ func _shot_mode() -> void:
 				game.set("tulimuoto_pakotus", [muoto, muoto, muoto])
 		if "--vaikea" in OS.get_cmdline_user_args():
 			game.set("taso", "vaikea")
+		if "--asema" in OS.get_cmdline_user_args() or asema_n > 0 or "--asema=0" in OS.get_cmdline_user_args():
+			game.set("itse_asemaan", true)
 		game.call("valitse_menetelma", m)  # --koord: koordinaattimenetelmä (laskijana aina)
 		game.call("choose", role)
 	if etene:  # painaa toimintonäppäintä, jotta harjoitus etenee vaiheesta toiseen
@@ -127,6 +133,11 @@ func _shot_mode() -> void:
 					game.call("anna_komento")
 				else:
 					game.call("johtaja_enter")
+			elif game.call("asematehtava") != null:  # --asema=N: kuva N:nnestä omasta vaiheesta
+				var teht: RefCounted = game.call("asematehtava")
+				if teht.odottaa() and teht._i < asema_n:
+					teht.ratkaise()
+					teht.vahvista()
 			elif game.get("_tm").odottaa():
 				game.get("_tm").paina()
 			else:

@@ -4,7 +4,7 @@
 
 1. **Varustus.** Ryhmä on alusta asti M91-maastopuvussa ja kypärässä, suojaimet kaulalla. Kun ensimmäinen tulitehtävä alkaa, vänrikki
    komentaa "Kovapanosammunta alkaa, suojatkaa kuulonne!" ja suojaimet menevät päähän.
-2. **Vaikeustaso, menetelmä ja rooli.** Ensin vaikeustaso (tutustuminen tai vaikea, ks. alla), sitten suorasuuntaus,
+2. **Vaikeustaso, menetelmä ja rooli.** Ensin vaikeustaso (tutustuminen, vaikea tai asemaanmeno, ks. alla), sitten suorasuuntaus,
    koordinaattimenetelmä tai koordinaattimenetelmä joukkueena ja lopuksi heittimenjohtaja, suuntaaja tai (koordinaattimenetelmässä) laskija.
    Valinta tehdään ←/→ ja vahvistetaan Enterillä, tai napautetaan (klikataan) korttia. Muut roolit hoitaa NPC-miehistö, joka toistaa komennot oikein:
    harjoituksen virheet tulevat pelaajan omista komennoista ja suuntauksesta.
@@ -17,6 +17,16 @@
    tulitehtävän alkaessa ja suuntain ensimmäisessä suuntauksessa. Ryhmä tietää tehtävänsä: asemaanajossa ei puhuta
    alun käskyn jälkeen, ja vaiheet kerrotaan vain tekstinä. Kestää 17 s, koordinaattimenetelmässä 22 s; Enter
    ohittaa.
+   **Asemaanmeno** on alkuvalinnan kolmas taso: säännöt ovat samat kuin vaikealla, mutta teet asemaanajossa itse
+   oman roolisi osan (`scripts/asematehtava.gd`). Muut tekevät omansa kuten yllä, ja asemaanajo odottaa sinua.
+   Väärää suoritusta ei hyväksytä, eikä vaiheita voi ohittaa. Niistä ei anneta pisteitä.
+
+   | Rooli | Vaiheet |
+   |---|---|
+   | heittimen johtaja | käännä käsisuuntakehä perussuuntaan 10-00 (±10 piirua), ohjaa kiinnityspisteseiväs hiusristikkoon (±3 piirua); myös suorasuuntauksessa |
+   | suuntaaja | vie tuki apusuuntaajalle, aseta suuntaimeen sivu 30-00 ja koro 500, kiinnitä suuntain heittimeen |
+   | laskija | numeroi tason ruutu, merkitse heittimen paikka (±10 m), piirrä perussuunta (±10 piirua) |
+
 4. **Kolme tulitehtävää:** haarukointi puupinon luona, toinen suunta tynnyreillä ja kiireellinen tehtävä
    pressutaululla. Jokaisen sarjan jälkeen nähdään osumat maalissa ja kaatuneet hahmomaalit.
    Suorasuuntauksessa aloitetaan aina peruslukemista (ks. Suorasuuntauksen aloitus). Koordinaattimenetelmässä kartta-arvio
@@ -101,7 +111,7 @@ omia.
 ## Sekuntikello
 
 Kello mittaa aikaa komennon alusta. Vihreä sektori on tavoiteaika ja punainen sen ylitys; kun suuntauksen tarve on pieni
-(korjaus, suorasuuntaus tai sivu ruuvin liikevaran sisällä), tavoiteaika on 15 s lyhyempi (vähintään 10 s). Ilman
+(koordinaattimenetelmässä korjaus tai sivu ruuvin liikevaran sisällä), tavoiteaika on 15 s lyhyempi (vähintään 10 s). Ilman
 tavoiteaikaa koko kehä on vihreä. Laskijalla kello on aina tuliasematason vieressä ja heittimenjohtajalla pöytäkirjan vieressä ja
 ampumanäkymässä, suorasuuntauksessa myös suuntaajalla. Puhelimella heittimenjohtajan kello on samassa kohdassa kuin laskijan.
 
@@ -109,8 +119,8 @@ ampumanäkymässä, suorasuuntauksessa myös suuntaajalla. Puhelimella heittimen
 |---|---|---|
 | este | hetki, jolloin este vielä ehtii | laskijan komento, VALMIS tai TULTA |
 | tuloaika (johtaja) | TULTA-hetki: tuloaika − lentoaika | TULTA |
-| suorasuuntaus, johtaja | 45 / 40 / 32 s maaleittain (vaikealla 80 %) | ensimmäinen TULTA |
-| suorasuuntaus, suuntaaja | suuntauksen aikaraja 30 / 25 / 16 s | VALMIS |
+| suorasuuntaus, johtaja | 45 s tulitehtävän ensimmäiselle komennolle, 30 s toiselle, siitä eteenpäin 15 s; alkaa alusta joka tehtävässä | ensimmäinen TULTA |
+| suorasuuntaus, suuntaaja | samat 45 / 30 / 15 s suuntausta kohti | VALMIS |
 | muut | ei ole | laskijan komento tai TULTA |
 
 Johtajalle kello näyttää myös, montako sekuntia suuntaus valmistui ajoissa tai myöhässä (viimeistään 3 s ennen

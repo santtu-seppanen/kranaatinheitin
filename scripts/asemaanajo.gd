@@ -81,6 +81,8 @@ var _kiinnityspiste := true  # johtaja vie seipään (ei suorasuuntauksessa)
 var _kesto := KESTO_KOORD
 var _viive := 0.0  # putken laskun ja sitä seuraavien liikkeiden myöhästys (PUTKI_VIIVE)
 var _askel := {}  # rooli -> kuljettu osuus askeleista
+var tehtava: RefCounted  # asemaanmeno: pelaajan omat vaiheet (asematehtava.gd), muuten null
+var _seisoo := false  # aikajana odottaa pelaajaa
 
 
 func aloita(game: Node) -> void:
@@ -92,7 +94,8 @@ func aloita(game: Node) -> void:
 		_lahto[osa] = [n.transform, _keskikohta(n)]
 		n.visible = false
 	_laatta = peli.get("_laatta")
-	_kiinnityspiste = peli.call("koord")
+	# Asemaanmenossa johtaja suuntaa seipään myös suorasuuntauksessa: se määrää aseman perussuunnan.
+	_kiinnityspiste = peli.call("koord") or (tehtava != null and tehtava.rooli == "johtaja")
 	_kesto = KESTO_KOORD if _kiinnityspiste else KESTO_SUORA
 	_laatta.visible = _kiinnityspiste
 	_viive = PUTKI_VIIVE if _kiinnityspiste else 0.0
@@ -222,9 +225,13 @@ func _process(delta: float) -> void:
 	if _valmis:
 		return
 	t += delta * TEMPO
+	if tehtava != null:
+		var raja := minf(tehtava.portti(), _kesto)
+		_seisoo = t >= raja
+		t = minf(t, raja)
 	while not _tapahtumat.is_empty() and t >= float(_tapahtumat[0][0]):
 		(_tapahtumat.pop_front()[1] as Callable).call()
-	if t >= _kesto:
+	if t >= _kesto and (tehtava == null or tehtava.valmis_kaikki()):
 		peli.call("_pystytys_valmis")
 		return
 	_aseta(delta)
@@ -242,13 +249,23 @@ func _aseta(delta: float) -> void:
 	peli.set("_cam_eye", Vector3(2.5, 1.9, -2.7) if alku else Vector3(5.5, 5.5, 8.0) if _kiinnityspiste else Vector3(4.0, 3.3, 5.2))
 	peli.set("_cam_look", Vector3(-0.1, 0.75, 0.9) if alku else Vector3(0, 0.2, -8.0) if _kiinnityspiste else Vector3(-0.1, 0.45, -0.1))
 	peli.set("_cam_fov", 52.0)
+	if tehtava != null:
+		tehtava.paivita(t)
+
+
+func kesto() -> float:
+	return _kesto
 
 
 func _aseta_hahmo(r: String, delta: float) -> void:
 	var ch: Node3D = peli.get("_people")[r]
 	var paikka := _paikka(r, t)
 	var vauhti := (_paikka(r, t + 0.05) - _paikka(r, t - 0.05)) / 0.1
-	var v := vauhti.length() * TEMPO
+	var v := 0.0 if _seisoo else vauhti.length() * TEMPO
+	if tehtava != null and tehtava.ohjaa_hahmoa(r):
+		paikka = tehtava.paikka
+		vauhti = tehtava.vauhti
+		v = vauhti.length()
 	ch.position = paikka
 	if delta != INF:
 		_askeleet(r, ch, v, delta)
@@ -274,7 +291,7 @@ func _aseta_hahmo(r: String, delta: float) -> void:
 		ch.call("play", "Walk", 0.2, clampf(v / KAVELY, 0.5, 1.9))
 	elif not (r == APU and t >= ISKUT[0] and t < 11.4):  # lyönnit saavat soida rauhassa
 		var asento := "Idle"
-		for a: Array in ASENNOT[r]:
+		for a: Array in [] if tehtava != null and tehtava.ohjaa_hahmoa(r) else ASENNOT[r]:  # pelaaja seisoo
 			if t >= float(a[0]) + (_viive if r == "lataaja" else 0.0):
 				asento = a[1]
 		ch.call("play", asento, 0.35)
