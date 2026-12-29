@@ -68,6 +68,9 @@ else  # pisimmät ensin, jottei pitkä ajo jää yksin loppuun
 --nopeus=3 --lapipeli=johtaja --asema
 --nopeus=3 --lapipeli=johtaja --asema --koord
 --nopeus=3 --lapipeli=suuntaaja --asema
+--nopeus=3 --lapipeli=apusuuntaaja
+--nopeus=3 --lapipeli=apusuuntaaja --asema
+--nopeus=3 --lapipeli=apusuuntaaja --koord --vaikea
 --nopeus=3 --lapipeli=laskija --asema
 --nopeus=3 --lapipeli=laskija --sekoitus --korjaa
 --nopeus=3 --lapipeli=suuntaaja --sekoitus

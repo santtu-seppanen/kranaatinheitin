@@ -5,7 +5,8 @@
 1. **Varustus.** Ryhmä on alusta asti M91-maastopuvussa ja kypärässä, suojaimet kaulalla. Kun ensimmäinen tulitehtävä alkaa, vänrikki
    komentaa "Kovapanosammunta alkaa, suojatkaa kuulonne!" ja suojaimet menevät päähän.
 2. **Vaikeustaso, menetelmä ja rooli.** Ensin vaikeustaso (tutustuminen, vaikea tai asemaanmeno, ks. alla), sitten suorasuuntaus,
-   koordinaattimenetelmä tai koordinaattimenetelmä joukkueena ja lopuksi heittimenjohtaja, suuntaaja tai (koordinaattimenetelmässä) laskija.
+   koordinaattimenetelmä tai koordinaattimenetelmä joukkueena ja lopuksi heittimenjohtaja, suuntaaja, apusuuntaaja tai (koordinaattimenetelmässä)
+   laskija.
    Valinta tehdään ←/→ ja vahvistetaan Enterillä, tai napautetaan (klikataan) korttia. Muut roolit hoitaa NPC-miehistö, joka toistaa komennot oikein:
    harjoituksen virheet tulevat pelaajan omista komennoista ja suuntauksesta.
 3. **Asemaanajo** (`scripts/asemaanajo.gd`). Alkuvalikossa tuliasema on tyhjä. Kun harjoituksen johtaja käskee asemaan,
@@ -25,6 +26,7 @@
    |---|---|
    | heittimen johtaja | käännä käsisuuntakehä perussuuntaan 10-00 (±10 piirua), ohjaa kiinnityspisteseiväs hiusristikkoon (±3 piirua); myös suorasuuntauksessa |
    | suuntaaja | vie tuki apusuuntaajalle, aseta suuntaimeen sivu 30-00 ja koro 500, kiinnitä suuntain heittimeen |
+   | apusuuntaaja | vie vastin panostajan osoittamaan kohtaan, ota tuki vastaan suuntaajalta |
    | laskija | numeroi tason ruutu, merkitse heittimen paikka (±10 m), piirrä perussuunta (±10 piirua) |
 
 4. **Kolme tulitehtävää:** haarukointi puupinon luona, toinen suunta tynnyreillä ja kiireellinen tehtävä
@@ -60,9 +62,16 @@
    toistot ja ilmoitukset kuuluvat ääneen kaikissa rooleissa, jokaisella puhujalla omalla synteettisellä äänellään; panosta,
    sivu ja koro kuuluvat johtajan komennossa koneen puhesynteesillä (suomenkielinen järjestelmäääni;
    ilman sitä ne luetaan puhekuplista), eikä niitä toisteta
-   (`scripts/komennot.gd`, äänet `tools/aanet/tee_komennot.py`). Suuntaaja asettaa rummut ja tasaa kuplat
-   3D-suuntaimessa (`scripts/suuntain3d.gd`), jossa rummut ja libellit ovat kiinni samassa laitteessa; samassa ruudussa
-   sen vasemmalla puolella näkyy koko ajan kollimaattorikuva tähtäyslinjoineen. Suuntaajan näkymä suuntaimen läpi on peilattu kuten oikeassa
+   (`scripts/komennot.gd`, äänet `tools/aanet/tee_komennot.py`). Suuntaajalla ja apusuuntaajalla
+   on sama näkymä: vasemmalla kollimaattorikuva tähtäyslinjoineen ja oikealla 3D-suuntain (`scripts/suuntain3d.gd`),
+   jossa rummut ja libellit ovat kiinni samassa laitteessa. Säätimet ovat eri:
+
+   | Rooli | Säätimet | Tietokoneen ohjaama pari |
+   |---|---|---|
+   | suuntaaja | suuntaimen sivu ja koro (←→, ↑↓), sitten suuntakampi (←→), jolla kollimaattori tähdätään; Enter | apusuuntaaja tasaa kuplat |
+   | apusuuntaaja | korkokampi (↑↓) ja sivukampi (←→), joilla kuplat tuodaan keskelle; Enter | suuntaaja kääntää rummut ja suuntakammen |
+
+   Suuntaajan näkymä suuntaimen läpi on peilattu kuten oikeassa
    suuntaimessa; jos laatta on kuvan ulkopuolella, reunan nuoli näyttää sen suunnan. Aloitusnäkymässä näkyy koko
    heitinasema: maavallin sisällä heittimenjohtaja, suuntaaja, lataaja ja panostaja, jonka vieressä ammuslaatikon
    kannella on tulitehtävän 5 kranaattia panostettuna (kranaatti häviää, kun lataaja ottaa sen). Laskija seisoo
@@ -71,7 +80,7 @@
    Nimetyt henkilöt näkyvät sukunimellä, ja nimen perässä on arvomerkki: harjoituksen johtaja on vänrikki (yksi
    ruusuke), heittimenjohtaja ja laskija alikersantteja (kaksi kulmaa), suuntaaja korpraali (yksi kulma) ja muut
    heitinmiehiä (ei merkkiä).
-5. **Ruotu.** Tehtävien välissä ryhmä riviin; lopuksi mitali (laskijalle, johtajalle tai suuntaajalle sen mukaan, mitä
+5. **Ruotu.** Tehtävien välissä ryhmä riviin; lopuksi mitali (laskijalle, johtajalle, suuntaajalle tai apusuuntaajalle sen mukaan, mitä
    pelattiin) tai huutia arvosanan mukaan. Laskijalla on sääsanoman laskemiseen 4 minuuttia lisäaikaa, ja yliaika vie
    enintään 20 pistettä: jos arvot olivat tarkat, vänrikki kehuu niitä ja huomauttaa vain ajasta.
 
@@ -223,9 +232,9 @@ iskemä näkyy ja kuuluu vain sillä hetkellä kun se tapahtuu, joten se on täh
 ### Menetelmä: suorasuuntaus tai koordinaattimenetelmä
 
 Roolin valintaa ennen valitaan menetelmä. Suorasuuntauksessa johtaja tähystää itse kiikarilla (Välilyönti / KIIKARI)
-ja roolit ovat johtaja ja suuntaaja. Koordinaattimenetelmässä heittimenjohtaja ei tähystä eikä korjaa: tulenjohto (TJ)
+ja roolit ovat johtaja, suuntaaja ja apusuuntaaja. Koordinaattimenetelmässä heittimenjohtaja ei tähystä eikä korjaa: tulenjohto (TJ)
 ilmoittaa paikkansa (noin 300 m maalin sivulla) ja maalin koordinaatit, ja laskija korjaa tulen. Pelattavat roolit ovat
-heittimenjohtaja, suuntaaja ja laskija. Heittimenjohtajana laskija huutaa sinulle ampuma-arvot, ja kirjaat ne
+heittimenjohtaja, suuntaaja, apusuuntaaja ja laskija. Heittimenjohtajana laskija huutaa sinulle ampuma-arvot, ja kirjaat ne
 pöytäkirjaan (väärin kirjattu arvo on komentovirhe). Ampumiskomennon ja tulimuodon antaa joukkueenjohtaja eli
 harjoituksen johtaja (vänrikki Kyllönen), joten niitä et päätä itse. Annat komennon ryhmälle ja näytät merkit; muissa rooleissa johtaja on NPC. Laskijalla on kiikarin tilalla TJ-nappi,
 josta näkee, mitä tulenjohto näkee.
@@ -365,9 +374,8 @@ Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 |---|---|
 | Enter (tai E) | jatka; vahvista valinta; johtajana hyväksy pöytäkirjan solu ja anna komento; suuntaajana toista komento ja VALMIS; ohita cutscene |
 | Askelpalautin (puhelimella TAKAISIN) | takaisin edelliseen: alkuvalinnat (roolin valintaan vielä ennen ensimmäistä komentoa), laskijan suunnastus, neula, mittari ja sääsanoma, johtajan pöytäkirjan solu ja suuntaajan ruuvivaihe; annettua komentoa ei voi perua |
-| ↑ / ↓ (W / S) | johtajana pöytäkirjan luku; suuntaajana korotusruuvi |
-| ← / → (A / D) | vaikeustason, menetelmän ja roolin valinta; johtajana pöytäkirjan solu; suuntaajana suuntaruuvi |
-| J / K | suuntaajana kallistus (sivukupla; ←/→ tekee saman kuplavaiheessa) |
+| ↑ / ↓ (W / S) | johtajana pöytäkirjan luku; suuntaajana koro; apusuuntaajana korkokampi |
+| ← / → (A / D) | vaikeustason, menetelmän ja roolin valinta; johtajana pöytäkirjan solu; suuntaajana sivu ja suuntakampi; apusuuntaajana sivukampi |
 | Shift | lukemat (pöytäkirja, suuntaajan rummut, laskijan mittari): 10 piirua painalluksella, korjausneliön suunnastuksessa 100, ilman 1; suuntauksessa putki rullaa nopeasti laatalle, ilman Shiftiä tähdätään tarkasti |
 | Välilyönti pohjassa | kiikari (johtaja, laskijalla TJ:n näkymä); ←/→ kääntää sitä enintään 200 piirua maalista, Shift nopeasti |
 | P | tulikomentopöytäkirja näkyviin tai pois (johtaja, laskija) |
@@ -434,7 +442,9 @@ ampumataulukoita:
 
 - Ryhmän tehtävät (heittimenjohtaja, suuntaaja, apusuuntaaja, lataaja, panostaja, ammusmiehet): suuntaaja asettaa
   arvot suuntaimelle ja suuntaa heittimen, apusuuntaaja tasaa kuplat ([Wikipedia: Kranaatinheitinryhmä](https://fi.wikipedia.org/wiki/Kranaatinheitinryhm%C3%A4)).
-  Pelissä suuntaaja tekee molemmat. Suurissa sivun muutoksissa apusuuntaaja ja lataaja siirtävät tuen jalkoja.
+  Asemaanmenon kantojako (apusuuntaaja tuo vastimen ja ottaa tuen vastaan) on pelin oma: ainoa löytynyt julkinen
+  lähde ([Wikipedia: Ryhmä](https://fi.wikipedia.org/wiki/Ryhm%C3%A4_(Suomen_puolustusvoimat))) antaa apusuuntaajalle
+  putken, suuntaajalle tuen ja lataajalle vastimen. Suurissa sivun muutoksissa apusuuntaaja ja lataaja siirtävät tuen jalkoja.
 - Laskija (tasoryhmä) muuntaa tulenjohdon korjaukset ampuma-arvoiksi; "saapas" eli kulmaviivain, sivu kaarelta ja koro
   suoralta asteikolta; sivun peruslukema 30-00 kiinnityspisteen ollessa edessä
   ([maanpuolustus.net, Kranaatinheittimistö](https://maanpuolustus.net/threads/kranaatinheittimist%C3%B6.3673/page-136)).

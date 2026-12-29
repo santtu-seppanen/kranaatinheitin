@@ -263,6 +263,10 @@ func _aseta_hahmo(r: String, delta: float) -> void:
 	var vauhti := (_paikka(r, t + 0.05) - _paikka(r, t - 0.05)) / 0.1
 	var v := 0.0 if _seisoo else vauhti.length() * TEMPO
 	if tehtava != null and tehtava.ohjaa_hahmoa(r):
+		if r == APU and tehtava.valmis_kaikki():  # omat vaiheet tehty: pelaajan hahmo kävelee takaisin reitille
+			var ennen: Vector3 = tehtava.paikka
+			tehtava.paikka = paikka if delta == INF else ennen.move_toward(paikka, tehtava.KAVELY * delta)
+			tehtava.vauhti = Vector3.ZERO if delta == INF or delta <= 0.0 else (tehtava.paikka - ennen) / delta
 		paikka = tehtava.paikka
 		vauhti = tehtava.vauhti
 		v = vauhti.length()
@@ -291,7 +295,7 @@ func _aseta_hahmo(r: String, delta: float) -> void:
 		ch.call("play", "Walk", 0.2, clampf(v / KAVELY, 0.5, 1.9))
 	elif not (r == APU and t >= ISKUT[0] and t < 11.4):  # lyönnit saavat soida rauhassa
 		var asento := "Idle"
-		for a: Array in [] if tehtava != null and tehtava.ohjaa_hahmoa(r) else ASENNOT[r]:  # pelaaja seisoo
+		for a: Array in [] if tehtava != null and tehtava.ohjaa_hahmoa(r) and not tehtava.valmis_kaikki() else ASENNOT[r]:  # pelaaja seisoo
 			if t >= float(a[0]) + (_viive if r == "lataaja" else 0.0):
 				asento = a[1]
 		ch.call("play", asento, 0.35)

@@ -174,6 +174,7 @@ const AJONEUVO_VARIT := [Color(0.26, 0.3, 0.19), Color(0.3, 0.31, 0.24), Color(0
 const KIIKARI_EYE := Vector3(-1.5, 1.72, 1.0)  # johtajan silmien edestä (kamera ei saa olla kypärän sisällä)
 
 var role := ""  # "johtaja" tai "suuntaaja" (valinnan jälkeen)
+var apu := false  # pelaaja on apusuuntaaja: suuntaajan tehtävävirta (role), mutta kuplat ja kammet
 var laskija := false  # pelaaja on joukkueen laskija: johtajan paikalla, mutta komennot tuliasematasolta (ks. Laskija)
 var drunk := 0.0  # käden huojunta suuntauksessa (0 = vakaa käsi)
 var force_q := 0.0  # testi: suuntalaatan ja apukepin näennäinen väli (piirua), 0 = arvotaan
@@ -2358,7 +2359,7 @@ func _round() -> Node3D:
 # --- Hahmot ----------------------------------------------------------------------------------------------------
 
 func _look(r: String) -> Dictionary:
-	var me := r == role or r == "pelaaja"
+	var me := r == _pelihahmo() or r == "pelaaja"
 	var base: Dictionary = RESERVISTS.get(r, RESERVISTS.suuntaaja).duplicate()
 	if me:
 		base = {"skin": Color(1.0, 0.92, 0.84), "hair": "Hair_Buzzed", "hair_color": Looks.PLAYER_HAIR, "height": 1.8, "belly": 0.75,
@@ -2576,7 +2577,7 @@ func _dress(ch: Node3D, r: String) -> void:
 		pad.rotation.z = PI / 2.0
 	Looks.attach_head(ch, muffs, Vector3(0, 0.075, 0.01))
 	_earmuffs[r] = muffs
-	if r == role or r == "pelaaja":
+	if r == _pelihahmo() or r == "pelaaja":
 		muffs.visible = _wear_muffs
 
 ## Kädet joka ruutu: suuntaajan kämmenet käsipyörien ulkopinnalla (kämmen kohti heitintä, sormet kyynärvarren jatkeena),
@@ -3297,7 +3298,7 @@ func _read_input(delta: float) -> void:
 		"kasky":
 			if role == "johtaja":
 				_kirja_input(delta)
-			else:
+			elif not apu:
 				_turn_dials(delta)  # suuntaaja: rummut käyvät jo käskyn kuuluessa
 				if Input.is_action_just_pressed("interact"):
 					repeat()
@@ -3309,17 +3310,17 @@ func _read_input(delta: float) -> void:
 					ohita_isku()
 		"suuntaus":
 			if role == "suuntaaja":
-				if _lay_step < 1:
+				# Ilman Shiftiä tarkka liike, Shift rullaa nopeasti.
+				var fine := 2.0 if Input.is_action_pressed("sprint") else 0.2
+				if apu:  # korkokampi ↑↓ ja sivukampi ←→
+					var el := Input.get_axis("back", "forward") * 30.0 * fine * delta
+					var cl := Input.get_axis("left", "right") * 6.0 * fine * delta
+					turn_screws(0.0, el, cl)
+				elif _lay_step == 0:
 					_turn_dials(delta)
-				else:
-					var fine := 2.0 if Input.is_action_pressed("sprint") else 0.2  # ilman Shiftiä tarkka tähtäys, Shift rullaa laatalle
+				elif _lay_step == 1:
 					# Suuntaimen kuva on peilattu (_update_cam): → kääntää putkea niin, että kuva liikkuu kuten ennen peilausta.
-					var tr := Input.get_axis("right", "left") * 34.0 * fine * delta if _lay_step == 1 else 0.0
-					var el := Input.get_axis("back", "forward") * 30.0 * fine * delta if _lay_step == 2 else 0.0
-					var cl := ((1.0 if Input.is_action_pressed("kick") else 0.0) - (1.0 if Input.is_action_pressed("punch") else 0.0)) * 7.0 * fine * delta
-					if _lay_step == 2:
-						cl += Input.get_axis("left", "right") * 6.0 * fine * delta  # kuplavaiheessa ←→ tasaa sivukuplan
-					turn_screws(tr, el, cl)
+					turn_screws(Input.get_axis("right", "left") * 34.0 * fine * delta, 0.0, 0.0)
 				if Input.is_action_just_pressed("interact"):
 					lay_confirm()
 
@@ -3347,7 +3348,7 @@ func voi_palata() -> bool:
 					return _on_korjaus or _saa_laskettu
 			return _taso_vaihe == MITTARI
 		"suuntaus":
-			return role == "suuntaaja" and _lay_step > 0
+			return role == "suuntaaja" and not apu and _lay_step > 0
 	return false
 
 
@@ -3362,7 +3363,7 @@ func palaa() -> void:
 			_sel = MENETELMAT.find(menetelma)
 		"pystytys", "havainto_info":  # ryhmä on jo asemassa: uusi harjoitus, joka alkaa roolin valinnasta (main.gd)
 			_done = true
-			finished.emit({"quit": true, "palaa": {"taso": taso, "itse": itse_asemaan, "menetelma": menetelma, "rooli": "laskija" if laskija else role}})
+			finished.emit({"quit": true, "palaa": {"taso": taso, "itse": itse_asemaan, "menetelma": menetelma, "rooli": _oma()}})
 			queue_free()
 		"kasky":
 			if _kirja_nakyvissa:
@@ -3450,7 +3451,7 @@ func muffs_on() -> void:
 	if _wear_muffs:
 		return
 	_wear_muffs = true
-	for r in [role, "pelaaja"]:
+	for r in [_pelihahmo(), "pelaaja"]:
 		if _earmuffs.has(r) and is_instance_valid(_earmuffs[r]):
 			_earmuffs[r].visible = _wear_muffs
 
@@ -3519,7 +3520,7 @@ func vaikea() -> bool:
 
 
 func _roolit() -> Array:
-	return ["johtaja", "suuntaaja", "laskija"] if koord() else ["johtaja", "suuntaaja"]  # koord: laskija korjaa tulen
+	return ["johtaja", "suuntaaja", "apusuuntaaja", "laskija"] if koord() else ["johtaja", "suuntaaja", "apusuuntaaja"]  # koord: laskija korjaa tulen
 
 
 func valitse_taso(v: String) -> void:
@@ -3547,6 +3548,9 @@ func choose(r: String) -> void:
 	laskija = r == "laskija"
 	if laskija:
 		r = "johtaja"  # laskija on johtajan paikalla; komennot tulevat tasolta
+	apu = r == "apusuuntaaja"
+	if apu:
+		r = "suuntaaja"
 	role = r
 	_sel = 0
 	_tm.arvo_muodot()
@@ -3555,15 +3559,15 @@ func choose(r: String) -> void:
 		_people.erase("pelaaja")
 		_earmuffs.erase("pelaaja")
 	_note_t = 0.0
-	_spawn(r)  # pelaajan hahmo maastopuvussa NPC:n paikalle
+	_spawn(_pelihahmo())  # pelaajan hahmo maastopuvussa NPC:n paikalle
 	_give_binoculars()
 	phase = "pystytys"
 	_asema = Asemaanajo.new()
 	add_child(_asema)
 	if itse_asemaan:
-		_asema.tehtava = Asematehtava.new(self, "laskija" if laskija else r)
+		_asema.tehtava = Asematehtava.new(self, _oma())
 	_asema.aloita(self)
-	_say("valvoja", "Heitinryhmä, asemaan! %s: %s." % [_role_name("laskija" if laskija else r), "sää lasket, älä arvaa" if laskija else
+	_say("valvoja", "Heitinryhmä, asemaan! %s: %s." % [_role_name(_oma()), "sää lasket, älä arvaa" if laskija else "sää tasaat, silmä kuplaan" if apu else
 		("sää johdat, muut tottelee" if r == "johtaja" else "sää suuntaat, älä nuku")], 4.0)
 	_set_cam("wide")
 
@@ -3577,7 +3581,7 @@ func _pystytys_valmis() -> void:
 
 
 func _role_name(r: String) -> String:
-	return {"johtaja": "Heittimenjohtaja", "suuntaaja": "Suuntaaja", "laskija": "Laskija"}.get(r, r)
+	return {"johtaja": "Heittimenjohtaja", "suuntaaja": "Suuntaaja", "apusuuntaaja": "Apusuuntaaja", "laskija": "Laskija"}.get(r, r)
 
 
 func _start_target() -> void:
@@ -4716,6 +4720,8 @@ func _step_world(delta: float) -> void:
 		if auto and not manual_dial:
 			dial_s = ordered_s
 			dial_e = ordered_e
+		if phase in ["kasky", "suuntaus"]:
+			_miehiston_pari(delta)
 		sight_e = dial_e  # korotuskupla on keskellä, kun putki on suuntaimeen asetetulla korolla
 		if phase == "suuntaus" and auto:
 			tilt *= exp(-2.0 * delta)  # heitin asettuu itsekseen (puoliintuu alle 0,4 s): kuplista ei tehdä numeroa
@@ -5014,7 +5020,7 @@ func repeat() -> void:
 		phase = "suuntaus"
 		_lay_clock = 0.0
 		_pieni_suuntaus = absf(ordered_s - tube_s) <= JALKA_VARA
-		_lay_step = 0
+		_lay_step = 2 if apu else 0
 		_tasaus_kierros = 0
 		_tilt_k = rng.randf_range(0.06, 0.14) * (1.0 if rng.randf() < 0.5 else -1.0)
 		_lay_pen = maxf(0.0, _lay_pen)
@@ -5030,28 +5036,57 @@ func repeat() -> void:
 
 
 func _step_text() -> String:
+	if apu:
+		return "Tuo kumpikin kupla keskelle: korkokampi ↑↓, sivukampi ←→ (Shift nopea). Suuntaaja hoitaa sivun, koron ja tähtäyksen. %s = kuplat keskellä." % Settings.action_key("interact")
 	match _lay_step:
 		0:
-			return "1/3 Rummut: aseta suuntaimeen sivu %s (←→) ja koro %d (↑↓). Shift nopea. %s = valmis." % [suunta_text(ordered_s), int(ordered_e), Settings.action_key("interact")]
+			return "1/2 Rummut: aseta suuntaimeen sivu %s (←→) ja koro %d (↑↓). Shift nopea. %s = valmis." % [suunta_text(ordered_s), int(ordered_e), Settings.action_key("interact")]
 		1 when not koord():  # suorasuuntaus
-			return "2/3 Suuntaa: käännä putkea ←→, kunnes risti on korostetussa tähtäyspisteessä (%s). Shift nopea. %s = valmis." % [String(MAAMERKIT[target_i][0]).to_lower(), Settings.action_key("interact")]
+			return "2/2 Suuntaa: käännä suuntakampea ←→, kunnes risti on korostetussa tähtäyspisteessä (%s). Shift nopea. %s = valmis." % [String(MAAMERKIT[target_i][0]).to_lower(), Settings.action_key("interact")]
 		1:
-			return "2/3 Suuntaa: käännä putkea ←→, kunnes risti ja apukeppi ovat yhtä kaukana laatan keskustasta. Shift nopea. %s = valmis." % Settings.action_key("interact")
-	return "3/3 Kuplat (oikeasti apusuuntaajan työ): tuo kupla keskelle (↑↓ koro, ←→ sivu, Shift nopea). %s = VALMIS." % Settings.action_key("interact")
+			return "2/2 Suuntaa: käännä suuntakampea ←→, kunnes risti ja apukeppi ovat yhtä kaukana laatan keskustasta. Shift nopea. %s = valmis." % Settings.action_key("interact")
+	return "Apusuuntaaja tasaa kuplat."
 
 
-## E suuntauksessa: seuraava vaihe, viimeinen on VALMIS.
+## E suuntauksessa. Suuntaaja: rummut -> tähtäys -> apusuuntaaja tasaa. Apusuuntaaja: kuplat ovat keskellä.
 func lay_confirm() -> void:
 	if role != "suuntaaja" or phase != "suuntaus":
+		return
+	if apu:
+		if absf(dial_s - ordered_s) > 0.5 or absf(dial_e - ordered_e) > 0.5 or absf(tube_s - ordered_s) > 0.6:
+			_say("suuntaaja", "Oota, suuntaan vielä.", 2.0)
+			return
+		report_ready()
 		return
 	if _lay_step < 2:
 		_lay_step += 1
 		_narrate(_step_text(), 6.0)
 		Sfx.play("sot_naksu", -8.0, 0.9)
-		return
-	# Vaikealla tasaus kiertää heitintä myös sivussa (turn_screws), joten suuntaus tarkistetaan tasauksen jälkeen:
-	# jos se on heittänyt, palataan suuntaamaan. Suuntaa–tasaa toistuu, kunnes kumpikin on kohdallaan — enintään
-	# TASAUS_KIERROKSIA kertaa, minkä jälkeen johtaja tarkistaa arvot (report_ready) eikä suuntaaja jää kehään.
+
+
+## Tietokoneen ohjaama pari tekee oman osansa: apusuuntaajalle suuntaaja kääntää rummut ja suuntakammen, suuntaajalle
+## apusuuntaaja tasaa kuplat tähtäyksen jälkeen.
+func _miehiston_pari(delta: float) -> void:
+	if apu:
+		if phase == "suuntaus" or _dial_s_on:
+			dial_s = move_toward(dial_s, ordered_s, 150.0 * delta)
+		if phase == "suuntaus" or _dial_e_on:
+			dial_e = move_toward(dial_e, ordered_e, 150.0 * delta)
+		if phase == "suuntaus" and absf(tube_s - ordered_s) > 0.01:
+			turn_screws(move_toward(tube_s, ordered_s, 80.0 * delta) - tube_s, 0.0, 0.0)
+	elif phase == "suuntaus" and _lay_step == 2:
+		var de := move_toward(tube_e, sight_e, 100.0 * delta) - tube_e
+		var dt := move_toward(tilt, 0.0, 6.0 * delta) - tilt
+		if absf(de) > 0.001 or absf(dt) > 0.001:
+			turn_screws(0.0, de, dt)
+		else:
+			_tasaus_valmis()
+
+
+## Vaikealla tasaus kiertää heitintä myös sivussa (turn_screws), joten suuntaus tarkistetaan tasauksen jälkeen: jos se
+## on heittänyt, palataan suuntaamaan. Suuntaa–tasaa toistuu, kunnes kumpikin on kohdallaan — enintään TASAUS_KIERROKSIA
+## kertaa, minkä jälkeen johtaja tarkistaa arvot (report_ready) eikä suuntaaja jää kehään.
+func _tasaus_valmis() -> void:
 	if vaikea() and _tasaus_kierros < TASAUS_KIERROKSIA and (sight_picture().acc <= 95.0 or absf(tube_e - ordered_e) > 2.0):
 		_tasaus_kierros += 1
 		_lay_step = 1
@@ -5118,7 +5153,7 @@ func report_ready() -> void:
 		bad.append("kupla ei ole keskellä")
 	if not bad.is_empty():
 		_lay_pen += 10.0
-		_lay_step = 0
+		_lay_step = 2 if apu else 0
 		_tasaus_kierros = 0
 		_tilt_k = rng.randf_range(0.06, 0.14) * (1.0 if rng.randf() < 0.5 else -1.0)
 		_say("johtaja", "Ei täsmää: %s. Suunnataan kokonaan uudestaan, ei ammuta!" % ", ".join(bad), 7.0)
@@ -6959,13 +6994,20 @@ var _mitali := ""  # "laskenta", "johtaminen" tai "suuntaus", kun mitali on anne
 
 ## Pelaajan oma hahmo: laskijana pelaaja antaa komennot johtajan vaiheissa (role), mutta hahmo on laskija.
 func _oma() -> String:
-	return "laskija" if laskija else role
+	return "laskija" if laskija else _pelihahmo()
+
+
+## Hahmo, jolle pelaajan ulkoasu annetaan (laskijalla johtajan paikka, ks. choose).
+func _pelihahmo() -> String:
+	return "apusuuntaaja" if apu else role
 
 
 ## Rivin järjestys vasemmalta oikealle: pelaaja oikeaan reunaan, jotta vänrikki päätyy loppuruodussa hänen eteensä.
 func _ruotu_order() -> Array:
 	if laskija:
 		return ["ammusmies", "lataaja", "apusuuntaaja", "suuntaaja", "johtaja", "laskija"]
+	if apu:
+		return ["laskija", "ammusmies", "lataaja", "johtaja", "suuntaaja", "apusuuntaaja"]
 	var other := "johtaja" if role == "suuntaaja" else "suuntaaja"
 	return ["laskija", "ammusmies", "lataaja", "apusuuntaaja", other, role]
 
@@ -7130,7 +7172,8 @@ func _valvoja_pelaajan_eteen(gap := 1.9) -> void:
 func _mitali_seremonia(id: int) -> void:
 	_mitali = {"laskija": "laskenta", "johtaja": "johtaminen"}.get(_oma(), "suuntaus")
 	_say("valvoja", "Reserviläinen! Kertausharjoitus %s. Mitali %s." % [grade().to_lower(),
-		{"laskija": "ampuma-arvojen laskemisesta", "johtaja": "heittimen johtamisesta"}.get(_oma(), "heittimen suuntaamisesta")], 6.0)
+		{"laskija": "ampuma-arvojen laskemisesta", "johtaja": "heittimen johtamisesta",
+		"apusuuntaaja": "heittimen tasaamisesta"}.get(_oma(), "heittimen suuntaamisesta")], 6.0)
 	_after(1.8, func() -> void:
 		if id != _ruotu_id:
 			return
@@ -7792,9 +7835,10 @@ func _update_hint() -> void:
 				else:
 					t = _takaisin_ohje() if kirja_auki() else "%s %s   %s" % [Settings.cap("jump"), "TJ" if koord() else "kiikari", quit]
 			else:
-				t = quit if _pending.is_empty() else "%s toista komento   %s" % [Settings.cap("interact"), quit]
+				t = quit if apu or _pending.is_empty() else "%s toista komento   %s" % [Settings.cap("interact"), quit]
 		"suuntaus":
-			t = ["←→ sivu  ↑↓ koro   %s nopea   %s seuraava   %s", "←→ käännä putkea   %s nopea   %s seuraava   %s", "kupla keskelle: ↑↓ koro  ←→ sivu   %s nopea   %s VALMIS   %s"][_lay_step] % [
+			t = "↑↓ korkokampi  ←→ sivukampi   %s nopea   %s VALMIS   %s" if apu else ["←→ sivu  ↑↓ koro   %s nopea   %s seuraava   %s", "←→ suuntakampi   %s nopea   %s valmis   %s", "apusuuntaaja tasaa   %s nopea   %s odota   %s"][_lay_step]
+			t = t % [
 				Settings.cap("sprint"), Settings.cap("interact"), _takaisin_ohje() + quit]
 		"cutscene", "ruotu", "loppuruotu":
 			t = "%s / Esc ohita" % Settings.cap("interact")
@@ -8101,7 +8145,7 @@ func _draw_tasot(s: Vector2, k: float) -> void:
 	_draw_kortit(s, k, ["Tutustuminen", "Vaikea", "Asemaanmeno"],
 		["Harjoituksen kulku opastettuna: pöytäkirjassa korjaukset metreinä, iskemät näytetään sarjan jälkeen ja suuntauksesta näkyy tarkkuus.",
 		"Kuten oikeasti: ei metrisiä korjauksia eikä tarkkuuslukemaa, iskemät vain kiikarista, suuntaus ja tasaus toistetaan.",
-		"Vaikea taso, ja asemaanajossa teet itse oman roolisi osan: suuntakehä ja seiväs, tuki ja suuntain tai tason valmistelu."])
+		"Vaikea taso, ja asemaanajossa teet itse oman roolisi osan: seiväs, tuki ja suuntain, vastin tai tason valmistelu."])
 
 
 func _draw_menetelmat(s: Vector2, k: float) -> void:
@@ -8114,7 +8158,8 @@ func _draw_menetelmat(s: Vector2, k: float) -> void:
 func _draw_roles(s: Vector2, k: float) -> void:
 	var kuvaus := {"johtaja": "Laskijan arvot pöytäkirjaan, komento ryhmälle ja merkit HUOMIO, TULTA ajallaan." if koord() else
 			"Tulikomennot pöytäkirjasta, havainnot kiikarilla, haarukointi ja merkit HUOMIO, TULTA.",
-		"suuntaaja": "Suunta- ja korotusruuvi, kuplat keskelle ja VALMIS ajallaan.",
+		"suuntaaja": "Suuntaimen sivu ja koro, suuntakammella tähtäys ja VALMIS ajallaan.",
+		"apusuuntaaja": "Korko- ja sivukammella kuplat keskelle. Asemaan: vastin ja tuen vastaanotto.",
 		"laskija": "Tähystyksen koordinaatit tasolle, mittari neulaan ja ampuma-arvot mittarilta."}
 	for i in _roolit().size():
 		var r: String = _roolit()[i]
@@ -8910,11 +8955,11 @@ func _draw_sight(s: Vector2, k: float) -> void:
 	var c := s * 0.5
 	var pic := sight_picture()
 	_draw_kollimaattori(s, k, pic)
-	var act_s := (phase == "suuntaus" and _lay_step == 0) or (phase == "kasky" and _dial_s_on)
-	var act_e := (phase == "suuntaus" and _lay_step == 0) or (phase == "kasky" and _dial_e_on)
+	var act_s := not apu and ((phase == "suuntaus" and _lay_step == 0) or (phase == "kasky" and _dial_s_on))
+	var act_e := not apu and ((phase == "suuntaus" and _lay_step == 0) or (phase == "kasky" and _dial_e_on))
 	var ala := _suuntaimen_ala(s)
 	_suuntain3d.paivita(Vector2i(ala.size), dial_s, dial_e, ordered_s, ordered_e, -(tube_e - sight_e) / 12.0, tilt / 8.0,
-		[act_s, act_e])
+		[act_s, act_e], apu, [_crank_a.x, _crank_a.y, tilt * 1.5], phase == "suuntaus" and (apu or _lay_step == 1))
 	_view.draw_texture_rect(_suuntain3d.get_texture(), ala, false)
 	_draw_suuntaajan_tiedot(s, k, font, c, pic)
 
@@ -8932,7 +8977,7 @@ func _tahtaimen_sade(s: Vector2) -> float:
 func _suuntaimen_ala(s: Vector2) -> Rect2:
 	if kosketus:
 		return Rect2(s.x * 0.52, s.y * 0.04, s.x * 0.44, s.y * 0.55)
-	return Rect2(s.x * 0.54, s.y * 0.1, s.x * 0.45, s.y * 0.76)
+	return Rect2(s.x * 0.54, s.y * 0.1, s.x * 0.45, s.y * 0.73)
 
 
 func _draw_kollimaattori(s: Vector2, k: float, pic: Dictionary) -> void:
@@ -9139,7 +9184,7 @@ func _draw_result(s: Vector2, k: float) -> void:
 	r.size.y = (132 + 28 * _results.size() + (22 * suuntaukset.size() + 6 if role == "suuntaaja" else 0) + 23 * palkinto.size()
 		+ 24 + 23 * (cl.size() + 1) + 8) * k
 	MG.kentta(_view, r, k)
-	_view.draw_string(font, r.position + Vector2(0, 46 * k), "KERTAUSHARJOITUS: %s" % _role_name("laskija" if laskija else role).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(26 * k), Color(1.0, 0.88, 0.5))
+	_view.draw_string(font, r.position + Vector2(0, 46 * k), "KERTAUSHARJOITUS: %s" % _role_name(_oma()).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(26 * k), Color(1.0, 0.88, 0.5))
 	_view.draw_string(font, r.position + Vector2(0, 90 * k), "Arvosana: %s  (%d / 100)" % [grade(), int(score())], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(30 * k),
 		Color(0.6, 1.0, 0.55) if grade() in ["Kiitettävä", "Hyvä", "Tyydyttävä"] else Color(1.0, 0.6, 0.5))
 	var y := r.position.y + 132 * k

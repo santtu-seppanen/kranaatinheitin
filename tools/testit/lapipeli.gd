@@ -1,6 +1,6 @@
 extends Node
 ## Läpipeli: ajaa harjoituksen alusta tulosruutuun asti ja tarkistaa, ettei matkalla tule virheitä eikä peli
-## jumitu. Ajo: `godot ./ -- --lapipeli=johtaja` tai `--lapipeli=suuntaaja` (main.gd lisää tämän solmun).
+## jumitu. Ajo: `godot ./ -- --lapipeli=johtaja` tai `--lapipeli=suuntaaja`/`apusuuntaaja` (main.gd lisää tämän solmun).
 ## `--lapipeli=laskija --korjaa`: laskija aloittaa TJ:n ilmoituksesta ja korjaa TJ:n käskyjen mukaan.
 ##
 ## Muunnelmat: `--kiikari` pitää kiikaria silmillä koko ajan, `--huti` ampuu aina ohi, `--katso` katsoo välinäytökset loppuun,
@@ -118,6 +118,7 @@ func _aja() -> void:
 					peli.call("skip_cutscene")
 			"suuntaus":
 				# Suuntaaja tekee työnsä tarkasti: rummut, putki ja kuplat käskyn mukaan, sitten vaiheen kuittaus.
+				await _tarkista_saatimet(peli)
 				for k: String in ["s", "e"]:
 					peli.set("dial_" + k, peli.get("ordered_" + k))
 					peli.set("tube_" + k, peli.get("ordered_" + k))
@@ -156,6 +157,28 @@ func _aja() -> void:
 	_lopeta()
 
 
+## Kummankin suuntaimen roolin näppäimet liikuttavat vain omia säätimiä (kerran harjoituksessa).
+var _saatimet_tehty := false
+
+
+func _tarkista_saatimet(peli: Node) -> void:
+	if _saatimet_tehty or not rooli in ["suuntaaja", "apusuuntaaja"]:
+		return
+	_saatimet_tehty = true
+	var apu := rooli == "apusuuntaaja"
+	if not apu:
+		peli.call("lay_confirm")  # tähtäysvaiheeseen
+	var koro := float(peli.get("tube_e"))
+	var sivu := float(peli.get("tube_s"))
+	await _paina("forward")
+	if (float(peli.get("tube_e")) != koro) != apu:
+		_vika("korkokampi väärällä roolilla")
+	await _paina("right")
+	if not apu and float(peli.get("tube_s")) == sivu:
+		_vika("suuntakampi ei käänny")
+	print("TESTI säätimet: %s" % rooli)
+
+
 ## Asemaanmenon oma vaihe: Enter liian aikaisin ei kelpaa, oikea suoritus kelpaa (oikealla näppäinpainalluksella).
 var _asema_tehty := {}
 
@@ -174,7 +197,8 @@ func _asemaanmeno(peli: Node) -> void:
 	await _kuva("asema_" + v)
 	var ohjaus: Array = {"keha": ["right", "keha"], "seivas": ["right", "seivas"], "tuki": ["forward", "paikka"],
 		"suuntain": ["right", "sivu"], "kiinnitys": ["forward", "paikka"], "ruudut": ["forward", "ruutu_i"],
-		"paikka": ["right", "piste"], "perus": ["right", "viiva"]}[v]
+		"paikka": ["right", "piste"], "perus": ["right", "viiva"], "vastin": ["forward", "paikka"],
+		"vastaanotto": ["forward", "paikka"]}[v]
 	var ennen: Variant = t.get(ohjaus[1])
 	await _paina(ohjaus[0])
 	if t.get(ohjaus[1]) == ennen:
@@ -189,7 +213,7 @@ func _asemaanmeno(peli: Node) -> void:
 
 ## Johtajan tulikomento: komento vihkosta oikeilla luvuilla, sitten Enter, kunnes tuli on annettu.
 func _komenna(peli: Node) -> void:
-	if rooli == "suuntaaja":
+	if rooli in ["suuntaaja", "apusuuntaaja"]:
 		peli.call("repeat")
 		return
 	if rooli == "laskija":  # oikeilla Enter-painalluksilla kuten pelaaja: (ympyrä ->) neula -> mittari -> komento

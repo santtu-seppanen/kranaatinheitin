@@ -3,6 +3,7 @@ extends RefCounted
 ## kuten asemaanajo.gd:ssä. Aikajana pysähtyy porttiin (portti), kunnes pelaajan vaihe on tehty.
 ##   johtaja:   käsisuuntakehä perussuuntaan, sitten kiinnityspisteseiväs hiusristikkoon
 ##   suuntaaja: tuki apusuuntaajalle, suuntain peruslukemiin, suuntain heittimeen
+##   apusuuntaaja: vastin panostajan osoittamaan kohtaan, tuki vastaan suuntaajalta
 ##   laskija:   tason ruutunumerot, heittimen paikka, perussuunta
 ## Väärää suoritusta ei hyväksytä: vaihe jää päälle ja kertoo, mikä on pielessä. Mitään lukemaa ei lasketa puolesta.
 
@@ -17,7 +18,10 @@ const KIINNITYS := "kiinnitys"
 const RUUDUT := "ruudut"
 const PAIKKA := "paikka"
 const PERUS := "perus"
-const VAIHEET := {"johtaja": [KEHA, SEIVAS], "suuntaaja": [TUKI, SUUNTAIN, KIINNITYS], "laskija": [RUUDUT, PAIKKA, PERUS]}
+const VASTIN := "vastin"
+const VASTAANOTTO := "vastaanotto"
+const VAIHEET := {"johtaja": [KEHA, SEIVAS], "suuntaaja": [TUKI, SUUNTAIN, KIINNITYS], "apusuuntaaja": [VASTIN, VASTAANOTTO],
+	"laskija": [RUUDUT, PAIKKA, PERUS]}
 
 const KEHA_TARKKUUS := 10.0  # piirua
 const SEIVAS_TARKKUUS := 3.0  # piirua
@@ -32,7 +36,7 @@ var virhe := ""  # viimeisimmän hylätyn suorituksen syy
 var _i := 0
 var _t := 0.0  # asemaanajon aika
 
-var paikka := Vector3(-0.6, 0, 7.0)  # suuntaaja: pelaajan hahmon paikka
+var paikka := Vector3(-0.6, 0, 7.0)  # suuntaaja ja apusuuntaaja: pelaajan hahmon paikka
 var vauhti := Vector3.ZERO
 var keha := 0.0  # suuntakehän lukema (piirua kartalla)
 var seivas := 0.0  # seipään sivupoikkeama suunnasta (piirua, + oikealle)
@@ -49,6 +53,8 @@ var _ruutu := Rect2()  # piirretty karttaruutu (hiiri)
 func _init(game: Node, r: String) -> void:
 	peli = game
 	rooli = r
+	if rooli == "apusuuntaaja":
+		paikka = peli.Asemaanajo.REITIT[rooli][0][1][0]
 	var rng: RandomNumberGenerator = peli.rng
 	keha = peli.PERUSSUUNTA + (1.0 if rng.randf() < 0.5 else -1.0) * snappedf(rng.randf_range(250.0, 600.0), 10.0)
 	seivas = (1.0 if rng.randf() < 0.5 else -1.0) * roundf(rng.randf_range(40.0, 80.0))
@@ -76,6 +82,10 @@ func portti() -> float:
 			return float(peli.Asemaanajo.SEIVASISKUT[0]) - 0.3  # seivästä ei isketä ennen kuin se on suunnassa
 		TUKI, SUUNTAIN:
 			return float(peli.Asemaanajo.OSAT.tuki[2]) - 0.1  # tuki on vielä suuntaajalla
+		VASTIN:
+			return float(peli.Asemaanajo.OSAT.vastin[2]) - 0.1  # vastin on vielä käsissä
+		VASTAANOTTO:
+			return float(peli.Asemaanajo.OSAT.tuki[2]) - 0.1
 	return INF
 
 
@@ -88,6 +98,10 @@ func odottaa() -> bool:
 			return _t >= float(peli.Asemaanajo.OSAT.tuki[1])
 		SUUNTAIN:
 			return true
+		VASTIN:
+			return _t >= float(peli.Asemaanajo.OSAT.vastin[1])
+		VASTAANOTTO:
+			return _t >= portti()
 		KIINNITYS:
 			return _t >= float(peli._asema.kesto())  # muut valmiina: putki on kiinni
 		"":
@@ -96,17 +110,21 @@ func odottaa() -> bool:
 
 
 func ohjaa_hahmoa(r: String) -> bool:
-	return rooli == "suuntaaja" and r == "suuntaaja" and _t >= float(peli.Asemaanajo.OSAT.tuki[1])
+	if r != rooli:
+		return false
+	if rooli == "apusuuntaaja":
+		return _t >= float(peli.Asemaanajo.OSAT.vastin[1])
+	return rooli == "suuntaaja" and _t >= float(peli.Asemaanajo.OSAT.tuki[1])
 
 
 func _kavelee() -> bool:
-	return vaihe() in [TUKI, KIINNITYS] and odottaa()
+	return vaihe() in [TUKI, KIINNITYS, VASTIN] and odottaa() or vaihe() == VASTAANOTTO  # suuntaajaa vastaan jo ennalta
 
 
 ## Näppäimet (peli._process kutsuu, kun ei olla automaattitilassa).
 func ohjaa(delta: float) -> void:
 	vauhti = Vector3.ZERO
-	if not odottaa():
+	if not odottaa() and not _kavelee():
 		return
 	var nopea := Input.is_action_pressed("sprint")
 	var lr := Input.get_axis("left", "right")
@@ -116,7 +134,7 @@ func ohjaa(delta: float) -> void:
 			keha = fposmod(keha + lr * (400.0 if nopea else 60.0) * delta, 6000.0)
 		SEIVAS:
 			seivas = clampf(seivas + lr * (60.0 if nopea else 8.0) * delta, -100.0, 100.0)
-		TUKI, KIINNITYS:
+		TUKI, KIINNITYS, VASTIN, VASTAANOTTO:
 			vauhti = Vector3(lr, 0, -yl).limit_length() * KAVELY * (1.8 if nopea else 1.0)
 			paikka += vauhti * delta
 			paikka = Vector3(clampf(paikka.x, -4.0, 4.0), 0, clampf(paikka.z, -3.0, 8.0))
@@ -182,6 +200,12 @@ func _syy() -> String:
 				return "Sivu ei ole peruslukemassa %s." % peli.suunta_text(peli.BASE_S)
 			if absf(koro - peli.PERUSKORO) >= 5.0:
 				return "Koro ei ole peruslukemassa %d." % int(peli.PERUSKORO)
+		VASTIN:
+			if paikka.distance_to(_vastimen_paikka()) > 0.6:
+				return "Vie vastin panostajan osoittamaan kohtaan."
+		VASTAANOTTO:
+			if paikka.distance_to((peli._people["suuntaaja"] as Node3D).position) > LUOVUTUS:
+				return "Mene suuntaajan luo ottamaan tuki vastaan."
 		KIINNITYS:
 			if paikka.distance_to(_kiinnityspaikka()) > 0.6:
 				return "Mene heittimen vasemmalle puolelle suuntaimen kiinnityskohtaan."
@@ -214,6 +238,10 @@ func ratkaise() -> void:
 			koro = peli.PERUSKORO
 		KIINNITYS:
 			paikka = _kiinnityspaikka()
+		VASTIN:
+			paikka = _vastimen_paikka()
+		VASTAANOTTO:
+			paikka = (peli._people["suuntaaja"] as Node3D).position + Vector3(0.6, 0, 0)
 		RUUDUT:
 			ruutu_i = _ruutu_oikea().x
 			ruutu_p = _ruutu_oikea().y
@@ -225,6 +253,11 @@ func ratkaise() -> void:
 
 func _apu() -> Vector3:
 	return (peli._people["apusuuntaaja"] as Node3D).position
+
+
+## Apusuuntaajan ensimmäisen reittiosuuden loppu: siihen vastin lasketaan.
+func _vastimen_paikka() -> Vector3:
+	return peli.Asemaanajo.REITIT["apusuuntaaja"][0][1][-1][1]
 
 
 func _kiinnityspaikka() -> Vector3:
@@ -263,7 +296,7 @@ func paivita(t: float) -> void:
 		peli._cam_eye = silma
 		peli._cam_look = silma + Vector3(-sin(katse), -0.75 / d, -cos(katse)) * d
 		peli._cam_fov = 9.0
-	elif rooli == "suuntaaja" and odottaa():
+	elif rooli == "suuntaaja" and odottaa() or rooli == "apusuuntaaja" and not valmis_kaikki() and ohjaa_hahmoa(rooli):
 		peli._cam_eye = paikka + Vector3(1.8, 2.8, 3.4)
 		peli._cam_look = paikka + Vector3(-0.2, 0.7, -0.8)
 		peli._cam_fov = 52.0
@@ -287,6 +320,10 @@ func ohje() -> String:
 			return "Numeroi tason ruutu. Heitin: %s. Lounaiskulman sadat metrit: ←→ kenttä, ↑↓ numero, Enter." % peli.koord_teksti(Vector2.ZERO)
 		PAIKKA:
 			return "Merkitse heittimen paikka %s (nuolet tai napautus, Shift nopea). Enter: merkitse." % peli.koord_teksti(Vector2.ZERO)
+		VASTIN:
+			return "Vie vastin panostajan osoittamaan kohtaan (nuolet, Shift juoksu). Enter: laske vastin."
+		VASTAANOTTO:
+			return "Ota tuki vastaan: mene suuntaajan luo (nuolet) ja paina Enter."
 		PERUS:
 			return "Piirrä perussuunta %s heittimeltä (←→ tai napautus, Shift nopea). Enter: piirrä." % peli.suunta_text(peli.PERUSSUUNTA)
 	return ""

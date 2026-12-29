@@ -13,9 +13,9 @@ const ASTEIKKO := Color(0.9, 0.9, 0.84)
 const KULTA := Color(1.0, 0.82, 0.25)
 const PUNAINEN := Color(0.85, 0.12, 0.08)
 const KUPLA_VARA := 0.24  # kuplan liike putkessa keskeltä reunaan
-const KATSE := Vector3(0.02, 0.18, 0.0)  # kameran katsepiste ja suunta siitä kameraan
+const KATSE := Vector3(0.02, 0.06, 0.0)  # kameran katsepiste ja suunta siitä kameraan
 const SUUNTA := Vector3(0.02, 0.16, 1.0)
-const ALA := Vector2(2.95, 3.0)  # näkyviin mahtuva leveys ja korkeus katsepisteen tasossa
+const ALA := Vector2(2.95, 3.25)  # näkyviin mahtuva leveys ja korkeus katsepisteen tasossa
 
 var _kamera: Camera3D
 var _rummut: Array[Node3D] = []  # [sivu, koro]
@@ -23,6 +23,10 @@ var _merkit: Array[Node3D] = []  # käskyn lukema rummussa
 var _sadat: Array[Label3D] = []
 var _lukemat: Array[Label3D] = []
 var _kuplat: Array[MeshInstance3D] = []  # [korokupla, sivukupla]
+var _kuplatekstit: Array[Label3D] = []
+var _rumputekstit: Array[Label3D] = []
+var _kammet: Array[Node3D] = []  # [suuntakampi (suuntaaja), korkokampi, sivukampi (apusuuntaaja)]
+var _kampitekstit: Array[Label3D] = []
 
 func _init() -> void:
 	own_world_3d = true
@@ -50,6 +54,9 @@ func _ready() -> void:
 	_rakenna_rumpu(true, Vector3(1.0, -0.22, 0.12))
 	_rakenna_kupla(true, Vector3(-0.92, -0.3, 0.42))
 	_rakenna_kupla(false, Vector3(-0.3, -0.62, 0.42))
+	_rakenna_kampi("SUUNTAKAMPI ←→", Vector3(-0.8, -1.16, 0.3))
+	_rakenna_kampi("KORKOKAMPI ↑↓", Vector3(-0.9, -1.16, 0.3))
+	_rakenna_kampi("SIVUKAMPI ←→", Vector3(0.22, -1.16, 0.3))
 
 
 ## Liikkumattomat osat yhdeksi verkoksi.
@@ -116,7 +123,7 @@ func _rakenna_rumpu(koro: bool, paikka: Vector3) -> void:
 	B.mesh(kiinteä, B.boxm(Vector3(0.2, 0.16, 0.02)), ikkuna - Vector3(0, 0, 0.015), ASTEIKKO)
 	_sadat.append(_teksti(kiinteä, "", ikkuna, 72, TUMMA, 0))
 	_lukemat.append(_teksti(kiinteä, "", alla, 80, ASTEIKKO))
-	_teksti(kiinteä, "KORO  ↑↓" if koro else "SIVU  ←→", alla + Vector3(0, -0.15, 0), 44, KULTA)
+	_rumputekstit.append(_teksti(kiinteä, "", alla + Vector3(0, -0.15, 0), 44, KULTA))
 
 
 func _rakenna_kupla(pysty: bool, paikka: Vector3) -> void:
@@ -132,7 +139,26 @@ func _rakenna_kupla(pysty: bool, paikka: Vector3) -> void:
 	var kupla := B.mesh(n, B.capsule(0.052, 0.2), Vector3(0, 0, 0.02), ASTEIKKO, Vector3(0, 0, 90))
 	kupla.scale.z = 0.4
 	_kuplat.append(kupla)
-	_teksti(self, "KOROKUPLA ↑↓" if pysty else "SIVUKUPLA ←→", paikka + (Vector3(0, 0.49, 0) if pysty else Vector3(0, -0.2, 0)), 32, ASTEIKKO)
+	_kuplatekstit.append(_teksti(self, "KOROKUPLA" if pysty else "SIVUKUPLA", paikka + (Vector3(0, 0.49, 0) if pysty else Vector3(0, -0.2, 0)), 32, ASTEIKKO))
+
+
+## Käsipyörä: kehä, puolat ja nuppi. Kääntyy z-akselin ympäri.
+func _rakenna_kampi(nimi: String, paikka: Vector3) -> void:
+	var n := Node3D.new()
+	n.position = paikka
+	add_child(n)
+	var pyora := Node3D.new()
+	n.add_child(pyora)
+	_kammet.append(n)
+	var keha := TorusMesh.new()
+	keha.inner_radius = 0.17
+	keha.outer_radius = 0.23
+	B.mesh(pyora, keha, Vector3.ZERO, RUNKO, Vector3(90, 0, 0))
+	for kulma: float in [0.0, 60.0, 120.0]:
+		B.mesh(pyora, B.boxm(Vector3(0.36, 0.035, 0.035)), Vector3.ZERO, TUMMA, Vector3(0, 0, kulma))
+	B.mesh(pyora, B.cyl(0.05, 0.05, 0.14, 12), Vector3(0.2, 0, 0.06), ASTEIKKO, Vector3(90, 0, 0))
+	B.merge(pyora)
+	_kampitekstit.append(_teksti(n, nimi, Vector3(0, -0.32, 0), 40, ASTEIKKO))
 
 
 func _teksti(vanhempi: Node, teksti: String, paikka: Vector3, koko: int, vari: Color, reunus := 8) -> Label3D:
@@ -148,9 +174,13 @@ func _teksti(vanhempi: Node, teksti: String, paikka: Vector3, koko: int, vari: C
 	return l
 
 
-## Rummut, käsky ja kuplat ajan tasalle ja yksi ruutu piirtoon. Kuplat -1..1 (0 = keskellä). aktiivinen = [sivu, koro]: käännettävän rummun lukema on kullanvärinen.
+## Rummut, käsky, kuplat ja kammet ajan tasalle ja yksi ruutu piirtoon. Kuplat -1..1 (0 = keskellä). aktiivinen =
+## [sivu, koro]: käännettävän rummun lukema on kullanvärinen. Näkymä on sama kummallekin, mutta nuolet ja kammet vain
+## pelaajan omissa säätimissä: suuntaajalla rummut ja suuntakampi, apusuuntaajalla korko- ja sivukampi. kammet =
+## [suunta, korko, sivu] (rad), kampi_vuorossa = pelaajan kampi on nyt käytössä.
 func paivita(koko: Vector2i, sivu: float, koro: float, kasky_sivu: float, kasky_koro: float,
-		korokupla: float, sivukupla: float, aktiivinen: Array) -> void:
+		korokupla: float, sivukupla: float, aktiivinen: Array,
+		apu: bool, kammet: Array, kampi_vuorossa: bool) -> void:
 	size = koko
 	var arvot := [sivu, koro]
 	var kaskyt := [kasky_sivu, kasky_koro]
@@ -168,6 +198,14 @@ func paivita(koko: Vector2i, sivu: float, koro: float, kasky_sivu: float, kasky_
 		_sadat[i].text = str(n / 100)
 		_lukemat[i].text = "%d-%02d" % [n / 100, n % 100] if i == 0 else str(n)
 		_lukemat[i].modulate = KULTA if aktiivinen[i] else ASTEIKKO
+	_rumputekstit[0].text = "SIVU" if apu else "SIVU  ←→"
+	_rumputekstit[1].text = "KORO" if apu else "KORO  ↑↓"
+	_kuplatekstit[0].text = "KOROKUPLA ↑↓" if apu else "KOROKUPLA"
+	_kuplatekstit[1].text = "SIVUKUPLA ←→" if apu else "SIVUKUPLA"
+	for i in 3:
+		_kammet[i].visible = apu == (i > 0)
+		(_kammet[i].get_child(0) as Node3D).rotation.z = -float(kammet[i])
+		_kampitekstit[i].modulate = KULTA if kampi_vuorossa else ASTEIKKO
 	var k := [korokupla, sivukupla]
 	for i in 2:
 		var x := clampf(k[i], -1.0, 1.0)
