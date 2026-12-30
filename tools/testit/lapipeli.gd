@@ -79,7 +79,7 @@ func _aja() -> void:
 			"taso":
 				peli.call("valitse_taso", "vaikea" if "--vaikea" in OS.get_cmdline_user_args() else "tutustuminen")
 			"menetelma":
-				peli.call("valitse_menetelma", "joukkue" if _lippu("joukkue") else "koord" if rooli == "laskija" or _lippu("sulku") or _lippu("sekoitus") or _lippu("koord") else "suora")
+				peli.call("valitse_menetelma", "koord" if rooli == "laskija" or _lippu("sulku") or _lippu("sekoitus") or _lippu("koord") else "suora")
 			"rooli":
 				peli.set("tulimuoto_pakotus", _muodot())
 				peli.get("_tm").botti = -1.0 if _lippu("ennakko") else 8.0 if _lippu("hidas") else 0.0
@@ -421,11 +421,11 @@ func _tarkista_analyysi(peli: Node) -> void:
 func _muodot() -> Array:
 	if _lippu("sulku"):
 		return ["sulku", "sulku", "sulku"]
-	if _lippu("hj"):  # heittimenjohtajan tulimuodot (--koord tai --joukkue)
-		return ["yhteislaukaus" if _lippu("joukkue") else "normaali", "isku", "tuloaika"]
+	if _lippu("hj"):  # heittimenjohtajan tulimuodot (--ennakko: myös tavallinen tehtävä)
+		return ["normaali" if _lippu("ennakko") else "yhteislaukaus", "isku", "tuloaika"]
 	if _lippu("sekoitus"):
 		return ["sulku", "isku", "normaali"]
-	if _lippu("joukkue"):  # molemmat: iskutehtävä ja tavallinen tehoammunta
+	if _lippu("iskut"):  # molemmat: iskutehtävä ja tavallinen tehoammunta
 		return ["isku", "normaali", "isku"]
 	return ["normaali", "normaali", "normaali"]
 
@@ -442,7 +442,7 @@ func _kaatuneet(peli: Node) -> int:
 	return n
 
 
-## Jokainen laukaus näkyy iskemänä maalissa: joukkueena kolmelta heitinryhmältä, muuten yhdeltä.
+## Jokainen laukaus näkyy iskemänä maalissa: koordinaattimenetelmässä kolmelta heitinryhmältä, muuten yhdeltä.
 func _tarkista_iskemat(peli: Node) -> void:
 	if rooli == "laskija":
 		for res: Dictionary in peli.get("_results"):
@@ -469,8 +469,8 @@ func _tarkista_iskemat(peli: Node) -> void:
 	var iskemia := 0
 	for e: Dictionary in peli.get("_series_log"):
 		iskemia += int(e.rounds)
-	var odotettu := laukauksia * (3 if _lippu("joukkue") else 1)
-	var putkia := 3 if _lippu("joukkue") else 1
+	var odotettu := laukauksia * (3 if peli.call("koord") else 1)
+	var putkia := 3 if peli.call("koord") else 1
 	var iskuja := (peli.get("_series_log") as Array).filter(func(e: Dictionary) -> bool: return e.isku and int(e.rounds) % putkia == 0).size()
 	var iskuja_pitaa := _muodot().count("isku")
 	if iskuja_pitaa > 0:

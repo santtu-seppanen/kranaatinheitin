@@ -39,7 +39,7 @@ func _aja() -> void:
 	peli.set("role", "johtaja")
 	peli.set("taso", "vaikea")
 	peli.set("tulimuoto_pakotus", ["normaali", "normaali", "normaali"])  # testi ei riipu arvonnasta
-	for menetelma: String in ["suora", "koord", "joukkue"]:
+	for menetelma: String in ["suora", "koord"]:
 		peli.set("menetelma", menetelma)
 		for ti in G.TARGETS.size():
 			peli.set("target_i", ti)
@@ -243,7 +243,7 @@ func _korjaukset(peli: Node) -> void:
 ## paikkojen verran sivussa ja TJ:n korjaus lasketaan keskipisteestä. Aseman kuvakulmissa ryhmien paikat eivät näy.
 func _joukkue(peli: Node) -> void:
 	var m: Dictionary = G.TARGETS[0]
-	peli.set("menetelma", "joukkue")
+	peli.set("menetelma", "koord")
 	peli.set("target_i", 0)
 	peli.call("_start_target")
 	peli.set("_tuuli", Vector3.ZERO)

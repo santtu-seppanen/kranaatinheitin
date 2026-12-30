@@ -392,9 +392,9 @@ func _laskijan_komento(neula: Vector2) -> void:
 	peli._taso_enter()
 
 
-## Isku joukkueena: 3 putkea, 9 kranaattia kustakin.
+## Isku: 3 putkea, 9 kranaattia kustakin.
 func _k_isku() -> void:
-	await aloita("laskija", "joukkue", "isku")
+	await aloita("laskija", "koord", "isku")
 	await asemaan_heti()
 	peli._hit = true  # haarukointi on tehty: seuraava komento on isku
 	aja_kamera("ryhmittyy", maalista(13, 6, 2.0), maali_w(1.0), 44, maalista(12, 2, 1.9), maali_w(1.0), 42, 5.0)
@@ -423,9 +423,9 @@ func _k_isku() -> void:
 	await odota(3.0)
 
 
-## Sulku joukkueena: vihollinen juoksee kohti, tuli johdetaan sen eteen.
+## Sulku: vihollinen juoksee kohti, tuli johdetaan sen eteen.
 func _k_sulku() -> void:
-	await aloita("laskija", "joukkue", "sulku")
+	await aloita("laskija", "koord", "sulku")
 	await asemaan_heti()
 	peli.advance()
 	var ryhma := func(edessa: float, sivu: float, ylos: float) -> Vector3:

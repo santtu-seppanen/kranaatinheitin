@@ -605,48 +605,15 @@ static func de_for(dr: float, p := 1, e := 500.0) -> float:
 	return e_for(range_of(e, p) - dr, p) - e
 
 
-# --- Luvut sanoiksi ja suunnan merkintä ------------------------------------------------------------------------
+# --- Suunnan ja koron merkintä ------------------------------------------------------------------------
 # Sivuttaissuunta kirjoitetaan kahtena lukuna väliviivalla "31-50" (= 3150 piirua: satojen osa 31 ja loppuosa 50) ja
 # sanotaan "kolmekymmentäyksi-viisi-nolla" (satojen osa lukuna, loppuosa numero kerrallaan). Väliviiva on osa merkintää:
 # "3150" ilman väliviivaa ei kelpaa (parse_suunta). Koro on yksi kokonaisluku ja sanotaan kokonaan ("viisisataakymmenen").
-
-const _ONES := ["nolla", "yksi", "kaksi", "kolme", "neljä", "viisi", "kuusi", "seitsemän", "kahdeksan", "yhdeksän"]
-
-
-## Kokonaisluku 0–9999 suomeksi yhdeksi sanaksi (1050 = "tuhatviisikymmentä", 450 = "neljäsataaviisikymmentä").
-static func num_words(n: int) -> String:
-	if n == 0:
-		return "nolla"
-	var out := ""
-	var th := n / 1000
-	if th > 0:
-		out += "tuhat" if th == 1 else _ONES[th] + "tuhatta"
-	var h := (n / 100) % 10
-	if h > 0:
-		out += "sata" if h == 1 else _ONES[h] + "sataa"
-	var t := n % 100
-	if t >= 20:
-		out += _ONES[t / 10] + "kymmentä" + (_ONES[t % 10] if t % 10 > 0 else "")
-	elif t >= 11:
-		out += _ONES[t - 10] + "toista"
-	elif t == 10:
-		out += "kymmenen"
-	elif t > 0:
-		out += _ONES[t]
-	return out
-
 
 ## Suunta piiruina -> "31-50" (satojen osa ja kaksinumeroinen loppuosa väliviivalla).
 static func suunta_text(s: float) -> String:
 	var v := int(roundf(s))
 	return "%d-%02d" % [v / 100, v % 100]
-
-
-## Suunta sanoina: "kolmekymmentäyksi-viisi-nolla" (31-50), "kaksitoista-kaksi-nolla" (12-20).
-static func suunta_words(s: float) -> String:
-	var v := int(roundf(s))
-	var b := v % 100
-	return "%s-%s-%s" % [num_words(v / 100), _ONES[b / 10], _ONES[b % 10]]
 
 
 ## "31-50" -> 3150; ilman väliviivaa, väärä loppuosa (ei kaksi numeroa) tai satojen osa yli 59 -> -1 (ei kelpaa).
@@ -658,10 +625,6 @@ static func parse_suunta(t: String) -> int:
 	if a < 0 or a > 59:
 		return -1
 	return a * 100 + parts[1].to_int()
-
-
-static func koro_words(e: float) -> String:
-	return num_words(int(roundf(e)))
 
 
 static func _dir(s: float) -> Vector3:
@@ -3297,19 +3260,22 @@ func _diag(teksti: String) -> void:
 
 
 ## Vain heittimenjohtajan komento-osat (tulikomentoja, panos, perussuunta, sivu, koro, komento) ja jokaisen kranaatin
-## LATAA, HUOMIO ja TULTA, harjoituksen johtajan käsky asemaan sekä pelaajalle tulevat ilmoitukset (_ilmoita_aaneen)
+## LATAA, HUOMIO ja TULTA, harjoituksen johtajan käskyt asemaan ja kuulon suojaamisesta sekä pelaajalle tulevat ilmoitukset (_ilmoita_aaneen)
 ## kuuluvat ääneen (komennot.gd); muut repliikit ovat vain puhekuplia.
 const PUHEVAIHEET := ["havainto_info", "kasky", "suuntaus", "ammunta", "havainto"]
 
 
 func _speak(r: String, text: String) -> void:
-	if text == Komennot.ASEMAAN:
-		if not auto:
-			Sfx.sano([Komennot.ASEMAAN_AANI])
+	if text in [Komennot.ASEMAAN, Komennot.SUOJATKAA]:
+		var aani := Komennot.osat_puhujalta([Komennot.avain(text)], "valvoja/")
+		if aani.is_empty():
+			_diag("PUHE puuttuu %s: %s" % [r, text])
+		elif not auto:
+			Sfx.sano(aani)
 		return
 	if r != "johtaja" or not (phase in PUHEVAIHEET) or not Komennot.komento_osa(text):
 		return
-	var osat := Komennot.osat(text, _koro_sanoista(text))
+	var osat := Komennot.osat(text)
 	if osat.is_empty():
 		_diag("PUHE puuttuu %s: %s" % [r, text])
 	elif not auto:
@@ -3324,26 +3290,13 @@ func _ilmoita_aaneen(osat: Array, teksti: String) -> void:
 		Sfx.sano(osat, true)
 
 
-## Tulenjohdon ilmoitus laskijalle: tehtävän alussa maalin koordinaatit, sen jälkeen korjaus.
+## Tulenjohdon tulikomento laskijalle, kun taso aukeaa: TULIKOMENTOJA, maalin koordinaatit tai korjaus (ei kumpaakaan,
+## jos arvot eivät muutu) ja ampumiskomento.
 func tj_puhuu() -> void:
-	if not laskija:
-		return
 	if not _on_korjaus:
-		_ilmoita_aaneen(Komennot.koordinaatti(koord_teksti(_tahystys)), koord_teksti(_tahystys))
-	else:
-		_ilmoita_aaneen(Komennot.korjaus(_korjaus) if _korjaus != Vector2.ZERO
-			else Komennot.vanhoilla(_tj_ampumiskomento(), "tulenjohto/"), korjaus_teksti())
-
-
-## Koro lukusanoista piiruiksi ("viisisataa!" -> 500), 0 = ei lukusana.
-static var _lukusanat := {}
-
-
-static func _koro_sanoista(text: String) -> int:
-	if _lukusanat.is_empty():
-		for n in range(int(E_MIN), int(E_MAX) + 1):
-			_lukusanat[num_words(n)] = n
-	return _lukusanat.get(text.trim_suffix("!").to_lower(), 0)
+		Sfx.play("sot_radio", -8.0)
+	_ilmoita_aaneen(Komennot.tulenjohto(Komennot.korjaus(_korjaus) if _on_korjaus else Komennot.koordinaatti(koord_teksti(_tahystys)),
+		ampumiskomento(val_n)), korjaus_teksti() if _on_korjaus else koord_teksti(_tahystys))
 
 
 func _exit_tree() -> void:
@@ -3572,21 +3525,17 @@ var _asema: Node  # asemaanajo pystytysvaiheessa (asemaanajo.gd)
 
 ## Menetelmä valitaan ennen roolia: suorasuuntaus (johtaja tähystää kiikarilla) tai koordinaattimenetelmä (tulenjohto
 ## ilmoittaa paikkansa ja maalin koordinaatit, laskija laskee ampuma-arvot tasolla; laskija on silloin valittavissa).
-## Joukkueena ("joukkue") on sama koordinaattimenetelmä, mutta laskijan arvoilla ampuu kolme heitinryhmää.
+## Koordinaattimenetelmässä laskijan arvoilla ampuu joukkue, kolme heitinryhmää.
 ## Koordinaattimenetelmässä tulimuoto (TULIMUODOT) arvotaan tulitehtävän alussa.
-var menetelma := "suora"  # "suora", "koord" tai "joukkue"
-const MENETELMAT := ["suora", "koord", "joukkue"]
+var menetelma := "suora"  # "suora" tai "koord"
+const MENETELMAT := ["suora", "koord"]
 var _sulku := Sulku.new(self)
 var _tm := Tulimuodot.new(self)  # heittimenjohtajan merkit ja tulimuodot (pelaaja johtajana)
 
 
-## Tulenjohto ja laskija käytössä (yhdellä heittimellä tai joukkueena).
+## Koordinaattimenetelmä: tulenjohto, laskija ja kolme heitinryhmää käytössä.
 func koord() -> bool:
-	return menetelma in ["koord", "joukkue"]
-
-
-func joukkue() -> bool:
-	return menetelma == "joukkue"
+	return menetelma == "koord"
 
 
 ## Sulkuammunta: maali juoksee kohti heitintä ja TJ korjaa tulta ennakolla (sulku.gd).
@@ -3693,6 +3642,9 @@ func _role_name(r: String) -> String:
 	return {"johtaja": "Heittimenjohtaja", "suuntaaja": "Suuntaaja", "apusuuntaaja": "Apusuuntaaja", "laskija": "Laskija"}.get(r, r)
 
 
+const TASO_AUKEAA := 4.0  # s tulitehtävän kuvauksesta tulenjohdon tulikomentoon (laskija)
+
+
 func _start_target() -> void:
 	var t: Dictionary = TARGETS[target_i]
 	if _asema != null and _asema.kaynnissa():
@@ -3779,7 +3731,7 @@ func _start_target() -> void:
 		val_p = 0
 		val_e = PERUSKORO
 	if not _wear_muffs:  # ensimmäinen maali: vänrikki komentaa suojaimet päähän koko ryhmälle
-		_say("valvoja", "Kovapanosammunta alkaa, suojatkaa kuulonne!", 4.0)
+		_say("valvoja", Komennot.SUOJATKAA, 4.0)
 		muffs_on()
 	if not koord():
 		_narrate("Maali %d/3: %s. Heitin suunnataan sinne peruslukemilla: sivu %s, koro %d." % [
@@ -3803,6 +3755,11 @@ func _start_target() -> void:
 		val_e = PERUSKORO
 		_narrate("Maali %d/3: %s. JOUKKUEENJOHTAJA: %s" % [target_i + 1, t.desc, _tm.kasky()], 99.0)
 	_set_cam("wide")
+	if laskija:  # taso aukeaa itsestään, kun tulenjohto aloittaa tulikomennon; Enter avaa sen heti
+		var tehtava := target_i
+		_after(TASO_AUKEAA, func() -> void:
+			if phase == "havainto_info" and target_i == tehtava:
+				_begin_command())
 
 
 func _begin_command() -> void:
@@ -3828,6 +3785,8 @@ func _begin_command() -> void:
 	val_n = _kaskyn_koko(int(TARGETS[target_i].teho))  # haarukointi kerran, maalissa teho (joukkueella isku)
 	if _tm.hj() and koord():
 		_tm.laskija_kaskee()
+	if laskija:
+		tj_puhuu()
 	# Vastin painuu laukauksissa: apukeppi ja laatta näkyvät kollimaattorista eri välein joka suuntauksessa.
 	var q := force_q if force_q != 0.0 else rng.randf_range(12.0, 20.0) * (1.0 if rng.randf() < 0.5 else -1.0)
 	_place_keppi(q)
@@ -4002,7 +3961,7 @@ func anna_komento() -> void:
 		osat = ["varoitus", _lataus_id(val_n)]
 	if not _tm.arvot.is_empty() and (val_p != int(_tm.arvot.p) or val_ps != int(_tm.arvot.ps) or absf(val_s - _tm.arvot.s) > 0.5 or absf(val_e - _tm.arvot.e) > 0.5):
 		_order_err += 1  # kirjattu eri arvo kuin laskija ilmoitti
-	_kirja.append({"p": val_p, "ps": val_ps, "s": val_s, "e": val_e, "n": val_n, "kul": _iskun_koko() if val_n == ISKU else val_n, "la": _tm.lataa() and _tm.muoto != "tuloaika"})
+	_kirja.append({"p": val_p, "ps": val_ps, "s": val_s, "e": val_e, "n": val_n, "kul": _iskun_koko() if val_n == ISKU else val_n, "la": _tm.sanotaan_lataa()})
 	if sulku():
 		_sulku.komento_annettu()
 	_annettu = true
@@ -4185,12 +4144,11 @@ func _ilmoita_tahystys() -> void:
 	_kohde = _tahystys
 	_tahystyssuunta = fposmod(snappedf(kartta_suunta(_tahystys - _tj), 10.0), 6000.0)
 	_ot_matka = snappedf((_tahystys - _tj).length(), 10.0)
-	if target_i > 0:  # ensimmäisessä tehtävässä radion kohina jäisi asemaanajon hännäksi
+	if target_i > 0 and not laskija:  # ensimmäisessä tehtävässä kohina jäisi asemaanajon hännäksi; laskijalle tj_puhuu
 		Sfx.play("sot_radio", -8.0)  # TJ ilmoittaa radiolla
 	_korjaus = Vector2.ZERO
 	_on_korjaus = false
 	_taso_vaihe = NEULA
-	tj_puhuu()
 
 
 ## Sarjan jälkeen TJ korjaa omasta suunnastaan: sivu piiruina katselinjasta (10 piirun tarkkuudella) ja pituus
@@ -4227,7 +4185,6 @@ func _tj_korjaa() -> void:
 	# sen kääntäminen oikeaan suuntaan kesti kohtuuttoman kauan.
 	_ympyra = snappedf(kartta_suunta(_vanha_neula - _tj), 100.0)
 	_taso_vaihe = YMPYRA
-	tj_puhuu()
 
 
 var _kortti_t := -1.0  # viimeisin kortin painallus: kaksoisnapautus ei valitse myös seuraavan ruudun korttia
@@ -4775,7 +4732,7 @@ static func ps_cmd(ps: int) -> String:
 
 
 static func koro_line(e: float) -> String:
-	return koro_words(e)
+	return "%d" % int(roundf(e))  # kuplassa numeroina; ääneen (_speak) lukusanana
 
 
 ## Johtajan komennon osa (valikko tai testi). Väärä järjestys = "Häh?" eikä laukausta. Lataus ennen panosta: lataaja kysyy
@@ -4851,7 +4808,7 @@ func _part_text(id: String) -> String:
 	for p in PARTS:
 		if p[0] == id and id in LATAUS_IDS and sulku():
 			return "ESTE, AMPUKAA!"
-		if p[0] == id and id in LATAUS_IDS and _tm.lataa() and _tm.muoto != "tuloaika":
+		if p[0] == id and id in LATAUS_IDS and _tm.sanotaan_lataa():
 			return String(p[1]).replace("AMPUKAA", "LATAA")
 		if p[0] == id:
 			return p[1]
@@ -5423,7 +5380,7 @@ func _try_fire() -> void:
 		_isku_alku = _shots
 		_set_cam("wide")
 		_narrate("ISKU: %d %s%s niin nopeasti kuin pystytään. %s ohittaa." % [_rounds, "kranaatti" if _rounds == 1 else "kranaattia",
-			" putkea kohti, joukkueelta %d," % _sarjan_iskemat() if joukkue() else "", Settings.cap("interact")], 8.0)
+			" putkea kohti, joukkueelta %d," % _sarjan_iskemat() if koord() else "", Settings.cap("interact")], 8.0)
 		var ajat := _latausajat(_rounds)
 		for n in _rounds - 1:
 			_after(ajat[n], _load_and_fire.bind(false, _sarja_id))
@@ -5442,7 +5399,7 @@ func _latausajat(n: int) -> Array:
 	var t := 0.0
 	for i in n:
 		ajat.append(t)
-		t += LATAUS_VALI + (rng.randf_range(0.0, LATAUS_HEITTO) if joukkue() else 0.0)
+		t += LATAUS_VALI + (rng.randf_range(0.0, LATAUS_HEITTO) if koord() else 0.0)
 	return ajat
 
 
@@ -5468,7 +5425,7 @@ func ohita_isku() -> void:
 		for lr: String in ["_r", "_l"]:
 			(_people[r] as Node3D).clear_grip(lr)
 	_kranaattiotteet.clear()
-	for nro: int in ([1, OMA_RYHMA, 3] if joukkue() else [OMA_RYHMA]):
+	for nro: int in ([1, OMA_RYHMA, 3] if koord() else [OMA_RYHMA]):
 		var paikka: Vector3 = MUUT_RYHMAT[nro] if MUUT_RYHMAT.has(nro) else Vector3.ZERO
 		var ammuttu := _series.filter(func(sr: Array) -> bool: return sr[4] == nro).size()
 		for i in _rounds - ammuttu:
@@ -5491,12 +5448,12 @@ const OMA_RYHMA := 2
 const MUUT_RYHMAT := {1: Vector3(-20, 0, 0), 3: Vector3(20, 0, 0)}
 const RYHMAN_HEITTO := 0.9  # muun ryhmän laukaus enintään näin paljon (s) ennen tai jälkeen oman
 const VIIMEINEN_HEITTO := 0.15
-const LATAUS_HEITTO := 0.5  # joukkueena latausvälin satunnainen lisä (s)
+const LATAUS_HEITTO := 0.5  # koordinaattimenetelmässä latausvälin satunnainen lisä (s)
 
 
-## Iskemiä sarjassa: joukkueena jokainen ryhmä ampuu käsketyt kranaatit.
+## Iskemiä sarjassa: koordinaattimenetelmässä jokainen ryhmä ampuu käsketyt kranaatit.
 func _sarjan_iskemat() -> int:
-	return _rounds * (1 + MUUT_RYHMAT.size() if joukkue() else 1)
+	return _rounds * (1 + MUUT_RYHMAT.size() if koord() else 1)
 
 
 ## Muiden heitinryhmien vaihe tilanneruutuun.
@@ -5563,7 +5520,7 @@ func _load_and_fire(viimeinen: bool, id: int) -> void:
 		return
 	_after(SUUSSA - 0.2, _anna_merkki.bind("ylos", "HUOMIO!", id))  # sana ehtii loppuun ennen TULTA:a
 	_after(PAASTO - 0.1, _anna_merkki.bind("alas", "TULTA!", id))
-	if joukkue():
+	if koord():
 		for nro: int in MUUT_RYHMAT:
 			# Joka ryhmällä ja laukauksella oma viiveensä, joten iskemien järjestys ja välit vaihtelevat. Viimeinen
 			# yhteislaukaus lähtee lähes yhtä aikaa.
@@ -5601,14 +5558,14 @@ func _yhteislaukaus(id: int) -> void:
 		_anna_merkki("alas", "TULTA!", id)
 		ryhmat_huutavat("TULTA!")
 		_paasta_kranaatti(true, id)
-		if joukkue():
+		if koord():
 			for nro: int in MUUT_RYHMAT:
 				_after(0.1 + VALUU + rng.randf_range(-VIIMEINEN_HEITTO, VIIMEINEN_HEITTO), _ryhma_ampuu.bind(nro, id)))
 
 
 ## Joukkueen muiden heittimien huuto (ne ovat kuvan ulkopuolella).
 func ryhmat_huutavat(sana: String) -> void:
-	if joukkue():
+	if koord():
 		_say("ryhmat", sana, 1.6)
 
 
@@ -5772,7 +5729,7 @@ func _impact(at: Vector3) -> void:
 			landed += 1
 	if landed >= _sarjan_iskemat() and phase == "ammunta":
 		_after(0.2, _start_cutscene)
-	if joukkue():  # havainto joukkueen sarjasta: iskemien keskipiste, kun kaikki ovat maassa
+	if koord():  # havainto joukkueen sarjasta: iskemien keskipiste, kun kaikki ovat maassa
 		if landed < _sarjan_iskemat():
 			return
 		at = _sarjan_keskipiste()
@@ -7034,7 +6991,7 @@ func _cut_summary() -> void:
 		l.pts = clampf(0.7 * float(l.lay_pts) + 30.0 * hitq, 0.0, 100.0)
 		l["hitq"] = hitq
 	_cut_stats = "%s: %d %s. Kaatui %d, maalissa kaatuneita yhteensä %d/%d.%s\nSuuntaus: tarkkuus %d %%, osumat keskimäärin %.1f m käskyn mukaisesta pisteestä." % [
-		"Joukkueen sarja" if joukkue() else "Sarja", _series.size(), "laukaus" if _series.size() == 1 else "laukausta", total - before, total, _jokot[target_i].size(),
+		"Joukkueen sarja" if koord() else "Sarja", _series.size(), "laukaus" if _series.size() == 1 else "laukausta", total - before, total, _jokot[target_i].size(),
 		"" if role == "johtaja" and not koord() else " Lähin osuma %d m ryhmän keskeltä." % int(nearest), int(acc), miss]
 	_diag("KRH sarja maali %d: laukauksia %d, kaatui %d (yht. %d/%d), lähin %.1f m, käskystä %.1f m, tarkkuus %.0f %%" % [
 		target_i + 1, _series.size(), total - before, total, _jokot[target_i].size(), nearest, miss, acc])
@@ -7062,7 +7019,7 @@ func _after_impacts() -> void:
 	var dist := INF
 	for sr: Array in _series:
 		dist = minf(dist, Vector2(sr[0].x - tp.x, sr[0].z - tp.z).length())
-	if joukkue():  # yhden ryhmän sivuosuma ei vielä riitä: joukkueen tulen keskipisteen on oltava maalissa
+	if koord():  # yhden ryhmän sivuosuma ei vielä riitä: joukkueen tulen keskipisteen on oltava maalissa
 		var keski := _sarjan_keskipiste()
 		dist = Vector2(keski.x - tp.x, keski.z - tp.z).length()
 	var kaikki_kaatuneet: bool = fallen_count(target_i) == _jokot[target_i].size()
@@ -7366,7 +7323,7 @@ func _lentokamera() -> void:
 	_ymparisto.fog_density = SUMU * 0.12  # korkealta ja kaukaa näkyy
 
 
-## Lentonäkymään heittimen (joukkueena kaikkien kolmen) ja maalin paikat sekä kranaatteihin niiden heittimen numero.
+## Lentonäkymään heittimen (koordinaattimenetelmässä kaikkien kolmen) ja maalin paikat sekä kranaatteihin niiden heittimen numero.
 func _draw_lento(s: Vector2, k: float) -> void:
 	var mitta := s / Vector2(_vp.size)
 	var kerma := Color(1.0, 0.95, 0.8)
@@ -7376,11 +7333,11 @@ func _draw_lento(s: Vector2, k: float) -> void:
 		_view.draw_arc(mq, 9.0 * k, 0.0, TAU, 24, kerma, 2.0 * k, true)
 		_lentoteksti(mq + Vector2(0, 28) * k, "MAALI", 15, kerma, k)
 	var heittimet: Array = []  # [ruutukohta, teksti, väri]
-	for nro: int in ([1, OMA_RYHMA, 3] if joukkue() else [OMA_RYHMA]):
+	for nro: int in ([1, OMA_RYHMA, 3] if koord() else [OMA_RYHMA]):
 		var p: Vector3 = _muzzle() + MUUT_RYHMAT.get(nro, Vector3.ZERO)
 		if not _cam.is_position_behind(p):
-			heittimet.append([_cam.unproject_position(p) * mitta, "%d. HEITIN" % nro if joukkue() else "HEITIN",
-				HEITINVARIT[nro] if joukkue() else kerma])
+			heittimet.append([_cam.unproject_position(p) * mitta, "%d. HEITIN" % nro if koord() else "HEITIN",
+				HEITINVARIT[nro] if koord() else kerma])
 	heittimet.sort_custom(func(a: Array, b: Array) -> bool: return a[0].x < b[0].x)
 	# Heittimet ovat 20 m:n välein eli kaukaa lähes päällekkäin: nimet rinnakkain niiden alla, viiva kuhunkin.
 	var keski := Vector2.ZERO
@@ -7388,13 +7345,13 @@ func _draw_lento(s: Vector2, k: float) -> void:
 		keski += h[0] / heittimet.size()
 	for i in heittimet.size():
 		var h: Array = heittimet[i]
-		_view.draw_arc(h[0], (6.0 if joukkue() else 9.0) * k, 0.0, TAU, 24, h[2], 2.0 * k, true)
+		_view.draw_arc(h[0], (6.0 if koord() else 9.0) * k, 0.0, TAU, 24, h[2], 2.0 * k, true)
 		var at: Vector2 = h[0] + Vector2(0, 28) * k
-		if joukkue():
+		if koord():
 			at = keski + Vector2((i - (heittimet.size() - 1) * 0.5) * 92.0, 56.0) * k
 			_view.draw_line(h[0] + (at - h[0]).normalized() * 6.0 * k, at - Vector2(0, 15) * k, h[2], 1.5 * k, true)
 		_lentoteksti(at, h[1], 15, h[2], k)
-	if joukkue():
+	if koord():
 		for fl: Array in _flying:
 			var p: Vector3 = (fl[0] as Node3D).global_position
 			if not _cam.is_position_behind(p):
@@ -7829,7 +7786,7 @@ func _draw_cutscene(s: Vector2, k: float) -> void:
 	_view.draw_string(font, r.position + Vector2(0, 28 * k), head, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(19 * k), Color(1.0, 0.88, 0.5))
 	_view.draw_string(font, r.position + Vector2(0, 52 * k), "Laukaus %d / %d   ·   kaatuneita %d / %d" % [_cut_shown, _series.size(),
 		fallen_count(target_i), _jokot[target_i].size()], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(17 * k), Color(0.95, 0.94, 0.88))
-	if joukkue():  # heitinryhmän numero iskemän kohdalla
+	if koord():  # heitinryhmän numero iskemän kohdalla
 		for i in (mini(_cut_shown, 3) if isku() else _cut_shown):  # iskun tiheät numerot peittäisivät kaiken
 			var at: Vector3 = _series[i][0]
 			if _cam.is_position_behind(at):
@@ -8008,10 +7965,9 @@ func _draw_tasot(s: Vector2, k: float) -> void:
 
 
 func _draw_menetelmat(s: Vector2, k: float) -> void:
-	_draw_kortit(s, k, ["Suorasuuntaus", "Koordinaattimenetelmä", "Koordinaattimenetelmä joukkueena"],
+	_draw_kortit(s, k, ["Suorasuuntaus", "Koordinaattimenetelmä"],
 		["Johtaja tähystää itse kiikarilla ja korjaa tulta. Roolit: johtaja ja suuntaaja.",
-		"Tulenjohto ilmoittaa maalin, laskija laskee arvot tasolla. Tulimuoto arvotaan: normaali, isku tai este.",
-		"Sama, mutta laskijan arvoilla ampuu kolme heitinryhmää: oma ryhmä ja kaksi tietokoneen ohjaamaa."])
+		"Tulenjohto ilmoittaa maalin, laskija laskee arvot tasolla, ja niillä ampuu kolme heitinryhmää: oma ja kaksi tietokoneen ohjaamaa."])
 
 
 func _draw_roles(s: Vector2, k: float) -> void:
@@ -8036,9 +7992,9 @@ func _draw_status(s: Vector2, k: float) -> void:
 		rows.insert(2, "Tuuli: ks. sääsanoma")
 	if _tm.hj() and koord():
 		rows.append("Kello %s" % Tulimuodot.kellonaika(_tm.kello))
-		rows.append(("LATAA, tuloaika %s" % Tulimuodot.kellonaika(_tm.tuloaika)) if _tm.muoto == "tuloaika" and not _tm.arvot.is_empty()
-			else "Komento-osa: %s" % ("TULO, AMPUKAA" if _tm.muoto == "tuloaika" and _tm.lataa() else "LATAA" if _tm.lataa() else "AMPUKAA"))
-	if joukkue():
+		rows.append(("AMPUKAA, tuloaika %s" % Tulimuodot.kellonaika(_tm.tuloaika)) if _tm.muoto == "tuloaika" and not _tm.arvot.is_empty()
+			else "Komento-osa: %s" % ("TULO, AMPUKAA" if _tm.muoto == "tuloaika" else "LATAA" if _tm.sanotaan_lataa() else "AMPUKAA"))
+	if koord():
 		rows.append("Ryhmät 1 ja 3: %s" % ryhmien_tila())
 	if sulku():
 		rows[2] = "Vihollinen: %d m   Kaatui: %d" % [int(_sulku.etaisyys()), _sulku.kaatuneita()]
@@ -8088,7 +8044,7 @@ func _kirja_solut(c: Dictionary, ed: Dictionary) -> Array:
 			# Pituuskorjaus samoilla sanoilla kuin tulenjohdon komento (J = jatka, L = lyhennä), ei "pid.".
 			osat.append("%s %d" % ["jatka" if matka_m > 0.0 else "lyhennä", int(roundf(absf(matka_m) / 5.0) * 5.0)])
 		korj = "\n".join(osat) if not osat.is_empty() else "–"
-	return [korj, "%d." % int(c.p), "%d" % (int(c.get("ps", 0)) + 1), suunta_text(c.s), "%d" % int(c.e), ks, ke, "ISKU" if int(c.n) == ISKU else "%d KE %s" % [int(c.n), "LA" if c.get("la", _tm.lataa()) else "AM"],
+	return [korj, "%d." % int(c.p), "%d" % (int(c.get("ps", 0)) + 1), suunta_text(c.s), "%d" % int(c.e), ks, ke, "ISKU" if int(c.n) == ISKU else "%d KE %s" % [int(c.n), "LA" if c.get("la", _tm.sanotaan_lataa()) else "AM"],
 		ROOMAN[clampi(int(c.get("kul", _iskun_koko() if int(c.n) == ISKU else c.n)), 0, 5)]]
 
 
@@ -8404,7 +8360,7 @@ func _draw_ruudukko(ruutu: Callable, alue: Rect2, ppm: float, k: float) -> void:
 ## ampumasuunta, tulenjohtajan paikka, ampumatarvikkeet).
 func tietolaatikon_rivit() -> Array:
 	return [
-		"81 KRH 71, %s" % ("1.–3. ryhmä" if joukkue() else "1 heitin"),
+		"81 KRH 71, 1.–3. ryhmä",
 		"Heitin  %s" % koord_teksti(Vector2.ZERO),
 		"PS 1: %s   PS 2: %s   (sivu %s)" % [suunta_text(PERUSSUUNNAT[0]), suunta_text(PERUSSUUNNAT[1]), suunta_text(BASE_S)],
 		"TJ  %s" % koord_teksti(_tj),

@@ -305,7 +305,8 @@ func ilmoita() -> void:
 	_valitse()
 	var sr := sulku_sr()
 	var sulku: Vector2 = peli.taso_piste(sr.x, sr.y)
-	Sfx.play("sot_radio", -8.0)
+	if kasketty or not peli.laskija:  # laskijan ensimmäinen ilmoitus: tj_puhuu
+		Sfx.play("sot_radio", -8.0)
 	if not kasketty:
 		peli._est_s = sr.x + _arvio.x
 		peli._est_r = sr.y + _arvio.y
@@ -315,7 +316,6 @@ func ilmoita() -> void:
 		peli._korjaus = Vector2.ZERO
 		peli._on_korjaus = false
 		peli._taso_vaihe = peli.NEULA
-		peli.tj_puhuu()
 		return
 	peli._neula = peli.taso_piste(peli.ordered_s, peli.range_of(peli.ordered_e, peli.ordered_p), peli.ordered_ps)
 	peli._vanha_neula = peli._neula
@@ -329,7 +329,6 @@ func ilmoita() -> void:
 	peli._on_korjaus = true
 	peli._ympyra = snappedf(peli.kartta_suunta(peli._vanha_neula - peli._tj), 100.0)
 	peli._taso_vaihe = peli.YMPYRA
-	peli.tj_puhuu()
 
 
 func _suuntaa(kohde: Vector2) -> void:

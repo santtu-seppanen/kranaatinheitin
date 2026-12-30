@@ -80,6 +80,7 @@ def rivit():
     """Heittimenjohtajan komento-osat, harjoituksen johtajan käskyt, laskijan ampuma-arvot ja tulenjohdon ilmoitukset:
     (puhuja, avain, teksti, ohje). Muut repliikit näkyvät vain puhekuplina."""
     yield "valvoja", avain("Heitinryhmä, asemaan!"), "Heitinryhmä, asemaan!", KASKY
+    yield "valvoja", avain("Kovapanosammunta alkaa, suojatkaa kuulonne!"), "Kovapanosammunta alkaa, suojatkaa kuulonne!", PUHE
     for t in ["Tulikomentoja!", "Lataa!", "Huomio!", "Tulta!"] + ["%s!" % p for p in PANOKSET] + AMMUNTA:
         yield "johtaja", avain(t), t, KASKY
     for s in range(23, 38):  # sivu 23-00–37-99

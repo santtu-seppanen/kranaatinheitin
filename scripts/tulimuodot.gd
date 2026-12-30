@@ -11,7 +11,7 @@ extends RefCounted
 ## komentaa HUOMIO, heittimet toistavat, ja TULTA tulee vasta, kun kaikki (pelaajan oma mukaan lukien) ovat huutaneet.
 
 const Komennot := preload("res://scripts/komennot.gd")
-const MUODOT := ["normaali", "isku", "sulku", "tuloaika"]  # joukkueena lisäksi "yhteislaukaus"
+const MUODOT := ["normaali", "isku", "sulku", "tuloaika", "yhteislaukaus"]
 const LATAA_MUODOT := ["tuloaika", "yhteislaukaus"]
 const KERRAT := ["KERRAN", "KAKSI KERTAA", "KOLME KERTAA", "NELJÄ KERTAA", "VIISI KERTAA"]
 ## Sallittu poikkeama (s) vaikeustasoittain.
@@ -56,6 +56,11 @@ func lataa() -> bool:
 	return hj() and peli.koord() and muoto in LATAA_MUODOT
 
 
+## Sanotaanko ampumiskomennossa LATAA: tuloajassa sanotaan TULO ja AMPUKAA, vaikka ensimmäinen laukaus odottaa hetkeä.
+func sanotaan_lataa() -> bool:
+	return lataa() and muoto != "tuloaika"
+
+
 func odottaa() -> bool:
 	return odotettu != ""
 
@@ -68,8 +73,6 @@ func kesken() -> bool:
 ## Kolmelle tulitehtävälle kolme eri tulimuotoa.
 func arvo_muodot() -> void:
 	_muodot = MUODOT.duplicate()
-	if peli.joukkue():
-		_muodot.append("yhteislaukaus")
 	for i in range(_muodot.size() - 1, 0, -1):
 		var j: int = peli.rng.randi() % (i + 1)
 		var v = _muodot[i]
@@ -216,7 +219,7 @@ func _jatka() -> void:
 
 
 func _muut_ampuvat(heitto: float) -> void:
-	if not peli.joukkue():
+	if not peli.koord():
 		return
 	for nro: int in peli.MUUT_RYHMAT:
 		peli._after(0.1 + peli.VALUU + peli.rng.randf_range(-heitto, heitto), peli._ryhma_ampuu.bind(nro, _id))
@@ -268,7 +271,7 @@ func _arvioi() -> void:
 ## Sarjan viimeisen laukauksen jälkeen johtaja ilmoittaa joukkueenjohtajalle.
 func ilmoita_ammuttu() -> void:
 	var n: int = peli._rounds
-	peli._say("johtaja", "%s AMPUNUT %s!" % ["TOINEN" if peli.joukkue() else "ENSIMMÄINEN",
+	peli._say("johtaja", "%s AMPUNUT %s!" % ["TOINEN" if peli.koord() else "ENSIMMÄINEN",
 		"ISKUN" if peli.isku() else KERRAT[clampi(n, 1, 5) - 1]], 3.0)
 
 

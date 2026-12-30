@@ -5,10 +5,9 @@ extends RefCounted
 
 const DIR := "res://assets/sounds/komennot/"
 const ASEMAAN := "Heitinryhmä, asemaan!"
-const ASEMAAN_AANI := "valvoja/heitinryhma_asemaan"
+const SUOJATKAA := "Kovapanosammunta alkaa, suojatkaa kuulonne!"
 const PERUSSUUNNAT := {"Yksi!": "luku_1", "Kaksi!": "luku_2"}
 const PANOKSET := ["Nollas", "Ensimmäinen", "Toinen", "Kolmas", "Neljäs", "Viides"]
-const LUKU := "(yksi|kaksi|kolme|neljä|viisi|kuusi|seitsemän|kahdeksan|yhdeksän|kymmenen|kymmentä|toista|sataa|sata)"
 
 
 ## Tiedoston nimi (sama sääntö kuin tee_komennot.py avain()).
@@ -24,22 +23,22 @@ static func tiedosto(a: String) -> String:
 	return DIR + a + ".ogg"
 
 
-## Tulikomennon osa tai laukauksen komento (LATAA, HUOMIO, TULTA): tehtävä, panos, perussuunta, sivu ("23-25!"), koro lukusanana tai komento ("KERRAN AMPUKAA!").
+## Tulikomennon osa tai laukauksen komento (LATAA, HUOMIO, TULTA): tehtävä, panos, perussuunta, sivu ("23-25!"), koro ("520!") tai komento ("KERRAN AMPUKAA!").
 static func komento_osa(teksti: String) -> bool:
 	return teksti in ["TULIKOMENTOJA!", "LATAA!", "HUOMIO!", "TULTA!"] or teksti.trim_suffix("!") in PANOKSET or PERUSSUUNNAT.has(teksti) \
-		or RegEx.create_from_string("^(\\d+-\\d\\d|%s+|(\\S+( KERTAA)?|ISKU,|ESTE,) (AMPUKAA|LATAA))!$" % LUKU).search(teksti) != null
+		or RegEx.create_from_string("^(\\d+-\\d\\d|\\d+|(\\S+( KERTAA)?|ISKU,|ESTE,) (AMPUKAA|LATAA))!$").search(teksti) != null
 
 
-## Komento-osan äänet soittojärjestyksessä (koro piiruina, 0 = ei koro); tyhjä, jos jokin puuttuu.
-static func osat(teksti: String, koro: int) -> Array:
+## Komento-osan äänet soittojärjestyksessä; tyhjä, jos jokin puuttuu.
+static func osat(teksti: String) -> Array:
 	var sivu := RegEx.create_from_string("^(\\d+)-(\\d\\d)!$").search(teksti)
 	var out := [avain(teksti)]
 	if PERUSSUUNNAT.has(teksti):
 		out = [PERUSSUUNNAT[teksti]]
 	elif sivu != null:
 		out = ["sivu_%d" % sivu.get_string(1).to_int(), "pari_" + sivu.get_string(2)]
-	elif koro > 0:
-		out = ["sadat_%d" % (koro / 100), "luku_%d" % (koro % 100)] if koro % 100 > 0 else ["tasan_%d" % (koro / 100)]
+	elif teksti.trim_suffix("!").is_valid_int():  # koro
+		out = _luku(teksti.to_int())
 	return osat_puhujalta(out)
 
 
@@ -75,9 +74,9 @@ static func kasky(teksti: String) -> Array:
 	return osat_puhujalta(out + [avain(teksti)], "valvoja/")
 
 
-## Komento, kun arvot eivät muutu: "Tulikomentoja, este ampukaa".
-static func vanhoilla(ampumiskomento: String, puhuja: String) -> Array:
-	return osat_puhujalta(["tulikomentoja", avain(ampumiskomento)], puhuja)
+## Tulenjohdon tulikomento: "Tulikomentoja", koordinaatit tai korjaus (tyhjä = arvot eivät muutu) ja ampumiskomento.
+static func tulenjohto(keski: Array, ampumiskomento: String) -> Array:
+	return osat_puhujalta(["tulikomentoja"] + keski + [avain(ampumiskomento)], "tulenjohto/")
 
 
 const NATO := {"W": "whiskey", "N": "november", "M": "mike"}  # pelin MGRS-ruudun kirjaimet (35W NM)
@@ -88,7 +87,7 @@ static func koordinaatti(teksti: String) -> Array:
 	var out := []
 	for m in RegEx.create_from_string("\\d\\d|[A-Z]").search_all(teksti):
 		out.append(NATO.get(m.get_string(), "pari_" + m.get_string()))
-	return osat_puhujalta(out, "tulenjohto/")
+	return out
 
 
 ## Tulenjohdon korjaus: x + oikealle (piirua), y + jatka (m), täysiä kymmeniä.
@@ -103,4 +102,4 @@ static func korjaus(k: Vector2) -> Array:
 			out.append("tuhat")
 		if n % 1000 > 0:
 			out += _luku(n % 1000)
-	return osat_puhujalta(out, "tulenjohto/")
+	return out

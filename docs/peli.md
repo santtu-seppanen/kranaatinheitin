@@ -4,8 +4,8 @@
 
 1. **Varustus.** Ryhmä on alusta asti M05-maastopuvussa ja kypärässä, suojaimet kaulalla. Kun ensimmäinen tulitehtävä alkaa, vänrikki
    komentaa "Kovapanosammunta alkaa, suojatkaa kuulonne!" ja suojaimet menevät päähän.
-2. **Vaikeustaso, menetelmä ja rooli.** Ensin vaikeustaso (tutustuminen tai vaikea), sitten suorasuuntaus,
-   koordinaattimenetelmä tai koordinaattimenetelmä joukkueena ja lopuksi heittimenjohtaja, suuntaaja, apusuuntaaja tai (koordinaattimenetelmässä)
+2. **Vaikeustaso, menetelmä ja rooli.** Ensin vaikeustaso (tutustuminen tai vaikea), sitten suorasuuntaus
+   tai koordinaattimenetelmä ja lopuksi heittimenjohtaja, suuntaaja, apusuuntaaja tai (koordinaattimenetelmässä)
    laskija.
    Valinta tehdään ←/→ ja vahvistetaan Enterillä, tai napautetaan (klikataan) korttia. Muut roolit hoitaa NPC-miehistö, joka toimii oikein:
    harjoituksen virheet tulevat pelaajan omista komennoista ja suuntauksesta.
@@ -50,10 +50,10 @@
    Kranaatti valuu putkeen ("suuih") ja lähtee ("pum"); räjähdys kuuluu läheltä, kun kamera seuraa kranaattia, ja
    heittimelle viiveellä (ääni kulkee noin 340 m/s); kuulosuojaimet vaimentavat. Ääneen puhutaan
    vain heittimenjohtajan komento-osat (tulikomentoja, panos, perussuunta, sivu, koro, komento) ja jokaiselle kranaatille
-   LATAA, HUOMIO ja TULTA sekä harjoituksen johtajan käsky "Heitinryhmä, asemaan!", rauhallisesti ja nopeasti.
+   LATAA, HUOMIO ja TULTA sekä harjoituksen johtajan käskyt "Heitinryhmä, asemaan!" ja "Kovapanosammunta alkaa, suojatkaa kuulonne!", rauhallisesti ja nopeasti.
    Heittimenjohtajana kuulet laskijan ampuma-arvot ja joukkueenjohtajan ampumiskomennon. Laskijana kuulet tulenjohdolta
-   radiolla maalin koordinaatit numeroina ja NATO-aakkosin ("kolme viisi Whiskey, November Mike, ...") ja korjaukset
-   ("vasemmalle kolmekymmentä, jatka neljäkymmentä"). Ilmoitus katkeaa, kun ryhmälle aletaan komentaa;
+   radiolla tulikomennon: "tulikomentoja", maalin koordinaatit numeroina ja NATO-aakkosin ("kolme viisi Whiskey, November Mike, ...") ja korjaukset
+   ("vasemmalle kolmekymmentä, jatka neljäkymmentä") ja viimeisenä ampumiskomento. Taso aukeaa itsestään, kun radiosta kuuluu "tulikomentoja". Ilmoitus katkeaa, kun ryhmälle aletaan komentaa;
    muut repliikit ovat puhekuplissa. Sivu ja koro kootaan kahdesta äänitteestä (`scripts/komennot.gd`, äänet
    `tools/aanet/tee_komennot.py`). Suuntaaja katsoo
    heittimen takaa suuntaimen yli: putki on oikealla, KRH SNT -suuntain (`scripts/suuntain.gd`) sen vasemmalla puolella ja
@@ -96,7 +96,7 @@
 
 ## Tulimuodot
 
-Koordinaattimenetelmässä (yhdellä heittimellä ja joukkueena) jokaisen tulitehtävän alussa arvotaan tulimuoto.
+Koordinaattimenetelmässä jokaisen tulitehtävän alussa arvotaan tulimuoto.
 Suuntaajalla ja laskijalla se on **normaali** (haarukointi ja tehoammunta), **isku** tai **este**, ja vänrikki ilmoittaa
 iskun ja esteen tehtävän alussa. Heittimenjohtajalla kolme tehtävää saavat kukin eri muodon, ja joukkueenjohtaja
 ilmoittaa komento-osan:
@@ -106,7 +106,7 @@ ilmoittaa komento-osan:
 | normaali, este | AMPUKAA | heti, kun kranaatti on suulla |
 | isku | AMPUKAA | heti, kun kranaatti on suulla; viimeinen yhteislaukauksena harjoituksen johtajan "TULTA"-komennosta |
 | tuloaika | TULO ja kellonaika, AMPUKAA ("TULO 12.04.35, KOLME KERTAA AMPUKAA") | tuloaika − laskijan ilmoittama lentoaika (kello tilanneruudussa) |
-| yhteislaukaus (joukkue) | LATAA | ensimmäinen laukaus joukkueenjohtajan "TULTA"-komennosta, loput heti, kun ehdit komentaa |
+| yhteislaukaus | LATAA | ensimmäinen laukaus joukkueenjohtajan "TULTA"-komennosta, loput heti, kun ehdit komentaa |
 
 Suorasuuntauksessa on vain normaali.
 
@@ -160,7 +160,7 @@ piste jokaisesta tavoiteajan ylittäneestä sekunnista (enintään 20 komentoa k
 Iskutehtävässä
 maalialueelle tulee 18 hahmomaalia lisää (yhteensä 24), ja osuman jälkeen ei ammuta tehoammuntaa jäljellä olevilla
 kranaateilla vaan **isku**. Muuten ammutaan tavallinen tehoammunta. Rauhan
-aikana se on 4 kranaattia putkea kohti (oikeasti 18), joukkueena kolmelta putkelta 12.
+aikana se on 4 kranaattia putkea kohti (oikeasti 18), koordinaattimenetelmässä kolmelta putkelta 12.
 Isku ammutaan tulitehtävän 6 kranaatista: jos haarukointiin on mennyt yli 2, isku on vajaa ja siinä ammutaan kaikki
 jäljellä olevat, viimeinen aina yhteislaukauksena (yksikin kranaatti ammutaan yhteislaukauksena). Jos vasta kuudes
 kranaatti osuu, iskua ei ammuta.
@@ -265,10 +265,9 @@ pöytäkirjaan (väärin kirjattu arvo on komentovirhe). Ampumiskomennon ja tuli
 harjoituksen johtaja (vänrikki Kyllönen), joten niitä et päätä itse. Annat komennon ryhmälle ja näytät merkit; muissa rooleissa johtaja on NPC. Laskijalla on kiikarin tilalla TJ-nappi,
 josta näkee, mitä tulenjohto näkee.
 
-### Koordinaattimenetelmä joukkueena
+### Heitinjoukkue
 
-Kulku, roolit ja laskijan työ ovat samat kuin koordinaattimenetelmässä, mutta laskijan arvoilla ampuu kolme
-heitinryhmää. Pelaajan ryhmä on 2. ryhmä keskellä; 1. ja 3. ryhmä ovat tietokoneen ohjaamia, 20 m vasemmalla ja
+Koordinaattimenetelmässä laskijan arvoilla ampuu joukkue, kolme heitinryhmää. Pelaajan ryhmä on 2. ryhmä keskellä; 1. ja 3. ryhmä ovat tietokoneen ohjaamia, 20 m vasemmalla ja
 oikealla kuvan ulkopuolella. Ne ampuvat jokaisella komennolla yhtä monta kranaattia samalla panoksella, sivulla ja
 korolla, joten iskemät ovat maalissa 20 m:n välein rinnakkain. Pelaajan suuntausvirhe vaikuttaa vain oman ryhmän iskemään.
 Maalinäkymässä (ja TJ:n näkymässä) näkyvät kaikkien ryhmien iskemät, välinäytöksessä ryhmän numerolla merkittyinä.
@@ -279,7 +278,7 @@ ryhmät 1 ja 3 tekevät. Kunkin ryhmän laukaus lähtee satunnaisella viiveellä
 ### Este
 
 Este on koordinaattimenetelmän tulimuoto (ks. Tulimuodot). Vihollisryhmä (12 hahmoa) nousee juoksuhaudoista ja juoksee syöksyin kohti heitintä (`scripts/sulku.gd`). Komennot kulkevat
-kuten muissakin koordinaattimenetelmän tehtävissä, ja joukkueena kaikki kolme ryhmää ampuvat esteen. Ero on ajassa:
+kuten muissakin koordinaattimenetelmän tehtävissä, ja kaikki kolme ryhmää ampuvat esteen. Ero on ajassa:
 
 - **Ennakko.** TJ johtaa tulen reitin pisteeseen, johon ryhmä ehtii ennakkoajan kuluttua (laskijalla 49 s, vaikealla 42 s;
   heittimenjohtajalla 52 ja 45 s, suuntaajalla 70 ja 62 s). Ensin tulevat esteen koordinaatit, sitten korjaukset (TUKOM) edellisen esteen iskemistä
@@ -443,7 +442,7 @@ godot --headless ./ -- --tuhotesti                              # ajoneuvot vaur
 godot --headless ./ -- --kiikaritesti                           # kiikarin kääntö, vaikean tason lukemat ja vihje, hajonta
 godot ./ -- --taukotesti                                        # taukovalikko
 godot ./ -- --kosketustesti                                     # puhelimen kosketusnapit
-godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta (--vaikea: vaikea taso, --sormet[=1–3]: sormimitta, --kirja: pöytäkirja/taso auki, --koord: koordinaattimenetelmä, --joukkue: joukkueena, --sulku: este, --tj: TJ/kiikari)
+godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta (--vaikea: vaikea taso, --sormet[=1–3]: sormimitta, --kirja: pöytäkirja/taso auki, --koord: koordinaattimenetelmä, --sulku: este, --tj: TJ/kiikari)
 godot ./ -- --shot=kuva.png --rooli=johtaja --etene --rajahdys    # kuva iskemästä (iskemän hetkeä ei voi ajoittaa --odota-sekunneilla)
 godot ./ -- --mittaa=5                                          # ruutuaika, piirtokutsut, hahmojen asennonlaskenta
 ```
