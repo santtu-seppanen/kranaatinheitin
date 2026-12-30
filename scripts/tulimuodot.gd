@@ -145,7 +145,7 @@ func ilmoitus() -> String:
 ## Heitin on suunnattu: ryhmä lataa heti, ja kranaatti odottaa suulla johtajan merkkejä.
 func aloita_sarja(id: int) -> void:
 	_id = id
-	_laukaus(false, true)
+	_laukaus(peli.isku() and peli._rounds == 1, true)  # yhden kranaatin vajaa isku on pelkkä yhteislaukaus
 
 
 func _laukaus(viimeinen: bool, ensimmainen: bool) -> void:

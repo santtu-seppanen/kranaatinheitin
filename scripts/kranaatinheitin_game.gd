@@ -57,8 +57,8 @@ const HIT_R := 15.0  # maalialue (m): tätä lähempänä tehoammunta (hahmot ka
 ## raja on väljä: osumien pitää näkyä, vaikka ryhmä jää silloin kuvassa pienemmäksi. Vain täysin hakoteille mennyt
 ## laukaus rajataan pois, ettei ryhmä katoa pisteeksi.
 const MAALI_KAUKO := 150.0
-const MAX_SHOTS := 5  # kranaatteja tulitehtävää kohden (joukkueen isku ei kuulu tähän)
-## Joukkueen isku: 4 kranaattia putkea kohti. Aikarajaa ei ole: 3 ammutaan niin nopeasti kuin pystytään ja viimeinen
+const MAX_SHOTS := 6  # kranaatteja tulitehtävää kohden, isku mukaan lukien: kaikki ovat ammuslaatikon kannella
+## Isku: 4 kranaattia putkea kohti tai niin monta kuin on jäljellä (_iskun_koko). Aikarajaa ei ole: muut ammutaan niin nopeasti kuin pystytään ja viimeinen
 ## yhteislaukauksena harjoituksen johtajan käskystä.
 const ISKU_N := 4
 const ISKU := 9  # iskun tunnus ampumiskomennossa (val_n, pöytäkirja): 1–5 ovat tavallisia sarjoja
@@ -129,7 +129,7 @@ const PARTS := [
 	["isku", "ISKU, AMPUKAA!", "lataus"],
 ]
 const ORDER := ["varoitus", "ammus", "suunta", "korotus", "lataus", "laukaisu"]
-const ROUNDS_OF := {"kerta": 1, "kaksi": 2, "kolme": 3, "nelja": 4, "viisi": 5, "isku": ISKU_N}
+const ROUNDS_OF := {"kerta": 1, "kaksi": 2, "kolme": 3, "nelja": 4, "viisi": 5}
 const LATAUS_IDS := ["kerta", "kaksi", "kolme", "nelja", "viisi"]
 ## Kiinnityspiste: suuntalaatta (ampumahiihtotaulun kaltainen levy, viisi mustaa palloa) ja apukeppi heittimen edessä (-Z),
 ## jolloin sivun peruslukema on 30-00 (takana johtaja joutuisi lisäämään sivulukemiin 3000 piirua). Etäisyydet
@@ -2477,7 +2477,7 @@ func _build_people() -> void:
 	_rakenna_ammuspoyta()
 
 
-## Panostajan valmiiksi panostamat 5 kranaattia ammuslaatikon kannella (laatikkopino panostajan vieressä, _build_pit).
+## Panostajan valmiiksi panostamat MAX_SHOTS kranaattia ammuslaatikon kannella (laatikkopino panostajan vieressä, _build_pit).
 ## Kranaatti katoaa laatikolta, kun panostaja ottaa sen; uusi tulitehtävä täyttää rivin.
 var _poydan_kranaatit: Array[Node3D] = []
 
@@ -2487,20 +2487,21 @@ func _rakenna_ammuspoyta() -> void:
 	_stage.add_child(t)
 	t.position = AMMUSLAATIKKO
 	t.rotation.y = 0.1
-	for i in 5:
+	for i in MAX_SHOTS:
 		var k := _round()
 		t.add_child(k)
 		k.rotation.x = PI / 2.0  # kyljellään laatikon kannella, kärki poispäin heittimestä
-		k.position = Vector3(0.148 - i * 0.074, 0.041, -0.215)  # viimeinen (ensin otettava) lähimpänä panostajaa
+		# Pino: neljä vierekkäin ja kaksi niiden väleissä päällä. Viimeinen (ensin otettava) on päällä lähimpänä panostajaa.
+		k.position = Vector3(0.123 - i * 0.082, 0.041, -0.215) if i < 4 else Vector3(-(i - 4) * 0.082, 0.112, -0.215)
 		_poydan_kranaatit.append(k)
 
 
 var _poydalla := 0  # kranaatteja laatikon kannella
 
 
-## Kansi täyteen ennen sarjaa: enintään viisi tai se, mitä tehtävässä on vielä ampumatta.
+## Kansi täyteen: kaikki tehtävässä vielä ampumatta olevat (esteessä kerralla enintään kannellinen).
 func _tayta_ammuspoyta() -> void:
-	_poydalla = mini(_poydan_kranaatit.size(), ISKU_N if isku() or _isku_tehtava and _hit else kranaatteja_jaljella())
+	_poydalla = mini(_poydan_kranaatit.size(), kranaatteja_jaljella())
 	_paivita_ammuspoyta()
 
 
@@ -3839,7 +3840,7 @@ func _begin_command() -> void:
 # valmius- ja ampumiskomento, huom/a-kulutus). Ensimmäinen komento on kirjattu valmiiksi kartta-arviosta ja odottaa
 # vahvistusta Enterillä. Seuraava on edellisen kopio, ja se korjataan kenttä kerrallaan: ↑/↓ muuttaa (Shift nopeuttaa), Enter siirtää seuraavaan (panos, sivu, koro,
 # ampumiskomento 1–5 kertaa ampukaa); viimeinen Enter antaa komennon. Komento on "suuntaa, lataa, ampukaa": heitin
-# ampuu, kun suuntaaja on VALMIS. Kranaatteja on 5 tulitehtävää kohden.
+# ampuu, kun suuntaaja on VALMIS. Kranaatteja on MAX_SHOTS tulitehtävää kohden.
 
 const KENTAT := ["ammus", "suunta", "korotus", "lataus"]
 var _kirja: Array = []  # tämän tulitehtävän annetut komennot: {p, s, e, n}
@@ -3884,6 +3885,11 @@ func kranaatteja_jaljella() -> int:
 	return maxi(0, (Sulku.KRANAATTEJA if sulku() else MAX_SHOTS) - _shots)
 
 
+## Iskun kranaatit putkea kohti: vajaa isku ammutaan jäljellä olevilla.
+func _iskun_koko() -> int:
+	return mini(ISKU_N, maxi(1, kranaatteja_jaljella()))
+
+
 ## Ammutaanko (tai ammuttiinko viimeksi) iskua.
 func isku() -> bool:
 	return _isku_sarja
@@ -3900,7 +3906,7 @@ func _kaskyn_koko(teho: int) -> int:
 
 ## Ampumiskomento sallituissa rajoissa: 1–5 jäljellä olevien mukaan, joukkueella myös isku.
 func _rajaa_n(n: int) -> int:
-	if _isku_tehtava and (n >= ISKU or kranaatteja_jaljella() == 0):
+	if _isku_tehtava and n >= ISKU:
 		return ISKU
 	return clampi(n, 1, maxi(1, kranaatteja_jaljella()))
 
@@ -3946,7 +3952,7 @@ func _kirja_input(delta: float) -> void:
 		"lataus":
 			var suurin := mini(5, maxi(1, kranaatteja_jaljella()))
 			if val_n == ISKU:
-				val_n = suurin if ax < 0 and kranaatteja_jaljella() > 0 else ISKU
+				val_n = suurin if ax < 0 else ISKU
 			elif ax > 0 and val_n >= suurin and _isku_tehtava:
 				val_n = ISKU
 			else:
@@ -3989,7 +3995,7 @@ func anna_komento() -> void:
 	osat.append(_lataus_id(val_n))
 	if not _tm.arvot.is_empty() and (val_p != int(_tm.arvot.p) or absf(val_s - _tm.arvot.s) > 0.5 or absf(val_e - _tm.arvot.e) > 0.5):
 		_order_err += 1  # kirjattu eri arvo kuin laskija ilmoitti
-	_kirja.append({"p": val_p, "s": val_s, "e": val_e, "n": val_n, "la": _tm.lataa()})
+	_kirja.append({"p": val_p, "s": val_s, "e": val_e, "n": val_n, "kul": _iskun_koko() if val_n == ISKU else val_n, "la": _tm.lataa()})
 	if sulku():
 		_sulku.komento_annettu()
 	_annettu = true
@@ -4768,7 +4774,7 @@ func give(id: String) -> void:
 			_start_lay(1.0)
 		"lataus":
 			_isku_sarja = id == "isku"
-			_rounds = ISKU_N if _isku_sarja else mini(ROUNDS_OF[id], maxi(1, kranaatteja_jaljella()))  # enintään jäljellä olevat
+			_rounds = _iskun_koko() if _isku_sarja else mini(ROUNDS_OF[id], maxi(1, kranaatteja_jaljella()))  # enintään jäljellä olevat
 			_teho = _hit
 			_merkki = "sivu"  # johtaja on valmiiksi LATAA-asennossa
 			_after(0.8, func() -> void: _say("lataaja", lataus_words(_rounds, ordered_p) + "!", 3.4))
@@ -5080,7 +5086,7 @@ func _npc_command() -> void:
 		_queue.append(["korotus", koro_line(new_e) + "!", "suuntaaja"])
 	var koko := _kaskyn_koko(int(t.teho))
 	_isku_sarja = koko == ISKU
-	_rounds = ISKU_N if _isku_sarja else maxi(1, koko)
+	_rounds = _iskun_koko() if _isku_sarja else maxi(1, koko)
 	_teho = _hit
 	# Johtaja sanoo ensin vain sivun ja koron, odottaa suuntauksen ja tasauksen (VALMIS) ja käskee vasta sitten ladata.
 	_queue_tail = [["lataus", _part_text("isku") if isku() else PARTS[3 + _rounds][1], "lataaja"]]
@@ -5380,7 +5386,8 @@ func _try_fire() -> void:
 	_series.clear()
 	_sarja_id += 1
 	_yhteis = 0
-	_tayta_ammuspoyta()
+	if _poydalla < _rounds:  # vain esteessä, kun kannellinen on ammuttu
+		_tayta_ammuspoyta()
 	_maalissa_nahty = false
 	if _tm.hj():
 		if isku():
@@ -5392,13 +5399,13 @@ func _try_fire() -> void:
 	if isku():
 		_isku_alku = _shots
 		_set_cam("wide")
-		_narrate("ISKU: %d kranaattia%s niin nopeasti kuin pystytään. %s ohittaa." % [ISKU_N,
+		_narrate("ISKU: %d %s%s niin nopeasti kuin pystytään. %s ohittaa." % [_rounds, "kranaatti" if _rounds == 1 else "kranaattia",
 			" putkea kohti, joukkueelta %d," % _sarjan_iskemat() if joukkue() else "", Settings.cap("interact")], 8.0)
 		_say("johtaja", "ISKU, AM!", 3.0)
-		var ajat := _latausajat(ISKU_N)
-		for n in ISKU_N - 1:
+		var ajat := _latausajat(_rounds)
+		for n in _rounds - 1:
 			_after(ajat[n], _load_and_fire.bind(false, _sarja_id))
-		_after(ajat[ISKU_N - 1], _load_and_fire.bind(true, _sarja_id))  # viimeinen on yhteislaukaus
+		_after(ajat[_rounds - 1], _load_and_fire.bind(true, _sarja_id))  # viimeinen on yhteislaukaus
 		return
 	if role == "suuntaaja":  # suuntaimelta koko ryhmään: johtajan merkit ja lataaja näkyvät
 		_set_cam("johtaja")
@@ -5442,11 +5449,12 @@ func ohita_isku() -> void:
 	for nro: int in ([1, OMA_RYHMA, 3] if joukkue() else [OMA_RYHMA]):
 		var paikka: Vector3 = MUUT_RYHMAT[nro] if MUUT_RYHMAT.has(nro) else Vector3.ZERO
 		var ammuttu := _series.filter(func(sr: Array) -> bool: return sr[4] == nro).size()
-		for i in ISKU_N - ammuttu:
+		for i in _rounds - ammuttu:
 			var kasky := _kasketty_paikka()
 			_series.append([_iskemapiste(ordered_s, range_of(ordered_e, ordered_p), paikka), _siirretty(kasky, paikka), false, false, nro])
 			if nro == OMA_RYHMA:
 				_shots += 1
+	_tayta_ammuspoyta()  # ohitetutkin kranaatit pois kannelta
 	for sr: Array in _series:
 		if not sr[2]:
 			sr[2] = true
@@ -7019,7 +7027,8 @@ func _end_cutscene() -> void:
 	_after_impacts()
 
 
-## Osumien jälkeen: tulitehtävä jatkuu, kunnes kaikki MAX_SHOTS kranaattia on ammuttu. Maalialueella siirrytään
+## Osumien jälkeen: tulitehtävä jatkuu, kunnes kaikki MAX_SHOTS kranaattia on ammuttu tai toisen tuliannoksen jälkeen
+## kaikki maalialueella ovat kaatuneet. Maalialueella siirrytään
 ## tehoammuntaan (loput kranaatit maaliin), muuten johtaja korjaa ja ampuu uudestaan (haarukointi).
 func _after_impacts() -> void:
 	if _done:
@@ -7036,12 +7045,12 @@ func _after_impacts() -> void:
 	if joukkue():  # yhden ryhmän sivuosuma ei vielä riitä: joukkueen tulen keskipisteen on oltava maalissa
 		var keski := _sarjan_keskipiste()
 		dist = Vector2(keski.x - tp.x, keski.z - tp.z).length()
-	var maalissa := dist <= HIT_R
+	var kaikki_kaatuneet: bool = fallen_count(target_i) == _jokot[target_i].size()
+	var maalissa := dist <= HIT_R or kaikki_kaatuneet
 	if maalissa and not _hit:
 		_hit = true
 		_haarukka = _isku_alku + 1 if isku() else _shots  # haarukointiin menneet laukaukset (pisteytys)
-	# Tehtävä päättyy iskuun tai kun 5 kranaattia on ammuttu; maalissa oleva iskutehtävä saa silti ampua iskun.
-	if isku() or (_shots >= MAX_SHOTS and not (_isku_tehtava and _hit)):
+	if isku() or _shots >= MAX_SHOTS or (_komento_n >= 2 and kaikki_kaatuneet):
 		_after(1.5, func() -> void:
 			_say("johtaja" if role == "suuntaaja" else "valvoja", "TULI SEIS, TEHTÄVÄ PÄÄTTYI." + (
 				" Maali on tuhottu." if _hit else " Maali on pelästytetty, jos ei muuta."), 3.5)
@@ -7920,7 +7929,7 @@ func oikeat_arvot(p: int) -> Vector2:
 func vihje_teksti() -> String:
 	if _shots == 0:
 		return "VIHJE: ammu ensin, korjaa iskemästä"
-	if kranaatteja_jaljella() == 0 and not (_isku_tehtava and _hit):
+	if kranaatteja_jaljella() == 0:
 		return "VIHJE: kranaatit on ammuttu"
 	var p := _mittari_panos if laskija else val_p
 	var a := oikeat_arvot(p)
@@ -8410,7 +8419,7 @@ func _kirja_solut(c: Dictionary, ed: Dictionary) -> Array:
 			osat.append("%s %d" % ["jatka" if matka_m > 0.0 else "lyhennä", int(roundf(absf(matka_m) / 5.0) * 5.0)])
 		korj = "\n".join(osat) if not osat.is_empty() else "–"
 	return [korj, "%d." % int(c.p), "1", suunta_text(c.s), "%d" % int(c.e), ks, ke, "ISKU" if int(c.n) == ISKU else "%d KE %s" % [int(c.n), "LA" if c.get("la", _tm.lataa()) else "AM"],
-		ROOMAN[ISKU_N] if int(c.n) == ISKU else ROOMAN[clampi(int(c.n), 0, 5)]]
+		ROOMAN[clampi(int(c.get("kul", _iskun_koko() if int(c.n) == ISKU else c.n)), 0, 5)]]
 
 
 ## Onko pöytäkirjassa korotaulukko: suorasuuntauksen johtajalla kummallakin vaikeustasolla.

@@ -31,8 +31,9 @@
    Kun sarja on lähtenyt putkesta, näkymä siirtyy maalialueelle, ja iskemät nähdään niiden tapahtuessa.
    Jos pelaaja kuitenkin pitää kiikaria silmillä iskemän hetkellä, hän näkee ja kuulee räjähdyksen silloin — eikä
    sitä näytetä enää uudelleen maalialueella. Kranaatti räjähtää siis vain kerran. Suorasuuntauksessa tähystys kertoo iskemästä
-   vain, montako metriä se oli lyhyt tai pitkä — sivun johtaja mittaa ja korjauksen laskee itse pöytäkirjaan. Tulitehtävässä ammutaan aina kaikki 5 kranaattia: osuman jälkeen tehoammunta
-   jatkuu, kunnes viimeinenkin kranaatti on ammuttu, ja vasta sitten tehtävä päättyy.
+   vain, montako metriä se oli lyhyt tai pitkä — sivun johtaja mittaa ja korjauksen laskee itse pöytäkirjaan. Tulitehtävässä on 6 kranaattia: osuman jälkeen tehoammunta
+   jatkuu, kunnes viimeinenkin on ammuttu. Tehtävä päättyy aiemmin, jos kaikki maalialueella ovat kaatuneet toisen
+   tuliannoksen (sarjan) jälkeen tai myöhemmin. Esteessä kranaatteja on 15.
    Tuuli (0–7 m/s, suunta satunnainen) kuljettaa räjähdysten savua. Iskemiin tuuli ja lämpötila vaikuttavat vain
    sääsanoman tehtävissä (ks. Sääsanoma), joissa ne voi laskea ampuma-arvoihin. Maalialueet ovat korpikuusikkoa: sammalmättäitä, vanhoja juoksuhautoja ja paljaita
    runkoja. Viholliset (vanhan neuvostotyylin jalkaväkeä, pelin
@@ -73,7 +74,8 @@
 
    Jos laatta tai apukeppi on kuvan ulkopuolella, reunan nuoli näyttää sen suunnan. Aloitusnäkymässä näkyy koko
    heitinasema: maavallin sisällä heittimenjohtaja, suuntaaja, lataaja ja panostaja, jonka vieressä ammuslaatikon
-   kannella on tulitehtävän 5 kranaattia panostettuna (kranaatti häviää, kun lataaja ottaa sen). Laskija seisoo
+   kannella on tulitehtävän 6 kranaattia panostettuna pinossa (kranaatti häviää, kun panostaja ottaa sen; esteessä
+   kansi täytetään, kun se on tyhjä). Laskija seisoo
    tuliasematasonsa ääressä vallin ulkopuolella huutomatkan päässä, ja harjoituksen johtaja (vänrikki,
    oranssi huomiotakki) seuraa tilannetta laskijan vieressä. Ruodussa laskijakin on rivissä.
    Nimetyt henkilöt näkyvät sukunimellä, ja nimen perässä on arvomerkki: harjoituksen johtaja on vänrikki (yksi
@@ -146,12 +148,14 @@ Iskutehtävässä
 maalialueelle tulee 18 hahmomaalia lisää (yhteensä 24), ja osuman jälkeen ei ammuta tehoammuntaa jäljellä olevilla
 kranaateilla vaan **isku**. Muuten ammutaan tavallinen tehoammunta. Rauhan
 aikana se on 4 kranaattia putkea kohti (oikeasti 18), joukkueena kolmelta putkelta 12.
-Aikarajaa ei ole: 3 ensimmäistä ammutaan niin nopeasti kuin pystytään ja viimeinen yhteislaukauksena harjoituksen
+Isku ammutaan tulitehtävän 6 kranaatista: jos haarukointiin on mennyt yli 2, isku on vajaa ja siinä ammutaan kaikki
+jäljellä olevat, viimeinen aina yhteislaukauksena (yksikin kranaatti ammutaan yhteislaukauksena). Jos vasta kuudes
+kranaatti osuu, iskua ei ammuta.
+Aikarajaa ei ole: muut kuin viimeinen ammutaan niin nopeasti kuin pystytään ja viimeinen yhteislaukauksena harjoituksen
 johtajan käskystä "TULTA". Heittimenjohtajana annat jokaisen laukauksen merkit itse.
 Viimeisen yhteislaukauksen jälkeen näytetään putken suu, sitten kranaatit taivaalla ja lopuksi iskemät
-maalialueella (ellei asetuksissa ole valittu, ettei maalialuetta näytetä). Isku ei kuulu tulitehtävän 5 kranaattiin, joten sen saa ampua,
-vaikka viimeinen haarukointikranaatti olisi ensimmäinen osuma. Tulitehtävä päättyy iskuun. Enter ohittaa ammunnan.
-Pöytäkirjassa ampumiskomennon voi johtajana vaihtaa iskuksi nostamalla lukua yli viiden. Iskun kesto ei kerrytä
+maalialueella (ellei asetuksissa ole valittu, ettei maalialuetta näytetä). Tulitehtävä päättyy iskuun. Enter ohittaa ammunnan.
+Iskun kesto ei kerrytä
 aikapisteiden vähennystä.
 
 ## Tulikomento
@@ -183,7 +187,7 @@ Enterillä. Seuraava rivi on edellisen kopio, jota korjataan: ←/→ siirtyy so
 koro piiru kerrallaan, Shift 10 piirua, ampumiskomento 1–5; koordinaattimenetelmässä ampumiskomento tulee joukkueenjohtajalta
 eikä sitä muuteta) ja Enter hyväksyy solun; viimeinen Enter antaa komennon.
 Johtaja huutaa osat järjestyksessä (vanhoilla arvoilla vain muuttuneet) ja väärin toistetun korjataan heti. Komento
-on "suuntaa, lataa, ampukaa": heitin ampuu, kun suuntaaja on VALMIS. Kranaatteja on 5 tulitehtävää kohden.
+on "suuntaa, lataa, ampukaa": heitin ampuu, kun suuntaaja on VALMIS. Kranaatteja on 6 tulitehtävää kohden.
 Kiikari toimii lomakkeen päällä. Lomakkeessa ei ole aputekstejä.
 
 Myös laskijan komennot kirjataan pöytäkirjaan. Painikkeella Pöytäkirja (P, puhelimella KIRJA) tehtävän annetut komennot

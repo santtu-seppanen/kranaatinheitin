@@ -6,6 +6,7 @@ extends Node
 ## Muunnelmat: `--kiikari` pitää kiikaria silmillä koko ajan, `--huti` ampuu aina ohi, `--katso` katsoo välinäytökset loppuun,
 ## `--sulku` pakottaa kaikki tulitehtävät suluiksi (`--huti`: kukaan ei ammu ja vihollinen pääsee läpi,
 ## `--myohassa`: ensimmäinen sulku 20 s myöhässä), `--sekoitus` pelaa sulun, iskun ja normaalin peräkkäin,
+## `--vajaa` aloittaa iskutehtävät niin, että iskuun jää 2 kranaattia ja seuraavassa iskussa 1,
 ## `--kauas` ampuu suurimmalla panoksella kilometrien päähän,
 ## `--nopeus=3` nopeuttaa peliaikaa, `--rike` komentaa turvakulman ulkopuolelle (odotettu lopputulos on rike) ja `--uusi` pelaa heti perään toisen harjoituksen.
 ##
@@ -14,6 +15,7 @@ extends Node
 ## tulitehtävää cutsceneineen, ruodut ja tulos.
 
 const G := preload("res://scripts/kranaatinheitin_game.gd")
+const ESTEEN_MAALIT := 12  # estetehtävässä on 6 + 6 hahmoa ja enemmän kranaatteja
 const ODOTA := 300.0  # kauanko ajoa enintään (s)
 
 var main: Node
@@ -23,6 +25,7 @@ var kuvat := ""  # --kuvat=<kansio>: kuva jokaisesta vaiheesta ja mitalin kiinni
 var _kirja_katsottu := false
 var _pelattu := 0  # valmiiksi pelattuja harjoituksia (--uusi)
 var _nahdyt := {}  # vaiheet, joissa on käyty
+var _vajaat := {}  # --vajaa: tulitehtävä -> valmiiksi kulutetut kranaatit
 var _isku_kaari := false  # iskussa näytettiin kranaatin kaari
 var _t0 := 0.0
 
@@ -98,6 +101,11 @@ func _aja() -> void:
 					if _lippu("myohassa") and (sulku.sulut as Array).is_empty() and not peli.get("_annettu") \
 							and float(sulku.pelaajan_aika()) < float(sulku.aikaraja()) + 20.0:
 						continue  # ensimmäinen komento 20 s myöhässä
+				var maali := int(peli.get("target_i"))
+				if _lippu("vajaa") and peli.get("_isku_tehtava") and int(peli.get("_shots")) == 0 and not _vajaat.has(maali):
+					_vajaat[maali] = 3 + _vajaat.size()
+					peli.set("_shots", _vajaat[maali])
+					peli.call("_tayta_ammuspoyta")
 				await _komenna(peli)
 			"pystytys":
 				jumi = 0  # asemaanajo katsotaan loppuun (noin 30 s)
@@ -462,7 +470,7 @@ func _tarkista_iskemat(peli: Node) -> void:
 		iskemia += int(e.rounds)
 	var odotettu := laukauksia * (3 if _lippu("joukkue") else 1)
 	var putkia := 3 if _lippu("joukkue") else 1
-	var iskuja := (peli.get("_series_log") as Array).filter(func(e: Dictionary) -> bool: return e.isku and int(e.rounds) == putkia * G.ISKU_N).size()
+	var iskuja := (peli.get("_series_log") as Array).filter(func(e: Dictionary) -> bool: return e.isku and int(e.rounds) % putkia == 0).size()
 	var iskuja_pitaa := _muodot().count("isku")
 	if iskuja_pitaa > 0:
 		print("TESTI iskuja %d" % iskuja)
@@ -471,6 +479,16 @@ func _tarkista_iskemat(peli: Node) -> void:
 		elif (_lippu("katso") or _lippu("hj")) and not _isku_kaari:
 			_vika("iskussa ei näytetty kranaatin kaarta")
 	print("TESTI iskemiä %d, omia laukauksia %d" % [iskemia, laukauksia])
+	for res: Dictionary in peli.get("_results"):
+		if int(res.of) != ESTEEN_MAALIT and int(res.shots) > G.MAX_SHOTS:
+			_vika("tulitehtävässä %d kranaattia, enintään %d" % [int(res.shots), G.MAX_SHOTS])
+	if _lippu("vajaa"):
+		var koot := (peli.get("_series_log") as Array).filter(func(e: Dictionary) -> bool: return e.isku).map(func(e: Dictionary) -> int: return int(e.rounds) / putkia)
+		print("TESTI vajaat iskut: %s" % [koot])
+		if koot != _vajaat.values().map(func(k: int) -> int: return G.MAX_SHOTS - 1 - k):  # yksi haarukointilaukaus osuu
+			_vika("vajaan iskun koko väärin: %s" % [koot])
+		for k: int in _vajaat.values():
+			odotettu -= k * putkia
 	if iskemia != odotettu:
 		_vika("iskemiä %d, piti olla %d" % [iskemia, odotettu])
 

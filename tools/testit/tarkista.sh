@@ -57,6 +57,8 @@ else  # pisimmät ensin, jottei pitkä ajo jää yksin loppuun
 --nopeus=3 --lapipeli=johtaja --hj --joukkue
 --nopeus=3 --lapipeli=johtaja --hj --koord --ennakko
 --nopeus=3 --lapipeli=johtaja --hj --joukkue --hidas --vaikea
+--nopeus=3 --lapipeli=laskija --joukkue --vajaa --katso
+--nopeus=3 --lapipeli=johtaja --hj --joukkue --vajaa
 --nopeus=3 --lapipeli=laskija
 --nopeus=3 --lapipeli=laskija --korjaa
 --nopeus=3 --lapipeli=laskija --vaikea
