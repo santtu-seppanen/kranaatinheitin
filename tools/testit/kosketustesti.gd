@@ -42,6 +42,67 @@ func _napauta(toiminto: String) -> bool:
 	return true
 
 
+## Pitkä kerrontateksti vierii rullalla ja sormella, pysyy rajoissa ja alkaa uuden tekstin tullessa alusta.
+func _vieritys(peli: Node) -> void:
+	peli.call("choose", "johtaja")
+	peli.call("_narrate", "Pitkä ohje, jota ei saa mahtumaan laatikkoon kerralla. ".repeat(40), 99.0)
+	await get_tree().process_frame
+	var s: Vector2 = peli.call("_size")
+	var r: Rect2 = peli.call("_kerronta_rect", s, s.y / 720.0)
+	_ok(Rect2(Vector2.ZERO, s).encloses(r) and r.size.y < s.y * 0.45, "kerrontalaatikko mahtuu ruutuun: %s" % r)
+	var rulla := func(nappi: MouseButton, n: int) -> void:
+		for i in n:
+			var e := InputEventMouseButton.new()
+			e.button_index = nappi
+			e.position = r.get_center()
+			e.pressed = true
+			peli.call("_input", e)
+	rulla.call(MOUSE_BUTTON_WHEEL_DOWN, 2)
+	_ok(int(peli.get("_note_rivi")) == 2, "rulla vierittää alas")
+	var veto := InputEventMouseMotion.new()
+	veto.button_mask = MOUSE_BUTTON_MASK_LEFT
+	veto.position = r.get_center()
+	veto.relative = Vector2(0, -60.0 * s.y / 720.0)
+	peli.call("_input", veto)
+	_ok(int(peli.get("_note_rivi")) == 4, "veto ylös vierittää alas")
+	rulla.call(MOUSE_BUTTON_WHEEL_DOWN, 200)
+	var loppu := int(peli.get("_note_rivi"))
+	rulla.call(MOUSE_BUTTON_WHEEL_DOWN, 1)
+	_ok(loppu > 4 and int(peli.get("_note_rivi")) == loppu, "vieritys pysähtyy loppuun")
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--vierityskuva="):  # vain ikkunassa: ilman sitä ruutua ei piirretä
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(a.get_slice("=", 1))
+	peli.call("_narrate", "Uusi", 1.0)
+	_ok(int(peli.get("_note_rivi")) == 0, "uusi teksti alkaa alusta")
+
+
+## Palautetta ei ohiteta napautuksella eikä edellisessä vaiheessa alkaneella painalluksella, vaan pitämällä Enter pohjassa.
+func _pito(peli: Node) -> void:
+	await _enter_alas(true)  # painallus jää pohjaan jo ennen tulosruutua
+	peli.call("_show_result")
+	await get_tree().create_timer(1.2).timeout
+	_ok(is_instance_valid(peli) and String(peli.phase) == "tulos", "ennen tulosruutua alkanut painallus ei ohita sitä")
+	await _enter_alas(false)
+	for i in 4:
+		await _enter_alas(true)
+		await _enter_alas(false)
+	_ok(is_instance_valid(peli) and String(peli.phase) == "tulos", "napautukset eivät ohita tulosruutua")
+	await _enter_alas(true)
+	await get_tree().create_timer(1.2).timeout
+	await _enter_alas(false)
+	_ok(not is_instance_valid(peli) or peli.get("_done"), "Enter pohjassa jatkaa tulosruudusta")
+
+
+func _enter_alas(alas: bool) -> void:
+	var e := InputEventAction.new()
+	e.action = "interact"
+	e.pressed = alas
+	Input.parse_input_event(e)
+	for i in 3:
+		await get_tree().process_frame
+
+
 ## Napautus valintakortin yläosaan (hiiritapahtumana, jonka Godot tekee kosketuksesta).
 func _kortti(peli: Node, i: int) -> void:
 	var s: Vector2 = peli.call("_size")
@@ -90,5 +151,7 @@ func _aja() -> void:
 		await get_tree().process_frame
 	_ok(is_instance_valid(main.game) and main.game != peli and String(main.game.phase) == "rooli" and main.game.call("vaikea"),
 		"asemaanajosta takaisin roolin valintaan samoilla valinnoilla")
+	await _vieritys(main.game)
+	await _pito(main.game)
 	print("TESTI %s: vikoja %d" % ["HYLÄTTY" if vikoja > 0 else "OK", vikoja])
 	get_tree().quit(1 if vikoja > 0 else 0)

@@ -79,13 +79,13 @@ static func tulenjohto(keski: Array, ampumiskomento: String) -> Array:
 	return osat_puhujalta(["tulikomentoja"] + keski + [avain(ampumiskomento)], "tulenjohto/")
 
 
-const NATO := {"W": "whiskey", "N": "november", "M": "mike"}  # pelin MGRS-ruudun kirjaimet (35W NM)
+const NATO := {"W": "whiskey", "NM": "november_mike"}  # pelin MGRS-ruudun kirjaimet (35W NM)
 
 
 ## MGRS-koordinaatti "35W NM 3501 1975": numerot yksitellen (äänitteissä pareittain) ja kirjaimet NATO-aakkosin.
 static func koordinaatti(teksti: String) -> Array:
 	var out := []
-	for m in RegEx.create_from_string("\\d\\d|[A-Z]").search_all(teksti):
+	for m in RegEx.create_from_string("\\d\\d|[A-Z]+").search_all(teksti):
 		out.append(NATO.get(m.get_string(), "pari_" + m.get_string()))
 	return out
 

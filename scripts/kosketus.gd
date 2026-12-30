@@ -193,6 +193,9 @@ func _piirra() -> void:
 ## näppäinohjeita.
 func _nimi(a: String) -> String:
 	match a:
+		"interact":
+			if is_instance_valid(main.game) and main.game.pitovaihe():
+				return "PIDÄ"
 		"jump":
 			return "TJ" if is_instance_valid(main.game) and main.game.koord() else "KIIKARI"
 		"sprint":

@@ -167,7 +167,7 @@ kranaatti osuu, iskua ei ammuta.
 Aikarajaa ei ole: muut kuin viimeinen ammutaan niin nopeasti kuin pystytään ja viimeinen yhteislaukauksena harjoituksen
 johtajan käskystä "TULTA". Heittimenjohtajana annat jokaisen laukauksen merkit itse.
 Viimeisen yhteislaukauksen jälkeen näytetään putken suu, sitten kranaatit taivaalla ja lopuksi iskemät
-maalialueella (ellei asetuksissa ole valittu, ettei maalialuetta näytetä). Tulitehtävä päättyy iskuun. Enter ohittaa ammunnan.
+maalialueella (ellei asetuksissa ole valittu, ettei maalialuetta näytetä). Tulitehtävä päättyy iskuun. Enter pohjassa ohittaa ammunnan.
 Iskun kesto ei kerrytä
 aikapisteiden vähennystä.
 
@@ -406,11 +406,12 @@ Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 
 | Näppäin | Toiminto |
 |---|---|
-| Enter (tai E) | jatka; vahvista valinta; johtajana hyväksy pöytäkirjan solu ja anna komento; suuntaajana seuraava komennon osa ja VALMIS; ohita cutscene |
+| Enter (tai E) | jatka; vahvista valinta; johtajana hyväksy pöytäkirjan solu ja anna komento; suuntaajana seuraava komennon osa ja VALMIS. Iskemien katselu, isku, tulosruutu ja turvallisuusrike ohitetaan pitämällä pohjassa 0,8 s (puhelimella PIDÄ): napautus ei ohita palautetta vahingossa |
 | Askelpalautin (puhelimella TAKAISIN) | takaisin edelliseen: alkuvalinnat (roolin valintaan vielä ennen ensimmäistä komentoa), laskijan suunnastus, neula, mittari ja sääsanoma, johtajan pöytäkirjan solu ja suuntaajan ruuvivaihe; annettua komentoa ei voi perua |
 | ↑ / ↓ (W / S) | johtajana pöytäkirjan luku; suuntaajana koro; apusuuntaajana korkokampi |
 | ← / → (A / D) | vaikeustason, menetelmän ja roolin valinta; johtajana pöytäkirjan solu; suuntaajana sivu ja suuntakampi; apusuuntaajana sivukampi |
 | Shift | lukemat (pöytäkirja, suuntaajan rummut, laskijan mittari): 10 piirua painalluksella, korjausneliön suunnastuksessa 100, ilman 1; suuntauksessa putki rullaa nopeasti laatalle, ilman Shiftiä tähdätään tarkasti |
+| hiiren rulla tai veto tekstin päällä, ↑/↓ tehtävän kuvauksessa | vieritä pitkää kerrontatekstiä (vierityspalkki näkyy, kun teksti ei mahdu) |
 | Välilyönti pohjassa | kiikari (johtaja, laskijalla TJ:n näkymä); ←/→ kääntää sitä enintään 200 piirua maalista, Shift nopeasti |
 | P | tulikomentopöytäkirja näkyviin tai pois (johtaja, laskija) |
 | F (kiikarissa) | mittatapa: kiikari, 1 sormi, 3 sormea, nyrkki (johtaja, suorasuuntaus) |

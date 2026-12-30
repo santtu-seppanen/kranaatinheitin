@@ -68,7 +68,7 @@ def luku(n):
 
 # Hyvin lyhyt sana onnistuu parhaiten lauseen lopussa: sanotaan koko lause, ja otetaan tauon jälkeinen osa.
 KEHYS = {"Tulta!": "Huomio, tulta!", "Toinen,": "Seuraava panos, toinen.", "Jatka,": "Korjaus on, jatka.",
-         "November,": "Kirjain on, november.", "Maik,": "Kirjain on, maik."}
+         "Lyhennä,": "Korjaus on, lyhennä.", "Vasemmalle,": "Korjaus on, vasemmalle."}
 
 PANOKSET = ["Nollas", "Ensimmäinen", "Toinen", "Kolmas", "Neljäs", "Viides"]
 KERRAT = ["Kerran", "Kaksi kertaa", "Kolme kertaa", "Neljä kertaa", "Viisi kertaa"]
@@ -105,7 +105,7 @@ def rivit():
 def tulenjohto():
     """Maalin koordinaatit numero kerrallaan ja NATO-aakkosin (suomalaisittain äännettynä) ja korjaus täysinä kymmeninä."""
     for a, t in [("vasemmalle", "Vasemmalle,"), ("oikealle", "Oikealle,"), ("jatka", "Jatka,"), ("lyhenna", "Lyhennä,"),
-                 ("whiskey", "Viski,"), ("november", "November,"), ("mike", "Maik,"), ("tuhat", "Tuhat,")]:
+                 ("whiskey", "Viski,"), ("november_mike", "November maik,"), ("tuhat", "Tuhat,")]:
         yield "tulenjohto", a, t, KESKEN
     for t in ["Tulikomentoja!"] + [a for a in AMMUNTA if "lataa" not in a]:  # arvot eivät muutu
         yield "tulenjohto", avain(t), t, KASKY
@@ -147,7 +147,8 @@ def huudot(y, sr, np, tauko=9):
             hiljaa += 1
             if hiljaa >= tauko:
                 if i - hiljaa - alku >= 12:
-                    palat.append(y[max(0, alku - 2) * n:(i - hiljaa + 5) * n])
+                    # viimeinen huuto loppuun asti: hiljainen loppu-k jäisi muuten pois (hiljaisuus rajataan myöhemmin)
+                    palat.append(y[max(0, alku - 2) * n:len(y) if i >= len(aani) else (i - hiljaa + 5) * n])
                 alku = None
     return palat or [y]
 
@@ -201,7 +202,7 @@ def main():
             if teksti in KEHYS:
                 kaikki = k.puhu(ohje, KEHYS[teksti].replace("!", "."), siemen + n, ref)
                 osa, kuultu = huudot(kaikki, k.sr, np, 16)[-1], k.kuule(kaikki)  # k ja t katkaisevat äänen jo 0,1 s
-                s = len(osa) / k.sr
+                s = len(N.rajaa(np.asarray(osa, dtype=np.float64), k.sr, 0.005, 0.03)) / k.sr
                 virhe = N.cer(N.siisti(KEHYS[teksti]), N.siisti(kuultu)) + (0.0 if 0.05 * len(teksti) + 0.05 < s < 0.35 + 0.09 * len(teksti) else 1.0)
                 ehdokkaat.append((virhe, osa, kuultu, s))
                 if virhe <= riittaa:

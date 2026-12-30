@@ -221,6 +221,8 @@ var _t := 0.0
 var _seq: Array = []  # [aika, Callable]
 var _bubbles: Array = []  # [rooli, teksti, aika]
 var _note := ""  # kerrontalaatikko
+var _note_rivi := 0  # kerrontalaatikon ylin näkyvä rivi (vieritys)
+var _note_veto := 0.0  # vierityksen ja vedon murto-osa (rivejä)
 var _note_t := 0.0
 var phase := "taso"
 var _sel := 0  # valikon rivi (rooli / komento)
@@ -3318,8 +3320,33 @@ func _say(r: String, text: String, t := 3.2) -> void:
 
 
 func _narrate(text: String, t := 4.0) -> void:
+	if text != _note:
+		_note_rivi = 0
 	_note = text
 	_note_t = t
+
+
+## Palautetta (iskemät, tulosruutu, rike) ja iskun katselua ei ohita napautus, joka oli tarkoitettu edelliseen vaiheeseen
+## (TULTA, VALMIS): Enteriä pidetään pohjassa, ja painallus alkaa vasta tässä vaiheessa.
+const OHITUS_PITO := 0.8  # s
+var _pito := -1.0  # s painalluksen alusta, alle 0 = ei painettu tässä vaiheessa
+
+
+func pitovaihe() -> bool:
+	return phase in ["cutscene", "tulos", "rike"] or phase == "ammunta" and isku() and not _tm.hj() and not _tm.odottaa()
+
+
+func _enter_pidetty(delta: float) -> bool:
+	if Input.is_action_just_pressed("interact"):
+		_pito = 0.0
+	elif not Input.is_action_pressed("interact"):
+		_pito = -1.0
+	elif _pito >= 0.0:
+		_pito += delta
+	if _pito < OHITUS_PITO:
+		return false
+	_pito = -1.0
+	return true
 
 
 func _read_input(delta: float) -> void:
@@ -3327,7 +3354,7 @@ func _read_input(delta: float) -> void:
 	var esc_new := esc and not _esc_prev
 	_esc_prev = esc
 	if phase == "cutscene":
-		if esc_new or Input.is_action_just_pressed("interact"):
+		if esc_new or _enter_pidetty(delta):
 			skip_cutscene()
 		return
 	if esc_new and esc_tauko:
@@ -3363,8 +3390,15 @@ func _read_input(delta: float) -> void:
 				vaihda_kirja()
 			return
 	match phase:
-		"pystytys", "havainto_info", "tulos", "rike":
+		"pystytys", "havainto_info":
+			if not _kiikari_hold:
+				for a: String in ["forward", "back"]:
+					if Input.is_action_just_pressed(a):
+						vierita_kerrontaa(1 if a == "back" else -1)
 			if Input.is_action_just_pressed("interact"):
+				advance()
+		"tulos", "rike":
+			if _enter_pidetty(delta):
 				advance()
 		# Valinnat ovat vierekkäin ruudulla, joten niitä selataan ←/→ ja vahvistetaan Enterillä.
 		"taso":
@@ -3387,11 +3421,11 @@ func _read_input(delta: float) -> void:
 				if Input.is_action_just_pressed("interact"):
 					kuittaa()
 		"ammunta":
-			if Input.is_action_just_pressed("interact"):
-				if _tm.odottaa():
+			if _tm.odottaa():
+				if Input.is_action_just_pressed("interact"):
 					_tm.paina()
-				else:
-					ohita_isku()
+			elif _enter_pidetty(delta):
+				ohita_isku()
 		"suuntaus":
 			if role == "suuntaaja":
 				# Ilman Shiftiä tarkka liike, Shift rullaa nopeasti.
@@ -4221,6 +4255,9 @@ func _kortin_painallus(ev: InputEvent) -> void:
 func _input(ev: InputEvent) -> void:
 	if phase in ["taso", "menetelma", "rooli"]:
 		_kortin_painallus(ev)
+		return
+	if not kirja_auki() and _vierita_syotteella(ev):
+		get_viewport().set_input_as_handled()
 		return
 	var nappi := ev as InputEventMouseButton
 	if nappi != null and nappi.pressed and nappi.button_index == MOUSE_BUTTON_LEFT and not kosketus and kirjanappi_kaytossa() \
@@ -5379,7 +5416,7 @@ func _try_fire() -> void:
 	if isku():
 		_isku_alku = _shots
 		_set_cam("wide")
-		_narrate("ISKU: %d %s%s niin nopeasti kuin pystytään. %s ohittaa." % [_rounds, "kranaatti" if _rounds == 1 else "kranaattia",
+		_narrate("ISKU: %d %s%s niin nopeasti kuin pystytään. %s pohjassa ohittaa." % [_rounds, "kranaatti" if _rounds == 1 else "kranaattia",
 			" putkea kohti, joukkueelta %d," % _sarjan_iskemat() if koord() else "", Settings.cap("interact")], 8.0)
 		var ajat := _latausajat(_rounds)
 		for n in _rounds - 1:
@@ -6869,6 +6906,7 @@ func _start_cutscene() -> void:
 	_obs_sarja = ""
 	_obs_korjaus = ""
 	phase = "cutscene"
+	_pito = -1.0
 	_cut_id += 1
 	_cut_shown = 0
 	_cut_stats = ""
@@ -7098,6 +7136,7 @@ var _tulos := {}  # suorituksen analyysi tulosruutuun (analyysi.gd)
 
 func _show_result() -> void:
 	phase = "tulos"
+	_pito = -1.0
 	_note_t = 0.0
 	_set_cam("wide")
 	_bubbles.clear()
@@ -7110,6 +7149,7 @@ func _rikos(why: String) -> void:
 		return
 	_rike = why
 	phase = "rike"
+	_pito = -1.0
 	_note_t = 0.0
 	_seq.clear()
 	_flying.clear()
@@ -7662,9 +7702,9 @@ func _update_hint() -> void:
 			t = "↑↓ korkokampi  ←→ sivukampi   %s nopea   %s on–on   %s" if apu else ["←→ sivu  ↑↓ koro   %s nopea   %s seuraava   %s", "←→ suuntakampi   %s nopea   %s onko?   %s", "apusuuntaaja tasaa   %s"][_lay_step]
 			t = t % ([quit] if _lay_step == 2 and not apu else [Settings.cap("sprint"), Settings.cap("interact"), _takaisin_ohje() + quit])
 		"cutscene":
-			t = "%s / Esc ohita" % Settings.cap("interact")
+			t = "%s pohjassa tai Esc: ohita" % Settings.cap("interact")
 		"tulos", "rike":
-			t = "%s %s" % [Settings.cap("interact"), "uusi harjoitus" if alone else "takaisin heitinpaikalle"]
+			t = "%s pohjassa: %s" % [Settings.cap("interact"), "uusi harjoitus" if alone else "takaisin heitinpaikalle"]
 	_keys.set_text("" if kosketus else t)  # puhelimella napit riittävät, näppäinohjeita ei näytetä
 
 
@@ -7680,10 +7720,9 @@ func _draw_ui() -> void:
 	elif _cam_mode == "lento" and not _flying.is_empty():
 		_draw_lento(s, k)
 	_bubble_rects.clear()
-	if _note_t > 0.0 and _note != "":  # kerrontalaatikko samoin mitoin kuin _draw_box piirtää sen
-		var nw := s.x - 280.0 * k - 280.0 * k
-		var nl := _wrap_lines(_note, nw - 32 * k, int(19 * k)).size()
-		_bubble_rects.append(Rect2(280.0 * k, 0, nw, 14 * k + (nl * 19 * 1.3 + 22) * k))
+	if _note_t > 0.0 and _note != "":
+		var nr := _kerronta_rect(s, k)
+		_bubble_rects.append(Rect2(nr.position.x, 0, nr.size.x, nr.end.y))
 	if role != "" and phase in ["havainto_info", "kasky", "ammunta", "havainto", "suuntaus"]:
 		_bubble_rects.append(Rect2(0, 0, 270.0 * k, (_status_ala + 4.0) * k))  # tilanneruutu
 	if phase == "taso":
@@ -7710,8 +7749,7 @@ func _draw_ui() -> void:
 	for b in _bubbles:  # suuntaimen kuvan päälle, mutta ei sen laatikoiden
 		_draw_bubble(b[0], b[1], s, k)
 	if _note_t > 0.0 and _note != "":
-		var nx := 280.0 * k
-		_draw_box(Rect2(nx, 14 * k, s.x - nx - nx, 0), _note, k)
+		_draw_kerronta(s, k)
 	if _obs_sarja != "" and phase in ["havainto", "kasky", "ammunta"] and _kiikari_hold and not (vaikea() and koord()):  # koord.menetelmässä TJ ilmoittaa itse
 		_draw_havainto(s, k)
 	_taso_leike.visible = kirja_auki() and laskija
@@ -7803,14 +7841,72 @@ func _draw_cutscene(s: Vector2, k: float) -> void:
 			_view.draw_string(font, br.position + Vector2(20 * k, (28 + i * 24) * k), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, int(18 * k), Color(0.97, 0.95, 0.88))
 
 
-func _draw_box(r: Rect2, text: String, k: float, size := 19) -> void:
-	var font := ThemeDB.fallback_font
-	var lines := _wrap_lines(text, r.size.x - 32 * k, int(size * k))
-	r.size.y = (lines.size() * size * 1.3 + 22) * k
+const KERRONTA_KOKO := 19
+
+
+## Kerrontalaatikko: leveällä ruudulla keskellä, kapealla tilanneruudun oikealta puolelta reunaan (tai kelloon) asti ja
+## pystyruudulla tilanneruudun alla. Pitkä teksti vieritetään, ettei laatikko peitä näkymää.
+func _kerronta_rect(s: Vector2, k: float) -> Rect2:
+	var kello := _kello_nakymassa() and not kosketus
+	var oikea := 280.0 if s.x >= 1120.0 * k else 190.0 if kello else 14.0
+	var r := Rect2(280.0 * k, 14.0 * k, s.x - (280.0 + oikea) * k, 0.0)
+	if r.size.x < 300.0 * k:  # tauko- tai kirjanappi jää tilanneruudun ja laatikon väliin
+		r = Rect2(14.0 * k, (maxf(150.0, _status_ala + 6.0) + (84.0 if kosketus else 42.0)) * k, s.x - 28.0 * k, 0.0)
+	var rivit := mini(_wrap_lines(_note, r.size.x - 40.0 * k, int(KERRONTA_KOKO * k)).size(), _kerronnan_enimmaisrivit())
+	r.size.y = (rivit * KERRONTA_KOKO * 1.3 + 22.0) * k
+	return r
+
+
+func _kerronnan_enimmaisrivit() -> int:
+	return 9  # noin kolmannes ruudun korkeudesta
+
+
+## Vieritys rivien verran (+ alas).
+func vierita_kerrontaa(rivia: int) -> void:
+	var s := _size()
+	var k := s.y / 720.0
+	var kaikki := _wrap_lines(_note, _kerronta_rect(s, k).size.x - 40.0 * k, int(KERRONTA_KOKO * k)).size()
+	_note_rivi = clampi(_note_rivi + rivia, 0, maxi(0, kaikki - _kerronnan_enimmaisrivit()))
+
+
+## Hiiren rulla, kosketuslevyn vieritys tai sormella veto kerrontalaatikon päällä.
+func _vierita_syotteella(ev: InputEvent) -> bool:
+	if _note_t <= 0.0 or _note == "" or not (ev is InputEventMouse or ev is InputEventPanGesture):
+		return false
+	var s := _size()
+	var k := s.y / 720.0
+	if not _kerronta_rect(s, k).has_point(ev.position):
+		return false
+	if ev is InputEventMouseButton and ev.pressed and ev.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		vierita_kerrontaa(1 if ev.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
+		return true
+	if ev is InputEventPanGesture:
+		_note_veto += ev.delta.y
+	elif ev is InputEventMouseMotion and (ev.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+		_note_veto -= ev.relative.y / (KERRONTA_KOKO * 1.3 * k)
+	else:
+		return false
+	var rivia := int(_note_veto)
+	_note_veto -= rivia
+	vierita_kerrontaa(rivia)
+	return true
+
+
+func _draw_kerronta(s: Vector2, k: float) -> void:
+	var r := _kerronta_rect(s, k)
+	var koko := int(KERRONTA_KOKO * k)
+	var rivit := _wrap_lines(_note, r.size.x - 40.0 * k, koko)
+	var n := _kerronnan_enimmaisrivit()
+	_note_rivi = clampi(_note_rivi, 0, maxi(0, rivit.size() - n))  # ikkunan koko voi muuttua
 	MG.kentta(_view, r, k)
-	for i in lines.size():
-		_view.draw_string(font, r.position + Vector2(16 * k, (14 + size + i * size * 1.3) * k), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1,
-			int(size * k), Color(0.97, 0.95, 0.88))
+	for i in mini(n, rivit.size()):
+		_view.draw_string(ThemeDB.fallback_font, r.position + Vector2(16.0, 14.0 + KERRONTA_KOKO * (1.0 + i * 1.3)) * k, rivit[_note_rivi + i],
+			HORIZONTAL_ALIGNMENT_LEFT, -1, koko, Color(0.97, 0.95, 0.88))
+	if rivit.size() > n:  # vierityspalkki
+		var ura := Rect2(r.end.x - 14.0 * k, r.position.y + 14.0 * k, 5.0 * k, r.size.y - 28.0 * k)
+		_view.draw_rect(ura, Color(0.42, 0.46, 0.33, 0.5))
+		_view.draw_rect(Rect2(ura.position + Vector2(0, ura.size.y * _note_rivi / rivit.size()), Vector2(ura.size.x, ura.size.y * n / rivit.size())),
+			Color(1.0, 0.85, 0.35))
 
 
 func _wrap_lines(text: String, w: float, size: int) -> Array:
@@ -7993,7 +8089,7 @@ func _draw_status(s: Vector2, k: float) -> void:
 	if _tm.hj() and koord():
 		rows.append("Kello %s" % Tulimuodot.kellonaika(_tm.kello))
 		rows.append(("AMPUKAA, tuloaika %s" % Tulimuodot.kellonaika(_tm.tuloaika)) if _tm.muoto == "tuloaika" and not _tm.arvot.is_empty()
-			else "Komento-osa: %s" % ("TULO, AMPUKAA" if _tm.muoto == "tuloaika" else "LATAA" if _tm.sanotaan_lataa() else "AMPUKAA"))
+			else "Komento-osa: %s" % ("TULO, AM" if _tm.muoto == "tuloaika" else "LATAA" if _tm.sanotaan_lataa() else "AMPUKAA"))
 	if koord():
 		rows.append("Ryhmät 1 ja 3: %s" % ryhmien_tila())
 	if sulku():
@@ -8773,8 +8869,7 @@ func _draw_taso(s: Vector2, k: float, sisalto := false) -> void:
 func _kaskyn_laatikko(s: Vector2, k: float) -> Rect2:
 	var y := 70.0 * k
 	if _note_t > 0.0 and _note != "":
-		var rivit := _wrap_lines(_note, s.x - 560.0 * k - 32 * k, int(19 * k)).size()
-		y = maxf(y, 14 * k + (rivit * 19 * 1.3 + 22) * k + 8 * k)
+		y = maxf(y, _kerronta_rect(s, k).end.y + 8 * k)
 	return Rect2(s.x * 0.5 - 310 * k, y, 620 * k, 40 * k)
 
 
