@@ -80,8 +80,8 @@ const FEET := [Vector3(-0.42, 0.0, -0.68), Vector3(0.42, 0.0, -0.68)]
 const CRANK_R := 0.06  # ruuvien käsipyörien säde
 const APU_KORO_LIIKE := 4.0  # apusuuntaajan lähikuvassa korkokammen liike näkyy putkessa näin moninkertaisena
 const APU_KALLISTUS := 0.012  # ja sivukuplan virhe kallistuksena (rad yksikköä kohti)
-const APU_SILMA := Vector3(-0.6, 1.65, -2.6)  # apusuuntaajan katse heittimeen (heittimen avaruus): silmä ja kohde
-const APU_KATSE := Vector3(-0.12, 0.45, -0.4)
+const APU_SILMA := Vector3(-0.6, 1.12, -1.25)  # apusuuntaajan silmät polvillaan tuen edessä (heittimen avaruus) ja katseen kohde
+const APU_KATSE := Vector3(-0.33, 0.4, -0.4)
 ## Maalit: suunta ja etäisyys (oikeat), arviot kartalta (havainto johtajalle), aikaraja (s) ja suuntauksen aikaraja.
 ## toiminta = suorasuuntauksen johtajan aika komennon alusta TULTA-merkkiin (s).
 ## p = panos (0–4, NPC-johtajan käsky), teho = tehoammunnan sarjan koko (NPC-johtaja). Maalina vihollisryhmä:
@@ -261,6 +261,7 @@ var sight_e := 500.0  # suuntaimeen asetettu korotus (korotuskupla keskellä, ku
 var _crank_a := Vector2.ZERO  # käsipyörien kulmat (suunta, korotus)
 var _lenkki: TorusMesh  # tuen ketjun yhteinen lenkki
 var _crank_t := 0.0  # sivukuplan kammen kulma
+var _kampi_nakyva := Vector2.ZERO  # näkyvät kulmat (korkokampi, sivukampi): seuraavat pehmeästi, joten kampi ei pysähdy nykäyksellä
 var _apu_ankkuri := NAN  # korko, josta lähikuvan liioiteltu liike lasketaan
 var _pari_t := 0.0  # tietokonesuuntaajan tähtäys rumpujen jälkeen (s), ennen kuin heitin liikkuu
 ## Suuntaaja hiirellä: ampuma-arvot pyöritetään suuntaimen nuppeihin (dial_s, dial_e), suuntain suunnataan laattaan ja
@@ -2236,8 +2237,11 @@ func _apply_heitin() -> void:
 		_apu_ankkuri = NAN
 	elif is_nan(_apu_ankkuri):
 		_apu_ankkuri = tube_e
-	var key := "%.2f/%.2f/%.2f/%.2f/%.2f/%.2f/%.2f/%.2f/%.3f/%.0f/%s" % [tube_s, tube_e, tilt, sight_e, _crank_a.x, _crank_a.y, _crank_t,
-		_jalat_s, _jalkaote, _suunnastus, lahikuva] + "/%.0f/%.0f" % [dial_s, dial_e]
+	var kulmat := Vector2(_crank_a.y, _crank_t)
+	_kampi_nakyva = _kampi_nakyva.lerp(kulmat, 1.0 - exp(-9.0 * get_process_delta_time())) if lahikuva and _kampi_nakyva.distance_to(kulmat) > 0.005 else kulmat
+	var vuorossa := _vuorossa_kampi()
+	var key := "%.2f/%.2f/%.2f/%.2f/%.2f/%.2f/%.2f/%.2f/%.3f/%.0f/%s" % [tube_s, tube_e, tilt, sight_e, _crank_a.x, _kampi_nakyva.x, _kampi_nakyva.y,
+		_jalat_s, _jalkaote, _suunnastus, lahikuva] + "/%.0f/%.0f/%s" % [dial_s, dial_e, vuorossa]
 	if key == _built_key:
 		return
 	_built_key = key
@@ -2291,7 +2295,7 @@ func _apply_heitin() -> void:
 	var vaihde := hub + u * 0.085
 	B.tube(tuki, vaihde - u * 0.038, vaihde + u * 0.038, 0.047, MUSTA.lightened(0.05))
 	B.mesh(tuki, B.boxm(Vector3(0.045, 0.012, 0.004)), vaihde + Vector3(0, 0, -0.047), Color(0.75, 0.6, 0.2))
-	_kahvakampi(tuki, vaihde + Vector3(-0.062, 0, -0.012), _crank_a.y, "korotusruuvi")
+	_kahvakampi(tuki, vaihde + Vector3(-0.062, 0, -0.012), _kampi_nakyva.x, "korotusruuvi", vuorossa)
 	# Sivukuplan säätötanko pylvään alapäästä vasempaan jalkaan, kampi jalan ulkopuolella.
 	var liitos := ala - u * 0.035
 	var jalalla := hub.lerp(jalat[0], (hub.y - liitos.y) / (hub.y - jalat[0].y))
@@ -2301,7 +2305,7 @@ func _apply_heitin() -> void:
 	B.tube(tuki, liitos.lerp(paa, 0.42), paa, 0.023, MUSTA)
 	B.tube(tuki, jalalla - suunta * 0.022, jalalla + suunta * 0.022, 0.031, MUSTA.lightened(0.08))
 	B.tube(tuki, liitos - suunta * 0.03, liitos + suunta * 0.045, 0.027, MUSTA.lightened(0.08))
-	_kahvakampi(tuki, paa + suunta * 0.012, _crank_t, "sivuruuvi")
+	_kahvakampi(tuki, paa + suunta * 0.012, _kampi_nakyva.y, "sivuruuvi", vuorossa)
 	# Suuntain (suuntain.gd) poikkiputken vasemmassa päässä.
 	var sn: Node3D = _parts["suuntain"]
 	for c in sn.get_children():
@@ -2372,16 +2376,38 @@ func _sivupyora(parent: Node3D, c: Vector3, a: float, kallistus: Basis) -> void:
 	_heitin.set_meta("suuntaruuvi", c)
 
 
+static var _hehku: StandardMaterial3D  # vuorossa olevan kammen yhteinen materiaali
+
+
+## Apusuuntaajan vuorossa oleva kampi ("" = ei korostusta). Korkoa voi korjata heti, sivua vasta kun suuntaaja on saanut
+## kollimaattorin puoliväliin ja kysyy "Onko?"; silloin sivukampi on ensin vuorossa. Vaikealla kuplat luetaan
+## itse, joten siellä korostuu vain kampi, jota käännetään.
+func _vuorossa_kampi() -> String:
+	if not (apu and _sight_view() and phase == "suuntaus"):
+		return ""
+	if vaikea():
+		return "sivuruuvi" if absf(_kampi_nakyva.y - _crank_t) > 0.02 else "korotusruuvi" if absf(_kampi_nakyva.x - _crank_a.y) > 0.02 else ""
+	return "sivuruuvi" if _onko_kysytty and absf(tilt / 8.0) >= Suuntain3D.KESKELLA else "korotusruuvi" if absf((tube_e - sight_e) / 12.0) >= Suuntain3D.KESKELLA else ""
+
+
 ## Kampi (akseli X, ulospäin -X): napa, varsi kulmassa a ja kirkas nuppi.
-func _kahvakampi(parent: Node3D, c: Vector3, a: float, id: String) -> void:
+func _kahvakampi(parent: Node3D, c: Vector3, a: float, id: String, vuorossa: String) -> void:
 	var w := Node3D.new()
 	w.position = c
 	w.rotation.x = a
 	parent.add_child(w)
-	B.mesh(w, B.cyl(0.021, 0.025, 0.03, 16), Vector3(0.008, 0, 0), MUSTA.lightened(0.08), Vector3(0, 0, 90))
-	B.tube(w, Vector3(-0.008, 0, 0), Vector3(-0.022, 0.066, 0), 0.009, MUSTA.lightened(0.18))
-	B.tube(w, Vector3(-0.022, 0.066, 0), Vector3(-0.072, 0.066, 0), 0.006, HOPEA)
-	B.mesh(w, B.cyl(0.013, 0.013, 0.038, 12), Vector3(-0.062, 0.066, 0), HOPEA.lightened(0.25), Vector3(0, 0, 90))
+	var osat := [B.mesh(w, B.cyl(0.021, 0.025, 0.03, 16), Vector3(0.008, 0, 0), MUSTA.lightened(0.08), Vector3(0, 0, 90)),
+		B.tube(w, Vector3(-0.008, 0, 0), Vector3(-0.022, 0.066, 0), 0.009, MUSTA.lightened(0.18)),
+		B.tube(w, Vector3(-0.022, 0.066, 0), Vector3(-0.072, 0.066, 0), 0.006, HOPEA),
+		B.mesh(w, B.cyl(0.013, 0.013, 0.038, 12), Vector3(-0.062, 0.066, 0), HOPEA.lightened(0.25), Vector3(0, 0, 90))]
+	if id == vuorossa:
+		if _hehku == null:
+			_hehku = StandardMaterial3D.new()
+			_hehku.albedo_color = Color(1.0, 0.78, 0.25)
+			_hehku.emission_enabled = true
+			_hehku.emission = Color(1.0, 0.7, 0.15)
+		for o: MeshInstance3D in osat:
+			o.material_override = _hehku
 	_heitin.set_meta(id, c)  # akselin kohta (heittimen avaruus)
 
 
@@ -2706,7 +2732,11 @@ func _pose_hands() -> void:
 		# Ranteiden suunnat ovat kiinteät heittimeen nähden: edellisen ruudun kädestä tai olkapäästä laskettu suunta heiluisi
 		# tai kääntyisi ympäri, kun kohde on lähellä olkapäätä.
 		var sormet := _heitin.global_basis * Vector3(0, 0.6, -0.8)
-		_hand(sj, "_l", nupit, -face, -1.0, sormet, PALM_GAP, 1.0, Vector3.ZERO, true)
+		if apu and _sight_view():  # rummut on käännetty: käsi polvelle, ettei se peitä suuntainta apusuuntaajalta
+			var polvi: Vector3 = sj.bone_position("calf_l").lerp(sj.bone_position("thigh_l"), 0.15) + Vector3(0, 0.08, 0)
+			_hand(sj, "_l", sj.to_global(polvi), Vector3.DOWN, -1.0, -sj.global_basis.z, PALM_GAP, 1.0, Vector3.ZERO, true)
+		else:
+			_hand(sj, "_l", nupit, -face, -1.0, sormet, PALM_GAP, 1.0, Vector3.ZERO, true)
 		var pyora := _heitin.to_global(_heitin.get_meta("suuntaruuvi", Vector3.ZERO) + Vector3(0, 0.055, 0))  # sivupyörän päältä
 		_hand(sj, "_r", pyora, Vector3.DOWN, 1.0, _heitin.global_basis * Vector3(0.9, 0, -0.44), PALM_GAP, 1.0, Vector3.ZERO, true)
 	if not asemaan:
@@ -5188,7 +5218,7 @@ func kuittaa() -> void:
 
 func _step_text() -> String:
 	if apu:
-		return "Kun suuntaaja kysyy \"Onko?\", tuo kuplat keskelle: ensin sivukampi ←→, sitten korkokampi ↑↓ (Shift nopea). %s = \"On – on!\"" % Settings.action_key("interact")
+		return "Tuo korokupla keskelle korkokammella ↑↓ jo suuntauksen aikana. Kun suuntaaja kysyy \"Onko?\", tuo sivukupla keskelle sivukammella ←→ (Shift nopea). %s = \"On – on!\"" % Settings.action_key("interact")
 	match _lay_step:
 		0:
 			return "1/2 Rummut: aseta suuntaimeen sivu %s (←→) ja koro %d (↑↓). Shift nopea. %s = valmis." % [suunta_text(ordered_s), int(ordered_e), Settings.action_key("interact")]
@@ -5231,8 +5261,8 @@ func lay_confirm() -> void:
 func _miehiston_pari(delta: float) -> void:
 	if apu:
 		if phase == "suuntaus" or _dial_s_on:
-			dial_s = move_toward(dial_s, ordered_s, 150.0 * delta)
-		if phase == "suuntaus" or _dial_e_on:
+			dial_s = move_toward(dial_s, ordered_s, 250.0 * delta)  # heti, kun sivu on kuultu komennosta
+		if (phase == "suuntaus" or _dial_e_on) and dial_s == ordered_s:  # koro vasta sivun jälkeen
 			dial_e = move_toward(dial_e, ordered_e, 150.0 * delta)
 		# Rumpujen merkintä ei liikuta heitintä: vasta kun lukemat on merkitty ja laattaan tähdätty, putki kääntyy.
 		var merkitty := phase == "suuntaus" and dial_s == ordered_s and dial_e == ordered_e
@@ -8876,7 +8906,7 @@ func _kaskyn_laatikko(s: Vector2, k: float) -> Rect2:
 const TAHTAYSSILMA := Vector3(-0.32, 0.87, 0.35)  # suuntaajan silmän paikka: laatta ja apukeppi mitataan siitä
 const APU_VASEMMALLA := Vector3(-1.6, 0, -1.6)
 const APU_VASEMMALLA_NOJA := 0.45
-const APU_FOV := 40.0  # apusuuntaajan näkymä heittimeen
+const APU_FOV := 57.0  # apusuuntaajan näkymä heittimeen
 
 
 ## Suuntaajan ja apusuuntaajan näkymä. Suuntaaja katsoo heittimen takaa suuntaimen yli: rummut käännetään ja kollimaattorin
@@ -8891,10 +8921,17 @@ func _draw_sight(s: Vector2, k: float) -> void:
 	var act_s := not apu and ((phase == "suuntaus" and _lay_step == 0) or (phase == "kasky" and _dial_s_on))
 	var act_e := not apu and ((phase == "suuntaus" and _lay_step == 0) or (phase == "kasky" and _dial_e_on))
 	var ala := _suuntaimen_ala(s)
-	_suuntain3d.paivita(Vector2i(ala.size), -(tube_e - sight_e) / 12.0, tilt / 8.0)
-	MG.box(_view, ala, Color(0.04, 0.05, 0.04, 0.82), int(8 * k), 0)
+	_suuntain3d.paivita(Vector2i(ala.size), -(tube_e - sight_e) / 12.0, tilt / 8.0, apu, not (apu and vaikea()))
+	if apu:  # suurennoksesta viiva oikeaan suuntaimeen
+		var laite: Vector2 = _cam.unproject_position(_ikkunan_kohta(Vector3(0.02, -0.11, 0))) * (s / Vector2(_vp.size))
+		var kulma := Vector2(ala.position.x, clampf(laite.y, ala.position.y + 12 * k, ala.end.y - 12 * k))
+		_view.draw_line(laite, kulma, Color(1.0, 0.85, 0.4, 0.8), 2.0 * k, true)
+		_view.draw_circle(laite, 4.0 * k, Color(1.0, 0.85, 0.4))
+		_draw_kampien_nappaimet(s, k, font)
+	MG.box(_view, ala, Color(0.04, 0.05, 0.04, 0.82), int(8 * k), 0, Color(1.0, 0.85, 0.4, 0.8), int(2 * k) if apu else 0)
 	if apu:
-		_draw_kammet(s, k, font, [["sivuruuvi", "SIVUKAMPI ←→"], ["korotusruuvi", "KORKOKAMPI ↑↓"]])
+		if _hehku != null:
+			_hehku.emission_energy_multiplier = 0.55 + 0.35 * sin(_t * 5.0)
 	elif rummut:
 		_draw_lukemat(s, k, font, act_s, act_e)
 	else:
@@ -8903,7 +8940,20 @@ func _draw_sight(s: Vector2, k: float) -> void:
 	_draw_suuntaajan_tiedot(s, k, font, c, pic)
 
 
-## Pelaajan omat kammet ympyröityinä heittimessä nimineen.
+## Apusuuntaajan kampien näppäimet kampien vieressä: vuorossa oleva kullanvärisenä.
+func _draw_kampien_nappaimet(s: Vector2, k: float, font: Font) -> void:
+	var vuorossa := _vuorossa_kampi()
+	for m: Array in [["korotusruuvi", "KORKO ↑↓", -1.0], ["sivuruuvi", "SIVU ←→", 1.0]]:
+		var p: Vector2 = _cam.unproject_position(_heitin.to_global(_heitin.get_meta(m[0]))) * (s / Vector2(_vp.size))
+		var r := Rect2(p + Vector2(m[2] * 112.0 - 55.0, -14.0) * k, Vector2(110, 28) * k)
+		r.position.x = clampf(r.position.x, 6.0 * k, s.x - r.size.x - 6.0 * k)
+		var oma: bool = m[0] == vuorossa
+		MG.box(_view, r, Color(0.04, 0.05, 0.04, 0.8), int(6 * k), 0)
+		_view.draw_string(font, r.position + Vector2(0, 20 * k), m[1], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(16 * k),
+			Color(1.0, 0.85, 0.4) if oma else Color(0.8, 0.8, 0.74, 0.8))
+
+
+## Suuntaajan kampi ympyröitynä heittimessä nimineen.
 func _draw_kammet(s: Vector2, k: float, font: Font, kammet: Array) -> void:
 	var kulta := Color(1.0, 0.85, 0.4, 0.9)
 	var mittakaava := s / Vector2(_vp.size)
@@ -8935,6 +8985,10 @@ func _draw_lukemat(s: Vector2, k: float, font: Font, sivu_vuorossa: bool, koro_v
 
 ## Kuplien suurennoksen alue ruudulla.
 func _suuntaimen_ala(s: Vector2) -> Rect2:
+	if apu:  # suuntaimen vieressä oikealla, sekuntikellon ja oikean alakulman laatikon välissä
+		var k := s.y / 720.0
+		var koko := Vector2(minf(390.0 * k, s.x * 0.45), (190.0 if kosketus else 225.0) * k)
+		return Rect2(Vector2(s.x - koko.x - 16.0 * k, 200.0 * k), koko)
 	if kosketus:
 		return Rect2(s.x * 0.02, s.y * 0.3, s.x * 0.22, s.y * 0.2)
 	return Rect2(s.x * 0.015, s.y * 0.74, s.x * 0.22, s.y * 0.2)

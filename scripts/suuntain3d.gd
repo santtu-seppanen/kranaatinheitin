@@ -9,12 +9,19 @@ const PUNAINEN := Color(0.85, 0.12, 0.08)
 const KUPLA_VARA := 0.24  # kuplan liike putkessa keskeltä reunaan
 const ALA := Vector2(2.3, 1.25)  # näkyviin mahtuva leveys ja korkeus katsepisteen tasossa
 const KATSE := Vector3(0.05, 0.3, 0.0)
+const ALA_EDESTA := Vector2(1.8, 1.12)  # sama apusuuntaajan suurennoksessa
+const KATSE_EDESTA := Vector3(0.03, 0.06, 0.0)
 const SUUNTA := Vector3(0.02, 0.16, 1.0)
+const KESKELLA := 0.2  # tätä pienempi poikkeama (-1..1) = kupla keskellä
 const KUPLAT := [Vector3(-0.65, 0.25, 0.0), Vector3(0.65, 0.05, 0.0)]  # [korokupla, sivukupla]
+const KUPLAT_EDESTA := [Vector3(0.55, 0.0, 0.0), Vector3(-0.38, -0.02, 0.0)]  # apusuuntaaja katsoo suuntainta edestä
 const NIMET := [Vector3(0, 0.52, 0), Vector3(0, 0.22, 0)]
 
 var _kamera: Camera3D
 var _kuplat: Array[MeshInstance3D] = []  # [korokupla, sivukupla]
+var _putket: Array[Node3D] = []
+var _kehykset: Array[MeshInstance3D] = []
+var _nimet: Array[Label3D] = []
 
 
 func _init() -> void:
@@ -48,14 +55,15 @@ func _rakenna_kupla(pysty: bool, paikka: Vector3) -> void:
 	if pysty:
 		n.rotation_degrees.z = -90.0  # paikallinen +X osoittaa alas
 	add_child(n)
-	B.mesh(n, B.boxm(Vector3(0.82, 0.22, 0.14)), Vector3(0, 0, -0.08), TUMMA)
+	_putket.append(n)
+	_kehykset.append(B.mesh(n, B.boxm(Vector3(0.82, 0.22, 0.14)), Vector3(0, 0, -0.08), TUMMA))
 	B.mesh(n, B.boxm(Vector3(0.72, 0.14, 0.02)), Vector3(0, 0, 0.0), Color(0.6, 0.78, 0.28))
 	for x: float in [-0.11, 0.11]:
 		B.mesh(n, B.boxm(Vector3(0.012, 0.14, 0.012)), Vector3(x, 0, 0.045), PUNAINEN)
 	var kupla := B.mesh(n, B.capsule(0.052, 0.2), Vector3(0, 0, 0.02), ASTEIKKO, Vector3(0, 0, 90))
 	kupla.scale.z = 0.4
 	_kuplat.append(kupla)
-	_teksti(self, "KOROKUPLA" if pysty else "SIVUKUPLA", paikka + NIMET[0 if pysty else 1], 32, ASTEIKKO)
+	_nimet.append(_teksti(self, "KOROKUPLA" if pysty else "SIVUKUPLA", paikka + NIMET[0 if pysty else 1], 60, ASTEIKKO))
 
 
 func _teksti(vanhempi: Node, teksti: String, paikka: Vector3, koko: int, vari: Color, reunus := 8) -> Label3D:
@@ -71,15 +79,21 @@ func _teksti(vanhempi: Node, teksti: String, paikka: Vector3, koko: int, vari: C
 	return l
 
 
-## Kuplat ajan tasalle (-1..1, 0 = keskellä) ja yksi ruutu piirtoon.
-func paivita(koko: Vector2i, korokupla: float, sivukupla: float) -> void:
+## Kuplat ajan tasalle (-1..1, 0 = keskellä) ja yksi ruutu piirtoon. Edestä katsottuna sivukupla on vasemmalla ja korokupla
+## oikealla. Ilman vihjettä (vaikea) väri ei kerro, onko kupla keskellä.
+func paivita(koko: Vector2i, korokupla: float, sivukupla: float, edesta := false, vihje := true) -> void:
 	size = koko
 	var k := [korokupla, sivukupla]
 	for i in 2:
 		var x := clampf(k[i], -1.0, 1.0)
 		_kuplat[i].position.x = x * KUPLA_VARA
-		_kuplat[i].material_override = B.mat(Color(0.3, 1.0, 0.4) if absf(x) < 0.2 else Color(0.96, 0.98, 0.88))
-	var korkeus := maxf(ALA.y, ALA.x * koko.y / maxf(koko.x, 1))
+		_putket[i].position = (KUPLAT_EDESTA if edesta else KUPLAT)[i]
+		_nimet[i].position = _putket[i].position + NIMET[i]
+		_kehykset[i].material_override = B.mat(Color(0.15, 0.6, 0.2) if edesta and vihje and absf(x) < KESKELLA else TUMMA)
+		_kuplat[i].material_override = B.mat(Color(0.3, 1.0, 0.4) if vihje and absf(x) < KESKELLA else Color(0.96, 0.98, 0.88))
+	var ala := ALA_EDESTA if edesta else ALA
+	var katse := KATSE_EDESTA if edesta else KATSE
+	var korkeus := maxf(ala.y, ala.x * koko.y / maxf(koko.x, 1))
 	var etaisyys := korkeus * 0.5 / tan(deg_to_rad(_kamera.fov) * 0.5)
-	_kamera.look_at_from_position(KATSE + SUUNTA.normalized() * etaisyys, KATSE)
+	_kamera.look_at_from_position(katse + SUUNTA.normalized() * etaisyys, katse)
 	render_target_update_mode = SubViewport.UPDATE_ONCE

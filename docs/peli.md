@@ -66,7 +66,7 @@
    | Rooli | Säätimet | Tietokoneen ohjaama pari |
    |---|---|---|
    | suuntaaja | suuntaimen sivu ja koro (←→, ↑↓), sitten suuntakampi (←→), jolla kollimaattori tähdätään; Enter | apusuuntaaja tasaa kuplat |
-   | apusuuntaaja | korkokampi (↑↓) ja sivukampi (←→), joilla kuplat tuodaan keskelle; Enter | suuntaaja kääntää rummut ja suuntakammen |
+   | apusuuntaaja | korkokampi (↑↓) ja sivukampi (←→), joilla kuplat tuodaan keskelle; Enter. Näkymä on hänen silmistään tuen edestä: vuorossa oleva kampi hehkuu (korkokampi heti, sivukampi vasta, kun suuntaaja on puolivälissä ja kysyy "Onko?"; vaikealla vain käännettäessä), ja kuplat ovat suurennettuina suuntaimen vieressä edestä katsottuna, sivu vasemmalla ja koro oikealla | suuntaaja kääntää rummut (ensin sivu heti sen kuultuaan, sitten koro) ja suuntakammen |
 
    Kun rummut ovat oikein, niihin ei enää palata: jäljellä on suuntaus yhdessä apusuuntaajan
    kanssa. Rumpujen merkintä ei liikuta heitintä. Se liikkuu vasta tähtäyksen jälkeen, kun putkea siirretään kammella.

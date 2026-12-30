@@ -202,6 +202,24 @@ func _tarkista_saatimet(peli: Node) -> void:
 		_vika("suuntakampi ei käänny")
 	print("TESTI säätimet: %s" % rooli)
 	if apu:
+		for r: String in ["s", "e"]:
+			peli.set("dial_" + r, float(peli.get("ordered_" + r)) - 50.0)
+		peli.call("_miehiston_pari", 0.1)
+		if float(peli.get("dial_s")) <= float(peli.get("ordered_s")) - 50.0 or float(peli.get("dial_e")) != float(peli.get("ordered_e")) - 50.0:
+			_vika("suuntaaja ei aseta sivua ennen koroa")
+		if not peli.call("vaikea"):
+			var alku := [peli.get("tilt"), peli.get("_onko_kysytty"), peli.get("phase"), peli.get("tube_e")]
+			peli.set("phase", "suuntaus")
+			peli.set("tilt", 8.0)
+			var vuorot := []
+			for v: Array in [[false, 0.0], [false, 12.0], [true, 12.0]]:  # [suuntaaja puolivälissä, korokuplan virhe]
+				peli.set("_onko_kysytty", v[0])
+				peli.set("tube_e", float(peli.get("sight_e")) + v[1])
+				vuorot.append(peli.call("_vuorossa_kampi"))
+			if vuorot != ["", "korotusruuvi", "sivuruuvi"]:
+				_vika("kampien vuorot väärin: %s" % [vuorot])
+			for i in 4:
+				peli.set(["tilt", "_onko_kysytty", "phase", "tube_e"][i], alku[i])
 		await _kadet_vakaat(peli)
 		await _tasaa_oikeasti(peli)
 	else:
