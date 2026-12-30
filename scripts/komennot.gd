@@ -43,6 +43,20 @@ static func arvokomento(teksti: String) -> bool:
 		or RegEx.create_from_string("^(\\d+-\\d\\d|%s+)!?$" % luku).search(teksti) != null
 
 
+## Laskijan ilmoitus heittimenjohtajalle ("Panos 1, sivu 31-26, koro 540.") äänitteinä.
+static func laskijan_osat(teksti: String) -> Array:
+	var m := RegEx.create_from_string("^Panos (\\d), sivu (\\d+)-(\\d\\d), koro (\\d+)").search(teksti)
+	if m == null:
+		return []
+	var koro := m.get_string(4).to_int()
+	var out := ["panos_" + m.get_string(1), "sivu_%d" % m.get_string(2).to_int(), "pari_" + m.get_string(3)]
+	out += ["koro_%d" % (koro / 100), "luku_%d" % (koro % 100)] if koro % 100 > 0 else ["koro_tasan_%d" % (koro / 100)]
+	for a: String in out:
+		if not ResourceLoader.exists(tiedosto(a, "laskija")):
+			return []
+	return out
+
+
 ## Johtajan lukukomento äänitteinä: sivu "31-26", koro (piiruina) tai panos ja peruslukemakomento kokonaisina.
 static func arvon_osat(teksti: String, koro: int) -> Array:
 	var sivu := RegEx.create_from_string("^(\\d+)-(\\d\\d)!?$").search(teksti)

@@ -3316,6 +3316,13 @@ func _speak(r: String, text: String) -> void:
 		elif not auto:
 			Sfx.sano(r, arvo)
 		return
+	if r == "laskija" and text.begins_with("Panos "):  # ampuma-arvot heittimenjohtajalle
+		var arvot := Komennot.laskijan_osat(text)
+		if arvot.is_empty():
+			_diag("PUHE puuttuu %s: %s" % [r, text])
+		elif not auto:
+			Sfx.sano(r, arvot)
+		return
 	text = Komennot.puhuttava(text)
 	if text == "":
 		return
