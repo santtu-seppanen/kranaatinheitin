@@ -268,7 +268,9 @@ kuten muissakin koordinaattimenetelmän tehtävissä, ja joukkueena kaikki kolme
 - **Myöhästyminen.** Myöhästynyt este ammutaan silti, ja se putoaa myöhästymisen verran ryhmän taakse. TJ korjaa
   iskemistä uuteen esteeseen ja antaa 10 s pidemmän ennakon (enintään +30 s).
 - **Panos.** Alle noin 350 m:n panos 1 ei enää sovi, vaan on vaihdettava panokseen 0.
-- **Loppu.** Hyökkäys on torjuttu, kun 75 % ryhmästä on kaatunut. Tehtävä epäonnistuu, jos ryhmä pääsee 200 m:n päähän
+- **Loppu.** Hyökkäys on torjuttu, kun 75 % ryhmästä on kaatunut. Virheetön suoritus estää läpimurron aina: jos yksikään
+  este ei ole myöhästynyt ja viimeisin osui ryhmään (15 m), hyökkäys pysähtyy, kun uudelle esteelle ei ole enää täyttä
+  ennakkoa tai kranaatteja, vaikka hajonta olisi säästänyt osan ryhmästä. Muuten tehtävä epäonnistuu, jos ryhmä pääsee 200 m:n päähän
   (läpimurto) tai 15 kranaattia loppuu. Laskija saa torjutusta 70–100 pistettä sen mukaan, kuinka kauas hyökkäys pysähtyi,
   ja muuten enintään 60.
 
@@ -402,7 +404,7 @@ Lataus ennen kuin heitin on suunnattu ja suuntaaminen turvakulman
 
 ```sh
 tools/testit/tarkista.sh                                        # skriptit, taukovalikko, kosketusnapit ja läpipeli
-tools/testit/tarkista.sh --sulku                                # esteläpipelit, vain pyydettäessä: epäonnistuvat satunnaisesti
+tools/testit/tarkista.sh --sulku                                # esteläpipelit, kun estettä muutetaan
 godot ./ -- --lapipeli=johtaja --kuvat=/tmp/vaiheet             # koko harjoitus läpi, kuva jokaisesta vaiheesta
 godot ./ -- --lapipeli=johtaja --vaikea                         # läpipeli vaikealla tasolla
 godot --headless ./ -- --lapipeli=suuntaaja --nopeus=3          # suuntaajana, kolminkertaisella nopeudella; muut muunnelmat (--kiikari, --huti, --katso, --rike, --uusi) lapipeli.gd:ssä

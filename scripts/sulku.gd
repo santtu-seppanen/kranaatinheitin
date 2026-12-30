@@ -15,6 +15,7 @@ const Vihollinen := preload("res://scripts/vihollinen.gd")
 const N := 3  # kranaattia sulussa
 const KRANAATTEJA := 15  # tulitehtävää kohden
 const RAJA := 200.0  # läpimurto: ryhmä on näin lähellä heitintä (m)
+const VARA := 12.0  # viimeinen sulku on vähintään näin kaukana läpimurtorajasta (m)
 const TORJUTTU := 0.75  # hyökkäys tyrehtyy, kun tämä osuus on kaatunut
 const LISAMIEHET := 6  # maalin kuuden vakiohahmon lisäksi
 const JUOKSU := 3.3  # m/s
@@ -51,6 +52,7 @@ var _lahto: Array = []  # lähtöpaikat haudoissa (maalin koordinaatit)
 var _paikat: Array = []  # hahmojen paikat ryhmässä: x sivulle, y kohti heitintä (m)
 var myohassa := 0.0  # pelaajan myöhästyminen tässä sulussa (s): iskemät tulevat näin paljon ryhmän jälkeen
 var sulut: Array = []  # ammutut sulut: [myöhästyminen (s), lähin iskemä ryhmän keskeltä (m)] (testi)
+var _myohastyi := false  # jokin tämän tehtävän sulku on myöhästynyt
 var _alku := 0.0  # kellonaika, jolloin pelaajan aika alkoi
 var _pelaajan_aika := 0.0  # sekuntikellon lukema, kun pelaaja oli valmis
 var _pelaaja_valmis := false
@@ -144,6 +146,7 @@ func aloita() -> void:
 	ammuttu = false
 	_pelaaja_valmis = false
 	myohassa = 0.0
+	_myohastyi = false
 	_alku = 0.0
 	_lisa = 0.0
 	_ajo = float(peli.TIE_AJO[peli._maali_i()])  # ryhmän keskilinja on hyökkäystie
@@ -280,14 +283,19 @@ func _sijoita_tj() -> void:
 			break
 
 
-## Valitsee seuraavan sulun ennakkoajan päästä, kuitenkin ennen läpimurtorajaa.
-func _valitse() -> void:
+## Seuraavan sulun kellonaika täydellä ennakolla.
+func _ennakkohetki() -> float:
 	var t: float = kello + ENNAKKO["laskija" if peli.laskija else "johtaja" if peli._tm.hj() else "suuntaaja"][peli.taso] + _lento(kello) + _lisa  # ennakko + lentoaika
 	if kasketty and peli.vaikea():  # korjaus: ennakko lyhenee sitä enemmän, mitä pienempi siirto uuteen sulkuun on
-		sulku_t = t
-		var siirto := Vector2(absf(sulku_sr().x - peli._suunnastus - peli.tube_s), 0.0)
+		var siirto := Vector2(absf(paikka(t).x - peli._suunnastus - peli.tube_s), 0.0)
 		t -= maxf(0.0, KORJAUKSEN_LYHENNYS - peli.siirtolisa(siirto))
-	while t > kello and paikka(t).y < RAJA + 12.0:
+	return t
+
+
+## Valitsee seuraavan sulun ennakkoajan päästä, kuitenkin ennen läpimurtorajaa.
+func _valitse() -> void:
+	var t := _ennakkohetki()
+	while t > kello and paikka(t).y < RAJA + VARA:
 		t -= 0.5
 	sulku_t = t
 
@@ -361,6 +369,7 @@ func pelaaja_valmis() -> void:
 	_pelaaja_valmis = true
 	_miehisto = _miehiston_aika()
 	if myohassa > 0.0:
+		_myohastyi = true
 		_lisa = minf(30.0, _lisa + LISAAIKA)
 
 
@@ -452,12 +461,20 @@ func iskema(at: Vector3) -> void:
 	osumat.append(Vector2(at.x - c.x, at.z - c.z).length())
 
 
+## Virheetön suoritus pysäyttää hyökkäyksen, vaikka hajonta olisi säästänyt osan ryhmästä: yksikään sulku ei ole
+## myöhästynyt, viimeisin osui ryhmään, eikä seuraavalle ole enää täyttä ennakkoa tai kranaatteja.
+func _virheeton_loppu() -> bool:
+	if _myohastyi or osumat.is_empty() or float(osumat.min()) > peli.HIT_R:
+		return false
+	return peli.kranaatteja_jaljella() == 0 or paikka(_ennakkohetki()).y < RAJA + VARA
+
+
 ## Iskemien jälkeen: torjuttu, läpimurto, ammukset loppu tai seuraava korjaus.
 func iskemien_jalkeen() -> void:
 	sulut.append([myohassa, float(osumat.min()) if not osumat.is_empty() else INF])
 	if not osumat.is_empty() and float(osumat.min()) <= peli.HIT_R:
 		peli._hit = true
-	if kaatuneita() >= _tarvitaan():
+	if kaatuneita() >= _tarvitaan() or _virheeton_loppu():
 		paata("torjuttu")
 	elif etaisyys() <= RAJA:
 		paata("läpimurto")

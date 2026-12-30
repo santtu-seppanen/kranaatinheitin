@@ -3,7 +3,7 @@
 # Ajo: tools/testit/tarkista.sh   (RINNAKKAIN=4 rajaa samanaikaiset ajot; oletus: jäsennys
 # ytimien määrä, pelit kaksi ydintä kohti, koska peliajo odottaa enimmäkseen kelloa ja vie ytimestä noin viidenneksen)
 # --pika: vain jäsennys, yksi läpipeli, valikko ja kosketusnapit (julkaisu, .github/workflows/pages.yml).
-# --sulku: sulkuläpipelit. Ne epäonnistuvat satunnaisesti (läpimurto), joten ne eivät ole koko sarjassa: ajetaan pyydettäessä.
+# --sulku: sulkuläpipelit. Ne eivät ole koko sarjassa: ajetaan, kun estettä (scripts/sulku.gd) muutetaan.
 # Paluukoodi 1, jos jokin hylätään: testi ei tulosta "TESTI OK", tai lokissa on skripti- tai piirtovirhe tai
 # tulitoiminnan repliikki, jolta puuttuu ääni.
 if [ "$1" = "--jasenna" ]; then  # yksi skripti (tämä kutsuu itseään rinnakkain)
