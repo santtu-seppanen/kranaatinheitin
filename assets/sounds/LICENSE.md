@@ -45,9 +45,10 @@
 - muut as_*.wav (varusteiden kahina ja osien lasku): "Different steps on wood, stone, leaves, gravel
   and mud" (https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) ja "100 CC0 metal and
   wood SFX", CC0, sekä cloth.ogg; matalat tömähdykset ja putken soinnahdus syntetisoitu. `tools/aanet/rakenna_asema.py`.
-- komennot/**/*.ogg (heitinryhmän puhe): VoxCPM2-puhemalli (Apache 2.0, OpenBMB). Puhujien äänet on tehty sanallisista
-  kuvauksista (malliäänet `tools/aanet/puhujat/`), eivätkä ne jäljittele oikeita ihmisiä: juuressa johtaja, alikansioissa
-  suuntaaja, apusuuntaaja, lataaja, laskija ja valvoja. `tools/aanet/tee_komennot.py`.
+- komennot/**/*.ogg (heittimenjohtajan komento-osat, harjoituksen johtajan käskyt, laskijan ampuma-arvot ja tulenjohdon ilmoitukset): VoxCPM2-puhemalli (Apache 2.0, OpenBMB). Ääntäminen tulee malliäänestä, jonka on
+  sanonut Piperin fi_FI-harri (opetusaineisto CC0, Finnish Single Speaker Speech Dataset); malliääni
+  `tools/aanet/puhujat/`.
+  `tools/aanet/tee_komennot.py`.
 - breath_0–4.ogg (raskas hengitys): "Heavy breathing 2" – ezwa, Wikimedia Commons,
   https://commons.wikimedia.org/wiki/File:Heavy_breathing_2.ogg (public domain). Leikattu hengityskierroksiksi,
   verkkohurina ja kohina poistettu (`tools/aanet/rakenna_pyora_hengitys.py`).

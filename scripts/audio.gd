@@ -48,7 +48,7 @@ var _pool: Array[AudioStreamPlayer] = []
 var _next := 0
 var _eka_soitto := false
 var _puhe: AudioStreamPlayer
-var _huuto: AudioStreamPlayer  # muiden heittimien huuto
+var _ilmoitus := false  # viimeksi jonoon pantu puhe oli ilmoitus
 var _puhejono: Array = []  # soittamattomat osat: [tiedosto, jonoon-aika ms, repliikin ensimmäinen]
 const Komennot := preload("res://scripts/komennot.gd")
 
@@ -80,10 +80,6 @@ func _ready() -> void:
 	_puhe.bus = BUS
 	_puhe.finished.connect(_puhu_seuraava)
 	add_child(_puhe)
-	_huuto = AudioStreamPlayer.new()
-	_huuto.bus = BUS
-	_huuto.volume_db = -6.0
-	add_child(_huuto)
 	# Yksi rivi äänten tilasta konsoliin (selaimessa devtools): ajuri, sekoitustaajuus, väylät ja ladatut äänitteet.
 	# Hiljaisuuden syy näkyy tästä: puuttuva väylä, nollattu voimakkuus tai lataamatta jääneet äänitteet.
 	_diag("ajuri %s, mix %d Hz, latenssi %.3f s, väyliä %d, SFX #%d %.1f dB (mute %s), Master %.1f dB (mute %s), äänitteitä %d/%d" % [
@@ -98,9 +94,8 @@ func _exit_tree() -> void:
 	for p in _pool:
 		p.stop()
 		p.stream = null
-	puhu([])
+	vaienna()
 	_puhe.stream = null
-	_huuto.stream = null
 	_streams.clear()
 
 
@@ -126,36 +121,23 @@ func play(sound: String, volume_db := 0.0, pitch := 1.0, _loop_secs := 1.8) -> v
 		_diag("ensimmäinen soitto '%s': soi %s, väylä %s (#%d)" % [sound, p.playing, p.bus, AudioServer.get_bus_index(p.bus)])
 
 
-## Puhuttu komento: osat peräkkäin. Uusi komento katkaisee edellisen; tyhjä lista vaientaa.
-func puhu(avaimet: Array, puhuja := "johtaja") -> void:
-	_vaienna()
-	_huuto.stop()
-	_jonoon(puhuja, avaimet)
-
-
-## Ryhmän repliikki: odottaa vuoroaan, ettei kukaan puhu toisen päälle. Kiireellinen (HUOMIO, TULTA, TULI SEIS)
-## katkaisee muut, ja muiden heittimien huuto ("ryhmat") soi oman ryhmän päällä.
-func sano(puhuja: String, avaimet: Array, kiireellinen := false) -> void:
-	if puhuja == "ryhmat":
-		_huuto.stream = load(Komennot.tiedosto(avaimet[0], puhuja))
-		_huuto.play()
-		return
-	if kiireellinen:
-		_vaienna()
-	_jonoon(puhuja, avaimet)
-
-
-func _vaienna() -> void:
-	_puhejono.clear()
-	_puhe.stop()
-
-
-func _jonoon(puhuja: String, avaimet: Array) -> void:
+## Puhutut komennon osat soivat peräkkäin; seuraava osa odottaa vuoroaan. Ilmoitus pelaajalle (ampuma-arvot, koordinaatit,
+## korjaus) katkeaa, kun ryhmän oma komento tai uusi ilmoitus alkaa: komento ei saa jäädä jälkeen tapahtumista.
+func sano(avaimet: Array, ilmoitus := false) -> void:
+	if _ilmoitus:
+		vaienna()
+	_ilmoitus = ilmoitus
 	var nyt := Time.get_ticks_msec()
-	for a: String in avaimet:
-		_puhejono.append([Komennot.tiedosto(a, puhuja), nyt, a == avaimet[0]])
+	for i in avaimet.size():
+		_puhejono.append([Komennot.tiedosto(avaimet[i]), nyt, i == 0])
 	if not _puhe.playing:
 		_puhu_seuraava()
+
+
+func vaienna() -> void:
+	_puhejono.clear()
+	_puhe.stop()
+	_ilmoitus = false
 
 
 ## Liian kauan vuoroaan odottanut repliikki jätetään väliin kokonaan: ääni ei saa jäädä jälkeen tapahtumista.

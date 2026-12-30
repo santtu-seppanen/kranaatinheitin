@@ -10,6 +10,7 @@ extends RefCounted
 ## mukaan). Yhteislaukaustehtävän ensimmäinen ja iskun viimeinen laukaus tahdistetaan joukkueenjohtajan komentoon: hän
 ## komentaa HUOMIO, heittimet toistavat, ja TULTA tulee vasta, kun kaikki (pelaajan oma mukaan lukien) ovat huutaneet.
 
+const Komennot := preload("res://scripts/komennot.gd")
 const MUODOT := ["normaali", "isku", "sulku", "tuloaika"]  # joukkueena lisäksi "yhteislaukaus"
 const LATAA_MUODOT := ["tuloaika", "yhteislaukaus"]
 const KERRAT := ["KERRAN", "KAKSI KERTAA", "KOLME KERTAA", "NELJÄ KERTAA", "VIISI KERTAA"]
@@ -90,7 +91,7 @@ func aloita_tehtava(m: String) -> void:
 
 ## Joukkueenjohtajan käsky tulitehtävän alussa.
 func kasky() -> String:
-	return {"tuloaika": "Tuloaika-ammunta, komento-osa LATAA. Tulenjohto antaa kellonajan, jolloin ensimmäisen kranaatin on osuttava.",
+	return {"tuloaika": "Tuloaika-ammunta, komento-osa TULO ja kellonaika. Tulenjohto antaa kellonajan, jolloin ensimmäisen kranaatin on osuttava.",
 		"yhteislaukaus": "Komento-osa LATAA: ensimmäinen yhteislaukaus minun tahdissani, loput omaan tahtiin.",
 		"sulku": "ESTE: vihollinen juoksee kohti heitintä, pysäyttäkää se. Komento-osa AMPUKAA.",
 		"isku": "Komento-osa AMPUKAA. Iskun viimeinen yhteislaukauksena.",
@@ -109,20 +110,27 @@ func laskija_kaskee() -> void:
 	if peli._hit and not peli._cmd_new and not peli.sulku():  # tehoammunta vanhoilla arvoilla
 		arvot = {"p": peli.ordered_p, "ps": peli.ordered_ps, "s": peli.ordered_s, "e": peli.ordered_e}
 	arvot["n"] = peli.val_n  # _begin_command on laskenut käskyn koon
-	peli._say("laskija", _ilmoitetut_arvot() + ".", 6.0)
-	peli._say("valvoja", "%s!" % kaskyn_muoto(), 6.0)
+	var samat: bool = peli.samat_arvot(arvot.p, arvot.ps, arvot.s, arvot.e)
+	peli._say("laskija", "Tulikomentoja!" if samat else _ilmoitetut_arvot() + ".", 6.0)
 	if muoto == "tuloaika":
 		lento = roundf(peli.lentoaika(peli.range_of(arvot.e, arvot.p), arvot.e))
 		var ennakko := TULOAJAN_ENNAKKO
 		if peli.vaikea() and peli._shots > 0:
 			ennakko = minf(KORJAUKSEN_ENNAKKO + peli.siirtolisa(Vector2(absf(arvot.s - peli.tube_s), absf(arvot.e - peli.tube_e))), TULOAJAN_ENNAKKO)
 		tuloaika = ceilf((kello + ennakko + lento) / 5.0) * 5.0
+	peli._say("valvoja", "%s!" % kaskyn_muoto(), 6.0)
+	# Samana ilmoituksena, jotta ampumiskomento odottaa ampuma-arvojen loppuun.
+	var luvut := Komennot.osat_puhujalta(["tulikomentoja"], "laskija/") if samat \
+		else Komennot.arvot(arvot.p, arvot.ps, int(roundf(arvot.s)), int(roundf(arvot.e)))
+	var kasky_ := Komennot.kasky(kaskyn_muoto())
+	peli._ilmoita_aaneen([] if luvut.is_empty() or kasky_.is_empty() else luvut + kasky_, ilmoitus())
+	if muoto == "tuloaika":
 		peli._narrate("TULENJOHTO: Tuloaika %s!   LASKIJA: lentoaika %d s." % [kellonaika(tuloaika), int(lento)], 12.0)
 
 
-## Joukkueenjohtajan käskemä tulimuoto ja ampumiskomento, esim. "TULOAIKA, KERRAN LATAA" tai "ISKU, AMPUKAA".
+## Joukkueenjohtajan käskemä tulimuoto ja ampumiskomento, esim. "TULO 12.04.35, KERRAN AMPUKAA" tai "ISKU, AMPUKAA".
 func kaskyn_muoto() -> String:
-	var nimi: String = {"sulku": "ESTE, ", "tuloaika": "TULOAIKA, ", "yhteislaukaus": "YHTEISLAUKAUS, "}.get(muoto, "")
+	var nimi: String = {"tuloaika": "TULO %s, " % kellonaika(tuloaika), "yhteislaukaus": "YHTEISLAUKAUS, "}.get(muoto, "")
 	return nimi + String(peli.ampumiskomento(arvot.n)).trim_suffix("!")
 
 
@@ -156,7 +164,7 @@ func _laukaus(viimeinen: bool, ensimmainen: bool) -> void:
 	_sanottu = 0
 	odotettu = "huomio"
 	_lataus_t = kello
-	peli._merkki = "sivu"  # LATAA tuli jo tulikomennossa
+	_merkki("sivu", "LATAA!")  # jokaiselle kranaatille; HUOMIO ja TULTA ovat pelaajan merkit
 	peli._lataa_kranaatti()
 
 
@@ -167,10 +175,10 @@ func paina() -> void:
 	match odotettu:
 		"huomio":
 			if kello - _lataus_t < peli.SUUSSA:
-				peli._narrate("Kranaatti ei ole vielä suulla.", 1.2)
+				peli._say("lataaja", "Ei vielä!", 1.2)
 				return
 			if _kutsulla and _sanottu < 1:
-				peli._narrate("Yhteislaukaus: odota joukkueenjohtajan HUOMIO.", 1.2)
+				peli._say("lataaja", "Ei vielä!", 1.2)
 				return
 			odotettu = "tulta"
 			_merkki("ylos", "HUOMIO!")

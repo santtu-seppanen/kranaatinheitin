@@ -7,7 +7,7 @@
 2. **Vaikeustaso, menetelmä ja rooli.** Ensin vaikeustaso (tutustuminen tai vaikea), sitten suorasuuntaus,
    koordinaattimenetelmä tai koordinaattimenetelmä joukkueena ja lopuksi heittimenjohtaja, suuntaaja, apusuuntaaja tai (koordinaattimenetelmässä)
    laskija.
-   Valinta tehdään ←/→ ja vahvistetaan Enterillä, tai napautetaan (klikataan) korttia. Muut roolit hoitaa NPC-miehistö, joka toistaa komennot oikein:
+   Valinta tehdään ←/→ ja vahvistetaan Enterillä, tai napautetaan (klikataan) korttia. Muut roolit hoitaa NPC-miehistö, joka toimii oikein:
    harjoituksen virheet tulevat pelaajan omista komennoista ja suuntauksesta.
 3. **Asemaanajo** (`scripts/asemaanajo.gd`). Alkuvalikossa tuliasema on tyhjä. Kun harjoituksen johtaja käskee asemaan,
    heittimen johtaja ja panostaja juoksevat ensin: johtaja osoittaa vastimen paikan, ja panostaja
@@ -48,10 +48,14 @@
    Puut katkeavat keskeltä, kun kranaatti tai bensaräjähdys osuu lähelle: latva kaatuu iskemästä poispäin ja tynkä jää. Osa puista syttyy palamaan.
    Kaatuva puu kaataa alle jäävät viholliset ja sytyttää bensatynnyrit.
    Kranaatti valuu putkeen ("suuih") ja lähtee ("pum"); räjähdys kuuluu läheltä, kun kamera seuraa kranaattia, ja
-   heittimelle viiveellä (ääni kulkee noin 340 m/s); kuulosuojaimet vaimentavat. Tulitoiminnassa komennot,
-   toistot ja ilmoitukset kuuluvat ääneen kaikissa rooleissa, jokaisella puhujalla omalla synteettisellä komentoäänellään. Johtajan luvut
-   kootaan kahdesta äänitteestä (sivu "kolmekymmentäyksi" + "kaksi kuusi"); toistossa luvut luetaan puhekuplasta
-   (`scripts/komennot.gd`, äänet `tools/aanet/tee_komennot.py`). Suuntaaja katsoo
+   heittimelle viiveellä (ääni kulkee noin 340 m/s); kuulosuojaimet vaimentavat. Ääneen puhutaan
+   vain heittimenjohtajan komento-osat (tulikomentoja, panos, perussuunta, sivu, koro, komento) ja jokaiselle kranaatille
+   LATAA, HUOMIO ja TULTA sekä harjoituksen johtajan käsky "Heitinryhmä, asemaan!", rauhallisesti ja nopeasti.
+   Heittimenjohtajana kuulet laskijan ampuma-arvot ja joukkueenjohtajan ampumiskomennon. Laskijana kuulet tulenjohdolta
+   radiolla maalin koordinaatit numeroina ja NATO-aakkosin ("kolme viisi Whiskey, November Mike, ...") ja korjaukset
+   ("vasemmalle kolmekymmentä, jatka neljäkymmentä"). Ilmoitus katkeaa, kun ryhmälle aletaan komentaa;
+   muut repliikit ovat puhekuplissa. Sivu ja koro kootaan kahdesta äänitteestä (`scripts/komennot.gd`, äänet
+   `tools/aanet/tee_komennot.py`). Suuntaaja katsoo
    heittimen takaa suuntaimen yli: putki on oikealla, KRH SNT -suuntain (`scripts/suuntain.gd`) sen vasemmalla puolella ja
    apusuuntaaja vasemmalla. Rummut käännetään samassa kuvassa, ja asteikot kääntyvät lukemien mukana. Kollimaattori ei
    suurenna: keltainen viiva näkyy mustan laatikon ikkunassa, ja sitä verrataan laattaan ja apukeppiin suuntaimen yli
@@ -87,7 +91,7 @@
    suuntaajalla ja apusuuntaajalla sivu- ja korovirhe, hylätyt ja toistetut suuntaukset sekä ajat. Laskijalla on
    sääsanoman laskemiseen 4 minuuttia lisäaikaa, ja yliaika vie enintään 20 pistettä.
 
-   Ääneen ja puhekuplina sanotaan vain komennot, toistot ja ilmoitukset. Muu palaute (esim. miksi suuntaus ei kelpaa)
+   Puhekuplissa on vain komennot, toistot ja ilmoitukset. Muu palaute (esim. miksi suuntaus ei kelpaa)
    on tekstinä kerrontalaatikossa.
 
 ## Tulimuodot
@@ -101,15 +105,19 @@ ilmoittaa komento-osan:
 |---|---|---|
 | normaali, este | AMPUKAA | heti, kun kranaatti on suulla |
 | isku | AMPUKAA | heti, kun kranaatti on suulla; viimeinen yhteislaukauksena harjoituksen johtajan "TULTA"-komennosta |
-| tuloaika | LATAA | tuloaika − laskijan ilmoittama lentoaika (kello tilanneruudussa) |
+| tuloaika | TULO ja kellonaika, AMPUKAA ("TULO 12.04.35, KOLME KERTAA AMPUKAA") | tuloaika − laskijan ilmoittama lentoaika (kello tilanneruudussa) |
 | yhteislaukaus (joukkue) | LATAA | ensimmäinen laukaus joukkueenjohtajan "TULTA"-komennosta, loput heti, kun ehdit komentaa |
 
 Suorasuuntauksessa on vain normaali.
 
+Tuloajan muoto ("TULO 13:15 4 KE AM": ensimmäiset iskemät maalissa tasan silloin) on harrastajalähteestä
+([Tulenjohdon perusteita tarkka-ampujalle](http://oppejatarkka-ammunnasta.blogspot.com/2016/04/tulenjohdon-perusteita-tarkka-ampujalle.html)),
+ei virallisesta ohjeesta.
+
 ## Heittimenjohtajan merkit
 
-**LATAA** tulee jo tulikomennossa: heittimenjohtaja on valmiiksi LATAA-asennossa, ja kun suuntaaja on VALMIS, ryhmä vie
-kranaatin putken suulle ja pitää sen siinä TULTA-merkkiin asti. Heittimenjohtajana annat merkit **HUOMIO** ja **TULTA**,
+**LATAA** tulee jokaiselle kranaatille itsestään: kun suuntaaja on VALMIS, ryhmä vie
+kranaatin putken suulle ja pitää sen siinä TULTA-merkkiin asti. Liian aikaiseen merkkiin lataaja vastaa "Ei vielä!". Heittimenjohtajana annat merkit **HUOMIO** ja **TULTA**,
 kumpikin Enterillä. Annat ne jokaiselle laukaukselle niin nopeasti kuin ehdit (esteen ensimmäisen sekuntikellon mukaan). Iskun viimeinen
 laukaus on yhteislaukaus. Yhteislaukaustehtävässä vain ensimmäinen laukaus on yhteislaukaus.
 
@@ -171,21 +179,23 @@ TULIKOMENTOJA! – ensimmäinen – kaksi       – kolmekymmentäyksi yksi noll
 ```
 
 Puhutaan vain numerot: osien nimiä (panos, perussuunta, sivu, koro) ei sanota, koska osa selviää komennon rakenteesta.
-Jokainen komento annetaan kokonaan, myös korjaukset ja tehoammunta. Laskija ilmoittaa ampuma-arvot heittimenjohtajalle samassa
-järjestyksessä ("nollas – kaksi – ..."). Komennon jälkeen tulevat merkit HUOMIO ja TULTA.
+Komento annetaan kokonaan, kun jokin arvo muuttuu. Jos arvot eivät muutu, tulenjohto, laskija ja heittimenjohtaja
+sanovat vain TULIKOMENTOJA ja ampumiskomennon, esim. "TULIKOMENTOJA – ESTE, AMPUKAA". Laskija ilmoittaa ampuma-arvot heittimenjohtajalle samassa
+järjestyksessä ("nollas – kaksi – ..."). Komennon jälkeen jokaiselle
+kranaatille komennetaan LATAA, HUOMIO ja TULTA.
 
 Sivuttaissuunta kirjoitetaan kahtena lukuna väliviivalla ("31-50" = 3150 piirua) ja sanotaan satojen osa lukuna ja
 loppuosa numero kerrallaan ("kolmekymmentäyksi-viisi-nolla"). Koro sanotaan kokonaisena ("viisisataakymmenen"). Piiru on 1/6000 ympyrää. Koro on piiruina pystysuorasta:
 pieni koro = putki pystyssä, suuri koro = matalampi putki, joka ampuu kauemmas (pelin arvot 200–750; 750 = 45° =
 suurin kantama).
-Suuntaaja toistaa perussuunnan, sivun ja koron, panostaja panoksen ja lataaja latauksen.
+Ryhmä ei toista komentoja; muu toiminta ("Onko?", "On – on!", "VALMIS!") näkyy puhekuplissa.
 
 **AMPUKAA** tarkoittaa, että ammutaan niin nopeasti kuin pystytään, **LATAA**, että ladataan ja odotetaan lupaa.
 Johtaja antaa laukaisun myös kädellä, polvillaan: **LATAA** oikea käsi sivulla, **HUOMIO** käsi ylös, kun kranaatti on suulla
 ja miehistö valmis (siihen asti lataaja pitää kranaattia molemmin käsin, ja vasta nyt vasen käsi laskeutuu tuelle), ja **TULTA** käsi alas, jolloin lataaja päästää kranaatin ja
 tukee heitintä molemmin käsin. Koordinaattimenetelmässä johtaja pysyy polvillaan, suorasuuntauksessa hän nousee sarjan
-jälkeen tähystämään. Merkki annetaan 1–5 kranaatin
-sarjassa, iskussa ja esteessä jokaiselle laukaukselle (ks. Heittimenjohtajan merkit).
+jälkeen tähystämään. Komennot annetaan jokaiselle laukaukselle
+(ks. Heittimenjohtajan merkit).
 
 ### Tulikomentopöytäkirja (johtaja)
 
@@ -397,7 +407,7 @@ Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 
 | Näppäin | Toiminto |
 |---|---|
-| Enter (tai E) | jatka; vahvista valinta; johtajana hyväksy pöytäkirjan solu ja anna komento; suuntaajana toista komento ja VALMIS; ohita cutscene |
+| Enter (tai E) | jatka; vahvista valinta; johtajana hyväksy pöytäkirjan solu ja anna komento; suuntaajana seuraava komennon osa ja VALMIS; ohita cutscene |
 | Askelpalautin (puhelimella TAKAISIN) | takaisin edelliseen: alkuvalinnat (roolin valintaan vielä ennen ensimmäistä komentoa), laskijan suunnastus, neula, mittari ja sääsanoma, johtajan pöytäkirjan solu ja suuntaajan ruuvivaihe; annettua komentoa ei voi perua |
 | ↑ / ↓ (W / S) | johtajana pöytäkirjan luku; suuntaajana koro; apusuuntaajana korkokampi |
 | ← / → (A / D) | vaikeustason, menetelmän ja roolin valinta; johtajana pöytäkirjan solu; suuntaajana sivu ja suuntakampi; apusuuntaajana sivukampi |

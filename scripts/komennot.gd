@@ -1,123 +1,106 @@
 extends RefCounted
-## Repliikki äänitiedostoiksi (assets/sounds/komennot/, tehty tools/aanet/tee_komennot.py:llä): kokonainen lause tai
-## lauseen osa. Sivu ja koro kootaan kahdesta luvusta (sivu_31 + pari_26, sadat_5 + luku_83) ja etäisyys lukusanoista. Johtajan äänet
-## ovat kansion juuressa, muiden puhujien alikansioissa. Repliikki, jolle ei ole ääntä, näkyy vain puhekuplassa.
+## Heittimenjohtajan komento-osat äänitiedostoiksi (assets/sounds/komennot/, tehty tools/aanet/tee_komennot.py:llä). Sivu ja koro
+## kootaan kahdesta luvusta (sivu_31 + pari_26, sadat_5 + luku_83). Muiden puhujien äänet ovat alikansioissa: laskijan
+## ampuma-arvot, harjoituksen johtajan käskyt (valvoja) ja tulenjohdon koordinaatit ja korjaukset.
 
 const DIR := "res://assets/sounds/komennot/"
+const ASEMAAN := "Heitinryhmä, asemaan!"
+const ASEMAAN_AANI := "valvoja/heitinryhma_asemaan"
+const PERUSSUUNNAT := {"Yksi!": "luku_1", "Kaksi!": "luku_2"}
+const PANOKSET := ["Nollas", "Ensimmäinen", "Toinen", "Kolmas", "Neljäs", "Viides"]
+const LUKU := "(yksi|kaksi|kolme|neljä|viisi|kuusi|seitsemän|kahdeksan|yhdeksän|kymmenen|kymmentä|toista|sataa|sata)"
 
 
 ## Tiedoston nimi (sama sääntö kuin tee_komennot.py avain()).
 static func avain(teksti: String) -> String:
 	var t := teksti.to_lower().replace("ä", "a").replace("ö", "o")
-	var osat: PackedStringArray = []
+	var sanat: PackedStringArray = []
 	for m in RegEx.create_from_string("[a-z]+").search_all(t):
-		osat.append(m.get_string())
-	return "_".join(osat)
+		sanat.append(m.get_string())
+	return "_".join(sanat)
 
 
-## Puhujat, joilla on oma ääni (alikansio); muut käyttävät johtajan ääntä.
-const AANET := {"suuntaaja": "suuntaaja/", "apusuuntaaja": "apusuuntaaja/", "lataaja": "lataaja/", "valvoja": "valvoja/",
-	"laskija": "laskija/", "ryhmat": "laskija/"}
+static func tiedosto(a: String) -> String:
+	return DIR + a + ".ogg"
 
 
-static func tiedosto(a: String, puhuja := "johtaja") -> String:
-	# "Heitinryhmä, asemaan!" on vänrikin äänellä juuressa (asemaanajo.gd).
-	return DIR + String(AANET.get(puhuja, "")) + a + ".ogg"
+## Tulikomennon osa tai laukauksen komento (LATAA, HUOMIO, TULTA): tehtävä, panos, perussuunta, sivu ("23-25!"), koro lukusanana tai komento ("KERRAN AMPUKAA!").
+static func komento_osa(teksti: String) -> bool:
+	return teksti in ["TULIKOMENTOJA!", "LATAA!", "HUOMIO!", "TULTA!"] or teksti.trim_suffix("!") in PANOKSET or PERUSSUUNNAT.has(teksti) \
+		or RegEx.create_from_string("^(\\d+-\\d\\d|%s+|(\\S+( KERTAA)?|ISKU,|ESTE,) (AMPUKAA|LATAA))!$" % LUKU).search(teksti) != null
 
 
-const PERUSSUUNNAT := {"Yksi!": "luku_1", "Kaksi!": "luku_2"}
-const PANOKSET := ["Nollas", "Ensimmäinen", "Toinen", "Kolmas", "Neljäs", "Viides"]
-
-
-static func kiireellinen(teksti: String) -> bool:
-	return teksti in ["HUOMIO!", "TULTA!", "HUOMIO, TULTA!"] or teksti.begins_with("TULI SEIS")
-
-
-## Etäisyys metreinä (100–999) äänitteiksi.
-static func _luku(n: int) -> Array:
-	if n % 100 == 0:
-		return ["tasan_%d" % (n / 100)]
-	return ["sadat_%d" % (n / 100), "luku_%d" % (n % 100)]
-
-
-## Tulikomennon lukuosa: panos, perussuunta, sivu ("23-25!") tai koro lukusanana ("tuhatsata!"), myös peruslukemakomento.
-static func arvokomento(teksti: String) -> bool:
-	var luku := "(yksi|kaksi|kolme|neljä|viisi|kuusi|seitsemän|kahdeksan|yhdeksän|kymmenen|kymmentä|toista|sataa|sata|tuhatta|tuhat|nolla)"
-	return teksti.trim_suffix("!") in PANOKSET or PERUSSUUNNAT.has(teksti) or teksti.begins_with("Peruslukemilla suuntaa") \
-		or RegEx.create_from_string("^(\\d+-\\d\\d|%s+)!?$" % luku).search(teksti) != null
-
-
-## Laskijan ilmoitus heittimenjohtajalle ("Ensimmäinen – kaksi – 31-26 – 540.") äänitteinä.
-static func laskijan_osat(teksti: String) -> Array:
-	var m := RegEx.create_from_string("^(\\S+) – (yksi|kaksi) – (\\d+)-(\\d\\d) – (\\d+)").search(teksti)
-	if m == null:
-		return []
-	var koro := m.get_string(5).to_int()
-	var out := ["panos_%d" % PANOKSET.find(m.get_string(1)), "luku_1" if m.get_string(2) == "yksi" else "luku_2", "sivu_%d" % m.get_string(3).to_int(), "pari_" + m.get_string(4)]
-	out += ["koro_%d" % (koro / 100), "luku_%d" % (koro % 100)] if koro % 100 > 0 else ["koro_tasan_%d" % (koro / 100)]
-	for a: String in out:
-		if not ResourceLoader.exists(tiedosto(a, "laskija")):
-			return []
-	return out
-
-
-## Johtajan lukukomento äänitteinä: sivu "31-26", koro (piiruina) tai panos ja peruslukemakomento kokonaisina.
-static func arvon_osat(teksti: String, koro: int) -> Array:
-	var sivu := RegEx.create_from_string("^(\\d+)-(\\d\\d)!?$").search(teksti)
-	var out := []
+## Komento-osan äänet soittojärjestyksessä (koro piiruina, 0 = ei koro); tyhjä, jos jokin puuttuu.
+static func osat(teksti: String, koro: int) -> Array:
+	var sivu := RegEx.create_from_string("^(\\d+)-(\\d\\d)!$").search(teksti)
+	var out := [avain(teksti)]
 	if PERUSSUUNNAT.has(teksti):
 		out = [PERUSSUUNNAT[teksti]]
 	elif sivu != null:
 		out = ["sivu_%d" % sivu.get_string(1).to_int(), "pari_" + sivu.get_string(2)]
 	elif koro > 0:
 		out = ["sadat_%d" % (koro / 100), "luku_%d" % (koro % 100)] if koro % 100 > 0 else ["tasan_%d" % (koro / 100)]
-	else:
-		out = [avain(teksti)]
+	return osat_puhujalta(out)
+
+
+## Osat puhujan kansiosta; tyhjä, jos jokin puuttuu.
+static func osat_puhujalta(osat_: Array, puhuja := "") -> Array:
+	var out := osat_.map(func(a: String) -> String: return puhuja + a)
 	for a: String in out:
 		if not ResourceLoader.exists(tiedosto(a)):
 			return []
 	return out
 
 
-## Kuplan tekstistä ääneen sanottava osa: toistossa panosta, perussuuntaa, sivua ja koroa ei sanota. Tyhjä = ei puhetta.
-static func puhuttava(teksti: String) -> String:
-	if arvokomento(teksti):
-		return ""
-	if teksti.begins_with("Lataan "):  # "Lataan kerran ensimmäisellä!" -> "Lataan kerran!"
-		return teksti.substr(0, teksti.rfind(" ")) + "!"
-	return teksti
+static func _luku(n: int) -> Array:
+	if n < 100:
+		return ["luku_%d" % n]
+	return ["sadat_%d" % (n / 100), "luku_%d" % (n % 100)] if n % 100 > 0 else ["tasan_%d" % (n / 100)]
 
 
-## Repliikin äänet soittojärjestyksessä (avaimet); tyhjä, jos jokin osa puuttuu. Ensin kokonaiset lauseet, sitten
-## pilkuin erotetut osat.
-static func osat(teksti: String, puhuja := "johtaja") -> Array:
-	var kokonaan := _osa(teksti, puhuja)
-	if not kokonaan.is_empty():
-		return kokonaan
+## Laskijan ampuma-arvot heittimenjohtajalle: panos, perussuunta (0 tai 1), sivu ja koro.
+static func arvot(panos: int, ps: int, sivu: int, koro: int) -> Array:
+	return osat_puhujalta([avain(PANOKSET[panos]), "luku_%d" % (ps + 1), "sivu_%d" % (sivu / 100), "pari_%02d" % (sivu % 100)] + _luku(koro), "laskija/")
+
+
+## Joukkueenjohtajan tulimuoto ja ampumiskomento: "TULO 12.04.35, KERRAN AMPUKAA" tai "ESTE, AMPUKAA".
+static func kasky(teksti: String) -> Array:
 	var out := []
-	for lause in RegEx.create_from_string("[^.!?]+[.!?]*").search_all(teksti):
-		var l := lause.get_string().strip_edges()
-		var aanet := _osa(l, puhuja)
-		if aanet.is_empty():
-			for p: String in l.replace(": ", ", ").split(", "):
-				var a := _osa(p, puhuja)
-				if a.is_empty():
-					return []
-				aanet.append_array(a)
-		out.append_array(aanet)
-	return out
+	if ", " in teksti and not teksti.begins_with("ISKU") and not teksti.begins_with("ESTE"):
+		var muoto := teksti.get_slice(", ", 0)
+		out.append(avain(muoto))  # "tulo" tai "yhteislaukaus"
+		for m in RegEx.create_from_string("\\d\\d").search_all(muoto):  # kellonaika numeroina
+			out.append("pari_" + m.get_string())
+		teksti = teksti.get_slice(", ", 1)
+	return osat_puhujalta(out + [avain(teksti)], "valvoja/")
 
 
-static func _osa(teksti: String, puhuja: String) -> Array:
-	var t := teksti.strip_edges().rstrip(".!?,:")
-	var avaimet := [avain(t)]
-	if t.ends_with(" m") and t.trim_suffix(" m").is_valid_int():  # etäisyys
-		avaimet = _luku(t.trim_suffix(" m").to_int()) + ["metria"]
-	elif RegEx.create_from_string("\\d").search(t) != null:
-		return []
+## Komento, kun arvot eivät muutu: "Tulikomentoja, este ampukaa".
+static func vanhoilla(ampumiskomento: String, puhuja: String) -> Array:
+	return osat_puhujalta(["tulikomentoja", avain(ampumiskomento)], puhuja)
+
+
+const NATO := {"W": "whiskey", "N": "november", "M": "mike"}  # pelin MGRS-ruudun kirjaimet (35W NM)
+
+
+## MGRS-koordinaatti "35W NM 3501 1975": numerot yksitellen (äänitteissä pareittain) ja kirjaimet NATO-aakkosin.
+static func koordinaatti(teksti: String) -> Array:
 	var out := []
-	for a: String in avaimet:
-		if not ResourceLoader.exists(tiedosto(a, puhuja)):
-			return []
-		out.append(a)
-	return out
+	for m in RegEx.create_from_string("\\d\\d|[A-Z]").search_all(teksti):
+		out.append(NATO.get(m.get_string(), "pari_" + m.get_string()))
+	return osat_puhujalta(out, "tulenjohto/")
+
+
+## Tulenjohdon korjaus: x + oikealle (piirua), y + jatka (m), täysiä kymmeniä.
+static func korjaus(k: Vector2) -> Array:
+	var out := []
+	for osa: Array in [[k.x, "oikealle", "vasemmalle"], [k.y, "jatka", "lyhenna"]]:
+		var n := int(absf(osa[0]))
+		if n == 0:
+			continue
+		out.append(osa[1] if osa[0] > 0.0 else osa[2])
+		if n >= 1000:
+			out.append("tuhat")
+		if n % 1000 > 0:
+			out += _luku(n % 1000)
+	return osat_puhujalta(out, "tulenjohto/")

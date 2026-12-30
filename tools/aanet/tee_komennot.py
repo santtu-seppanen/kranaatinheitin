@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Heitinryhmän puhe (assets/sounds/komennot/): puhemalli VoxCPM2 (Apache 2.0, OpenBMB). Jokaisella puhujalla on oma sotilasääni,
-joka on tehty sanallisesta kuvauksesta (PUHUJAT, ei jäljittele oikeaa ihmistä) ja tallennettu malliääneksi
-tools/aanet/puhujat/. Puhetapa annetaan ohjeena: käskyt huudetaan nopeasti ja terävästi.
+"""Heitinryhmän puhe (assets/sounds/komennot/): puhemalli VoxCPM2 (Apache 2.0, OpenBMB). Ääntäminen tulee suomalaisesta
+malliäänestä: Piperin fi_FI-harri (aineisto CC0) sanoo mallilauseen, ja jokainen puhuja saa siitä oman korkeutensa ja äänen
+kokonsa (PUHUJAT, tools/aanet/puhujat/). Puhetapa on rauhallinen, jämäkkä ja nopea: ei huutoa, joten huutomerkit luetaan
+pisteinä.
 
     ~/voxcpm/bin/python tools/aanet/tee_komennot.py <otot-kansio> [puhuja/avain ...]
 
@@ -19,33 +20,27 @@ import sys
 
 TAALLA = os.path.dirname(os.path.abspath(__file__))
 NORMI = os.environ.get("NORMI", os.path.expanduser("~/workspace/normipaiva-vaala/tools/aanet"))
-ULOS = os.path.join(TAALLA, "..", "..", "assets", "sounds", "komennot")
+ULOS = os.environ.get("ULOS") or os.path.join(TAALLA, "..", "..", "assets", "sounds", "komennot")
 MALLIT = os.path.join(TAALLA, "puhujat")
 OTOT = int(os.environ.get("OTOT", 5))
 PARANNA = float(os.environ.get("PARANNA", 0))
 TASO = 0.115  # puheen tehollisarvo (noin -19 dB)
 
-KASKY = "shouting a short military fire command across a field, fast, sharp and commanding, crisp consonants"
-KESKEN = "calling out the first half of a military fire command, fast, loud and clear, voice stays up, unfinished"
-ILMOITUS = "loud brisk military report to the squad leader, fast and clear, energetic"
-PUHE = "speaking firmly and briskly to a military squad outdoors, clear articulation"
-TEMPO = {KASKY: 14.0, KESKEN: 15.0, ILMOITUS: 14.0, PUHE: 14.0}  # tavoite merkkeinä sekunnissa
+PERUS = "calm, firm and brisk, normal speaking volume, no shouting, native Finnish pronunciation, first syllable stress"
+KASKY = PERUS + ", short military command, falling intonation"
+KESKEN = PERUS + ", first part of a longer command, unfinished"
+ILMOITUS = PERUS + ", matter-of-fact report"
+PUHE = PERUS + ", clear instruction to a squad"
+TEMPO = {KASKY: 16.5, KESKEN: 17.0, ILMOITUS: 16.5, PUHE: 16.0}  # tavoite merkkeinä sekunnissa
 
-# puhuja -> (kuvaus, malliäänen lause)
-PUHUJAT = {
-    "johtaja": ("A Finnish army sergeant in his thirties, strong resonant baritone command voice, crisp, loud, energetic, very clear articulation",
-                "Ryhmä, huomio! Asemaan mars! Tuli aukeaa minun käskystäni. Selvä, toimikaa!"),
-    "suuntaaja": ("A Finnish army conscript, twenty years old, clear bright firm tenor voice, alert, brisk, loud and precise",
-                  "Heitin suunnattu! Sivu kunnossa, koro kunnossa. Valmiina ampumaan!"),
-    "apusuuntaaja": ("A Finnish army conscript, nineteen years old, slightly husky mid-range young male voice, quick, dry, loud and confident",
-                     "Kuplat keskellä! Tuki pitävästi maassa. Kaikki kunnossa täällä!"),
-    "lataaja": ("A Finnish army conscript in his twenties, deep powerful chesty voice, energetic, loud, fast and clear",
-                "Kranaatti valmiina! Panos tarkastettu. Lataan heti käskystä!"),
-    "laskija": ("A Finnish army corporal in his twenties, calm clear medium baritone, precise, brisk, loud enough to carry outdoors",
-                "Arvot laskettu! Panos yksi, sivu kolmekymmentä nolla nolla. Tarkistettu!"),
-    "valvoja": ("A Finnish army lieutenant in his forties, authoritative deep commanding voice, loud, brisk, very clear articulation",
-                "Kovapanosammunta alkaa. Turvallisuus ennen kaikkea. Ryhmä, asemaan!"),
-}
+# puhuja -> malliäänen korkeus Harriin nähden (samalla äänen koko: pienempi = isompi mies)
+PUHUJAT = {"johtaja": 1.0, "suuntaaja": 1.10, "apusuuntaaja": 1.05, "lataaja": 0.92, "laskija": 1.14, "valvoja": 0.95,
+           "tulenjohto": 1.07}
+RADIO = "highpass=f=380,highpass=f=380,lowpass=f=3300,lowpass=f=3300,"  # tulenjohto puhuu radiolla
+MALLILAUSE = ("Ryhmä valmiina. Aloitetaan harjoitus ja toimitaan rauhallisesti. "
+              "Kaikki tarkistavat varusteensa ennen lähtöä.")
+HARRI = os.environ.get("HARRI", "fi_FI-harri-medium.onnx")  # huggingface.co/rhasspy/piper-voices
+PIPER = os.environ.get("PIPER", "python3")  # python, jossa on piper-tts
 
 ONES = ["nolla", "yksi", "kaksi", "kolme", "neljä", "viisi", "kuusi", "seitsemän", "kahdeksan", "yhdeksän"]
 
@@ -71,66 +66,71 @@ def luku(n):
     return s
 
 
-# Hyvin lyhyt huuto onnistuu parhaiten lauseen lopussa: sanotaan koko lause, ja otetaan tauon jälkeinen osa.
-KEHYS = {"Tulta!": "Huomio, tulta!", "Este!": "Huomio, este!", "Isku, am!": "Huomio, isku am!", "Onko?": "Suuntaaja kysyy, onko?"}
+# Hyvin lyhyt sana onnistuu parhaiten lauseen lopussa: sanotaan koko lause, ja otetaan tauon jälkeinen osa.
+KEHYS = {"Tulta!": "Huomio, tulta!", "Toinen,": "Seuraava panos, toinen.", "Jatka,": "Korjaus on, jatka.",
+         "November,": "Kirjain on, november.", "Maik,": "Kirjain on, maik."}
 
 PANOKSET = ["Nollas", "Ensimmäinen", "Toinen", "Kolmas", "Neljäs", "Viides"]
 KERRAT = ["Kerran", "Kaksi kertaa", "Kolme kertaa", "Neljä kertaa", "Viisi kertaa"]
-AMMUNTA = [k + v for k in KERRAT for v in [" ampukaa!", " lataa!"]] + ["Isku, ampukaa!"]
+AMMUNTA = [k + v for k in KERRAT for v in [" ampukaa!", " lataa!"]] + ["Isku, ampukaa!", "Este, ampukaa!"]
 
-def luvut():
-    """Sivu 23-00–37-99 ja koro sekä etäisyys 100–999: (avain, teksti, ohje)."""
-    for s in range(23, 38):
-        yield "sivu_%d" % s, luku(s).capitalize() + ",", KESKEN
-    for p in range(100):
-        yield "pari_%02d" % p, "%s %s!" % (ONES[p // 10].capitalize(), ONES[p % 10]), KASKY
-    for h in range(1, 10):
-        yield "sadat_%d" % h, luku(h * 100).capitalize() + ",", KESKEN
-        yield "tasan_%d" % h, luku(h * 100).capitalize() + "!", KASKY
-    for n in range(1, 100):
-        yield "luku_%d" % n, luku(n).capitalize() + "!", KASKY
-
-
-def laskijan_arvot():
-    """Laskijan ilmoitus heittimenjohtajalle: "Ensimmäinen – kaksi – kolmekymmentäyksi kaksi kuusi – viisisataakolme" (perussuunta = luku_1 tai luku_2) """
-    for p in range(6):
-        yield "panos_%d" % p, "%s," % PANOKSET[p], KESKEN
-    for s in range(23, 38):
-        yield "sivu_%d" % s, luku(s).capitalize() + ",", KESKEN
-    for p in range(100):
-        yield "pari_%02d" % p, "%s %s," % (ONES[p // 10].capitalize(), ONES[p % 10]), KESKEN
-    for h in range(2, 8):
-        yield "koro_%d" % h, luku(h * 100).capitalize() + ",", KESKEN
-        yield "koro_tasan_%d" % h, luku(h * 100).capitalize() + ".", ILMOITUS
-    for n in range(1, 100):
-        yield "luku_%d" % n, luku(n).capitalize() + ".", ILMOITUS
 
 
 def rivit():
-    """(puhuja, avain, teksti, ohje); tärkeimmät ensin."""
-    def r(puhuja, tekstit, ohje):
-        return [(puhuja, avain(t), t, ohje) for t in tekstit]
-    lataan = ["Lataan %s!" % m.lower() for m in KERRAT] + ["Lataan iskun!"]
-    ampunut = ["%s ampunut %s!" % (kuka, m) for kuka in ["Ensimmäinen", "Toinen"] for m in [k.lower() for k in KERRAT] + ["iskun"]]
-    yield from r("johtaja", ["Tulikomentoja!", "Huomio!", "Tulta!", "Huomio, tulta!", "Isku, am!"] + AMMUNTA
-                 + ["%s!" % p for p in PANOKSET], KASKY)
-    yield "johtaja", "peruslukemilla_suuntaa", "Peruslukemilla suuntaa, kolmekymmentä nolla nolla, viisisataa!", KASKY
-    yield from r("suuntaaja", ["Tulikomentoja!", "Valmis!", "Jalat oikealle!", "Jalat vasemmalle!", "Peruslukemilla suuntaa!"], KASKY)
-    yield "suuntaaja", "onko", "Onko?", ILMOITUS
-    yield "apusuuntaaja", "on", "On!", ILMOITUS
-    yield "apusuuntaaja", "on_2", "On on!", ILMOITUS
-    yield from r("lataaja", lataan, ILMOITUS)
-    for a, t, o in luvut():
-        yield "johtaja", a, t, o
-    yield from r("johtaja", ampunut, ILMOITUS)
-    yield from r("johtaja", ["Vihollinen %s kohdalla!" % m for m in ["ison männyn", "ison kiven", "ison kelopuun"]] + ["Metriä!"], KASKY)
-    yield from r("johtaja", ["Tuli seis!"], KASKY)
-    yield from r("laskija", ["Huomio!", "Tulta!"], KASKY)
-    for a, t, o in laskijan_arvot():
-        yield "laskija", a, t, o
-    yield from r("valvoja", ["Heitinryhmä, asemaan!", "Huomio!", "Tulta!", "Este!", "Tuloaika!", "Yhteislaukaus!"] + AMMUNTA, KASKY)
-    yield from r("valvoja", ["Tuli seis!"], KASKY)
-    yield from r("valvoja", ["Kovapanosammunta alkaa, suojatkaa kuulonne!"], PUHE)
+    """Heittimenjohtajan komento-osat, harjoituksen johtajan käskyt, laskijan ampuma-arvot ja tulenjohdon ilmoitukset:
+    (puhuja, avain, teksti, ohje). Muut repliikit näkyvät vain puhekuplina."""
+    yield "valvoja", avain("Heitinryhmä, asemaan!"), "Heitinryhmä, asemaan!", KASKY
+    for t in ["Tulikomentoja!", "Lataa!", "Huomio!", "Tulta!"] + ["%s!" % p for p in PANOKSET] + AMMUNTA:
+        yield "johtaja", avain(t), t, KASKY
+    for s in range(23, 38):  # sivu 23-00–37-99
+        yield "johtaja", "sivu_%d" % s, luku(s).capitalize() + ",", KESKEN
+    for h in range(2, 8):  # koro 200–750
+        yield "johtaja", "sadat_%d" % h, luku(h * 100).capitalize() + ",", KESKEN
+        yield "johtaja", "tasan_%d" % h, luku(h * 100).capitalize() + "!", KASKY
+    for n in range(1, 100):  # koron loppuosa ja perussuunta (luku_1, luku_2)
+        yield "johtaja", "luku_%d" % n, luku(n).capitalize() + "!", KASKY
+    for p in range(100):  # sivun loppuosa numeroina
+        yield "johtaja", "pari_%02d" % p, "%s %s!" % (ONES[p // 10].capitalize(), ONES[p % 10]), KASKY
+    for t in ["Tulo,", "Yhteislaukaus,"]:
+        yield "valvoja", avain(t), t, KESKEN
+    for t in AMMUNTA:
+        yield "valvoja", avain(t), t, KASKY
+    for p in range(60):  # tuloajan kellonaika
+        yield "valvoja", "pari_%02d" % p, "%s %s," % (ONES[p // 10].capitalize(), ONES[p % 10]), KESKEN
+    yield from tulenjohto()
+    yield from laskijan_arvot()
+
+
+def tulenjohto():
+    """Maalin koordinaatit numero kerrallaan ja NATO-aakkosin (suomalaisittain äännettynä) ja korjaus täysinä kymmeninä."""
+    for a, t in [("vasemmalle", "Vasemmalle,"), ("oikealle", "Oikealle,"), ("jatka", "Jatka,"), ("lyhenna", "Lyhennä,"),
+                 ("whiskey", "Viski,"), ("november", "November,"), ("mike", "Maik,"), ("tuhat", "Tuhat,")]:
+        yield "tulenjohto", a, t, KESKEN
+    for t in ["Tulikomentoja!"] + [a for a in AMMUNTA if "lataa" not in a]:  # arvot eivät muutu
+        yield "tulenjohto", avain(t), t, KASKY
+    for n in range(10, 100, 10):
+        yield "tulenjohto", "luku_%d" % n, luku(n).capitalize() + ".", ILMOITUS
+    for h in range(1, 10):
+        yield "tulenjohto", "sadat_%d" % h, luku(h * 100).capitalize() + ",", KESKEN
+        yield "tulenjohto", "tasan_%d" % h, luku(h * 100).capitalize() + ".", ILMOITUS
+    for p in range(100):
+        yield "tulenjohto", "pari_%02d" % p, "%s %s," % (ONES[p // 10].capitalize(), ONES[p % 10]), KESKEN
+
+
+def laskijan_arvot():
+    """Ampuma-arvot heittimenjohtajalle: "Ensimmäinen – kaksi – kolmekymmentäyksi yksi nolla – viisisataakaksikymmentä"."""
+    yield "laskija", "tulikomentoja", "Tulikomentoja!", KASKY  # arvot eivät muutu
+    for t in PANOKSET:
+        yield "laskija", avain(t), t + ",", KESKEN
+    for s in range(23, 38):
+        yield "laskija", "sivu_%d" % s, luku(s).capitalize() + ",", KESKEN
+    for h in range(2, 8):
+        yield "laskija", "sadat_%d" % h, luku(h * 100).capitalize() + ",", KESKEN
+        yield "laskija", "tasan_%d" % h, luku(h * 100).capitalize() + ".", ILMOITUS
+    for n in range(1, 100):  # luku_1 ja luku_2 ovat myös perussuunta
+        yield "laskija", "luku_%d" % n, luku(n).capitalize() + ".", ILMOITUS
+    for p in range(100):
+        yield "laskija", "pari_%02d" % p, "%s %s," % (ONES[p // 10].capitalize(), ONES[p % 10]), KESKEN
 
 
 def huudot(y, sr, np, tauko=9):
@@ -151,12 +151,27 @@ def huudot(y, sr, np, tauko=9):
     return palat or [y]
 
 
-def viimeistele(y, sr, teksti, ohje, dst, N, np, sf):
+def malliaani(korkeus, dst):
+    """Mallilause Harrin äänellä, korkeus ja äänen koko siirrettynä, kesto ennallaan. Johtajan malliääni on siirtämätön
+    Harri, joten muut puhujat tehdään siitä ilman Piperiä."""
+    raaka = os.path.join(MALLIT, "johtaja.flac")
+    tee = not os.path.exists(raaka)
+    if tee:
+        raaka = dst + ".raaka.wav"
+        subprocess.run([PIPER, "-m", "piper_tts", "-m", HARRI, "-f", raaka, "--length-scale", "0.9", "--noise-scale", "0.5",
+                        "--noise-w-scale", "0.333", "--", MALLILAUSE], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", raaka, "-af", "aresample=48000,asetrate=%d,aresample=48000,atempo=%.4f"
+                    % (round(48000 * korkeus), 1.0 / korkeus), dst], check=True)
+    if tee:
+        os.remove(raaka)
+
+
+def viimeistele(y, sr, teksti, ohje, dst, N, np, sf, tehoste=""):
     """Tiukka rajaus, komentotempo, kompressointi ja sama taso kaikille. Ogg Vorbis: alkuun ei jää mp3:n hiljaisuutta."""
     y = N.rajaa(np.asarray(y, dtype=np.float64), sr, 0.005, 0.03)
     tempo = min(1.25, max(1.0, len(y) / sr / max(0.3, len(N.siisti(teksti)) / TEMPO[ohje])))
-    suodin = ("atempo=%.3f,highpass=f=110,equalizer=f=2900:t=q:w=1:g=3,"
-              "acompressor=threshold=-22dB:ratio=3:attack=4:release=70:makeup=4dB") % tempo
+    suodin = (tehoste + "atempo=%.3f,highpass=f=110,equalizer=f=2900:t=q:w=1:g=1.5,"
+              "acompressor=threshold=-22dB:ratio=2:attack=8:release=90:makeup=2dB") % tempo
     d = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "-", "-af", suodin,
                         "-ar", "44100", "-f", "f32le", "-"], input=y.astype(np.float32).tobytes(), capture_output=True, check=True).stdout
     z = np.frombuffer(d, dtype=np.float32).astype(np.float64)
@@ -183,7 +198,7 @@ def main():
         ehdokkaat = []
         for n in range(OTOT):
             if teksti in KEHYS:
-                kaikki = k.puhu(ohje, KEHYS[teksti], siemen + n, ref)
+                kaikki = k.puhu(ohje, KEHYS[teksti].replace("!", "."), siemen + n, ref)
                 osa, kuultu = huudot(kaikki, k.sr, np, 16)[-1], k.kuule(kaikki)  # k ja t katkaisevat äänen jo 0,1 s
                 s = len(osa) / k.sr
                 virhe = N.cer(N.siisti(KEHYS[teksti]), N.siisti(kuultu)) + (0.0 if 0.05 * len(teksti) + 0.05 < s < 0.35 + 0.09 * len(teksti) else 1.0)
@@ -192,8 +207,8 @@ def main():
                     break
                 continue
             lyhyt = len(N.siisti(teksti)) <= 9
-            kaikki = k.puhu(ohje, " ".join([teksti] * 3) if lyhyt else teksti, siemen + n, ref)
-            for y in huudot(kaikki, k.sr, np) if lyhyt else [kaikki]:  # lyhyt huuto sanotaan kolmesti: selvin poimitaan
+            kaikki = k.puhu(ohje, (" ".join([teksti] * 3) if lyhyt else teksti).replace("!", "."), siemen + n, ref)
+            for y in huudot(kaikki, k.sr, np) if lyhyt else [kaikki]:  # lyhyt sana sanotaan kolmesti: selvin poimitaan
                 s = len(N.rajaa(np.asarray(y, dtype=np.float64), k.sr, 0.005, 0.03)) / k.sr
                 tahti = len(N.siisti(teksti)) / s
                 hiljaa = np.zeros(int(0.3 * k.sr), dtype=np.float32)  # tunnistus tarvitsee hiljaisuutta sanan ympärille
@@ -206,12 +221,12 @@ def main():
                 break
         return min(ehdokkaat, key=lambda e: e[0]) + (len(ehdokkaat),)
 
-    for puhuja, (kuvaus, lause) in PUHUJAT.items():
+    for puhuja, korkeus in PUHUJAT.items():
+        if not any(r[0] == puhuja for r in rivit()):
+            continue
         ref = os.path.join(MALLIT, puhuja + ".flac")
         if not os.path.exists(ref):
-            v, y, kuultu, s, n = paras(lause, kuvaus, 7000 + sum(map(ord, puhuja)), None, 0.02, 12.0)
-            sf.write(ref, N.rajaa(np.asarray(y, dtype=np.float64), k.sr), k.sr)
-            print("MALLI %s virhe %.2f %.1f s | %s" % (puhuja, v, s, kuultu), flush=True)
+            malliaani(korkeus, ref)
     laatutiedosto = os.path.join(otot, "laatu.json")
     laatu = json.load(open(laatutiedosto)) if os.path.exists(laatutiedosto) else {}
     for puhuja, a, teksti, ohje in rivit():
@@ -230,7 +245,7 @@ def main():
         laatu[nimi] = round(v, 3)
         json.dump(laatu, open(laatutiedosto, "w"), indent=0, sort_keys=True)
         sf.write(os.path.join(otot, nimi.replace("/", "_") + ".wav"), y, k.sr)
-        kesto = viimeistele(y, k.sr, teksti, ohje, dst, N, np, sf)
+        kesto = viimeistele(y, k.sr, teksti, ohje, dst, N, np, sf, RADIO if puhuja == "tulenjohto" else "")
         print("VALMIS %s virhe %.2f otot %d %.2f s -> %.2f s | %s | %s" % (nimi, v, n, s, kesto, teksti, kuultu), flush=True)
 
 

@@ -301,7 +301,7 @@ func _tasaa_oikeasti(peli: Node) -> void:
 ## Johtajan tulikomento: komento vihkosta oikeilla luvuilla, sitten Enter, kunnes tuli on annettu.
 func _komenna(peli: Node) -> void:
 	if rooli in ["suuntaaja", "apusuuntaaja"]:
-		peli.call("repeat")
+		peli.call("kuittaa")
 		return
 	if rooli == "laskija":  # oikeilla Enter-painalluksilla kuten pelaaja: (ympyrä ->) neula -> mittari -> komento
 		if not peli.get("_annettu") and peli.call("kirja_auki"):

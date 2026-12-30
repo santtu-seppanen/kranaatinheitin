@@ -13,7 +13,6 @@ extends Node
 
 const Pose := preload("res://scripts/pose.gd")
 const Sormimitta := preload("res://scripts/sormimitta.gd")
-const Komennot := preload("res://scripts/komennot.gd")
 
 const KESTO_SUORA := 21.8
 const KESTO_KOORD := 29.3
@@ -106,7 +105,6 @@ func aloita(game: Node) -> void:
 	_reitit.johtaja += _johtajan_reitit().map(_ajoita)
 	var kerro := func(teksti: String) -> void: peli.call("_narrate", teksti, 3.0)
 	var aani := func(nimi: String, db: float, korkeus: float) -> void: Sfx.play(nimi, db, korkeus)
-	Sfx.puhu(Komennot.osat("Heitinryhmä, asemaan!"))  # asemaanajon ainoa puhe; kuplan loppuosaa ei puhuta
 	_tapahtumat = [
 		[0.3, kerro.bind("Johtaja ja panostaja menevät asemaan.")],
 		[3.1, kerro.bind("Johtaja osoittaa vastimen paikan panostajalle.")],
@@ -446,8 +444,6 @@ func _aseta_johtaja() -> void:
 func valmis() -> void:
 	if _valmis:
 		return
-	if t < _kesto:  # ohitus: kesken jäänyt käsky vaiennetaan
-		Sfx.puhu([])
 	t = _kesto
 	_tapahtumat.clear()
 	_aseta(INF)

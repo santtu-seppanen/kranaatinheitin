@@ -315,6 +315,7 @@ func ilmoita() -> void:
 		peli._korjaus = Vector2.ZERO
 		peli._on_korjaus = false
 		peli._taso_vaihe = peli.NEULA
+		peli.tj_puhuu()
 		return
 	peli._neula = peli.taso_piste(peli.ordered_s, peli.range_of(peli.ordered_e, peli.ordered_p), peli.ordered_ps)
 	peli._vanha_neula = peli._neula
@@ -328,6 +329,7 @@ func ilmoita() -> void:
 	peli._on_korjaus = true
 	peli._ympyra = snappedf(peli.kartta_suunta(peli._vanha_neula - peli._tj), 100.0)
 	peli._taso_vaihe = peli.YMPYRA
+	peli.tj_puhuu()
 
 
 func _suuntaa(kohde: Vector2) -> void:
