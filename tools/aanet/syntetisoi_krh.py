@@ -13,8 +13,6 @@ Sotilaalliset käyttöliittymä- ja tunnelmaäänet:
 - sot_sarky_0..2.wav: kumea rusahdus, kun ajoneuvon ikkuna hajoaa.
 - sot_pilli.wav: sotilaan pilli (rike, huuti).
 - sot_radio_0..1.wav: radion rasahdus ja kohina (tulenjohdon ilmoitus).
-- sot_virveli.wav: virvelirummun pärinä, bassorumpu ja symbaali (mitali, hyvä tulos).
-- sot_tappio.wav: kolme raskasta, vaimeaa rummunlyöntiä (huono tulos).
 """
 import math
 import os
@@ -225,37 +223,6 @@ def radio(rng):
     return x
 
 
-def rumpuisku(rng, f0, f1, vaim, kohinaa, kohinan_fc):
-    n = int((vaim * 6) * SR)
-    x = pyyhkaisy(n, f0, f1, 0.03, vaim)
-    lisaa(x, [v * e for v, e in zip(kaistapaasto(kohina(n, rng), 200, kohinan_fc), verho(n, 0.0005, vaim * 0.6))], 0.0, kohinaa)
-    return x
-
-
-def virveli(rng):
-    """Virvelin pärinä, joka voimistuu, ja loppuun bassorumpu ja symbaali."""
-    kesto = 2.6
-    x = hiljaisuus(kesto)
-    t, vali = 0.0, 0.045
-    while t < 1.5:
-        taso = 0.25 + 0.6 * (t / 1.5) ** 1.5
-        lisaa(x, rumpuisku(rng, 330, 190, 0.03, 1.4, 6000), t, taso * rng.uniform(0.85, 1.0))
-        t += vali * rng.uniform(0.9, 1.1)
-    lisaa(x, rumpuisku(rng, 120, 50, 0.18, 0.4, 900), 1.55, 1.6)  # bassorumpu
-    lisaa(x, rumpuisku(rng, 330, 190, 0.05, 1.5, 6000), 1.55, 1.0)
-    n = int(1.0 * SR)
-    lisaa(x, [v * e for v, e in zip(ylipaasto(kohina(n, rng), 4000), verho(n, 0.002, 0.35))], 1.55, 0.7)  # symbaali
-    return x
-
-
-def tappio(rng):
-    """Kolme raskasta, vaimeaa rummunlyöntiä hitaasti (kuin hautajaismarssin alku)."""
-    x = hiljaisuus(2.6)
-    for i, taso in enumerate((1.0, 0.85, 1.1)):
-        lisaa(x, rumpuisku(rng, 95, 45, 0.22, 0.5, 700), i * 0.75, taso)
-    return alipaasto(x, 1500)
-
-
 def main():
     for i in range(3):
         rng = random.Random(4000 + i)
@@ -273,8 +240,6 @@ def sotilasaanet():
     for i in range(2):
         kirjoita("sot_radio_%d.wav" % i, radio(random.Random(5200 + i)))
     kirjoita("sot_pilli.wav", pilli(random.Random(5300)))
-    kirjoita("sot_virveli.wav", virveli(random.Random(5400)))
-    kirjoita("sot_tappio.wav", tappio(random.Random(5500)))
 
 
 if __name__ == "__main__":

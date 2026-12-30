@@ -21,8 +21,8 @@ const LISAMIEHET := 6  # maalin kuuden vakiohahmon lisäksi
 const JUOKSU := 3.3  # m/s
 const JAKSO := 7.0  # syöksy ja suojautuminen yhteensä (s)
 const SYOKSY := {"tutustuminen": 3.0, "vaikea": 4.5}  # juoksun osuus jaksosta (s)
-const ENNAKKO := {"laskija": {"tutustuminen": 49.0, "vaikea": 42.0}, "johtaja": {"tutustuminen": 49.0, "vaikea": 42.0},
-	"suuntaaja": {"tutustuminen": 64.0, "vaikea": 56.0}}
+const ENNAKKO := {"laskija": {"tutustuminen": 49.0, "vaikea": 42.0}, "johtaja": {"tutustuminen": 52.0, "vaikea": 45.0},
+	"suuntaaja": {"tutustuminen": 70.0, "vaikea": 62.0}}
 const KORJAUKSEN_LYHENNYS := 15.0  # vaikealla: korjauskomennon ennakko on enintään näin paljon lyhyempi
 const KOMENTOAIKA := 9.0  # laskijan komennosta VALMIIseen (s)
 const LOPPUKOMENTO := 4.6  # suuntaajan VALMIISTA laukaisuun (s)
@@ -316,7 +316,7 @@ func ilmoita() -> void:
 		peli._on_korjaus = false
 		peli._taso_vaihe = peli.NEULA
 		return
-	peli._neula = peli.taso_piste(peli.ordered_s, peli.range_of(peli.ordered_e, peli.ordered_p))
+	peli._neula = peli.taso_piste(peli.ordered_s, peli.range_of(peli.ordered_e, peli.ordered_p), peli.ordered_ps)
 	peli._vanha_neula = peli._neula
 	_perusta = _iskemien_keskus() if ammuttu else peli._neula
 	_suuntaa(sulku)
@@ -326,7 +326,7 @@ func ilmoita() -> void:
 	peli._korjaus = Vector2(snappedf(ero.dot(Vector2(u.y, -u.x)) / (peli._ot_matka * peli.MIL), 10.0), snappedf(ero.dot(u), 10.0))
 	peli._kohde = peli._tj_siirto(peli._vanha_neula, peli._korjaus.x, peli._korjaus.y)
 	peli._on_korjaus = true
-	peli._ympyra = snappedf(peli.taso_sivu_matka(peli._vanha_neula - peli._tj).x, 100.0)
+	peli._ympyra = snappedf(peli.kartta_suunta(peli._vanha_neula - peli._tj), 100.0)
 	peli._taso_vaihe = peli.YMPYRA
 
 
@@ -499,9 +499,9 @@ func paata(miten: String) -> void:
 	peli._pending = []
 	peli._note_t = 0.0
 	peli._set_cam("wide")
-	peli._say("valvoja" if peli.role == "johtaja" else "johtaja", {"torjuttu": "TULI SEIS! Hyökkäys torjuttu, loput perääntyvät.",
-		"läpimurto": "TULI SEIS! Vihollinen pääsi läpi esteestä.",
-		"ammukset loppu": "TULI SEIS! Kranaatit loppuivat, este ei pitänyt."}[miten], 3.5)
+	peli._say("valvoja" if peli.role == "johtaja" else "johtaja", "TULI SEIS!", 2.5)
+	peli._narrate({"torjuttu": "Hyökkäys torjuttu.", "läpimurto": "Vihollinen pääsi läpi esteestä.",
+		"ammukset loppu": "Kranaatit loppuivat, este ei pitänyt."}[miten], 3.0)
 	peli._after(3.0, func() -> void:
 		for jk: Array in peli._jokot[peli.target_i]:
 			if not jk[1]:

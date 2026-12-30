@@ -25,6 +25,10 @@ static func tiedosto(a: String, puhuja := "johtaja") -> String:
 	return DIR + String(AANET.get(puhuja, "")) + a + ".ogg"
 
 
+const PERUSSUUNNAT := {"Yksi!": "luku_1", "Kaksi!": "luku_2"}
+const PANOKSET := ["Nollas", "Ensimmäinen", "Toinen", "Kolmas", "Neljäs", "Viides"]
+
+
 static func kiireellinen(teksti: String) -> bool:
 	return teksti in ["HUOMIO!", "TULTA!", "HUOMIO, TULTA!"] or teksti.begins_with("TULI SEIS")
 
@@ -36,20 +40,20 @@ static func _luku(n: int) -> Array:
 	return ["sadat_%d" % (n / 100), "luku_%d" % (n % 100)]
 
 
-## Tulikomennon lukuosa: panos, sivu ("23-25!") tai koro lukusanana ("tuhatsata!"), myös peruslukemakomento.
+## Tulikomennon lukuosa: panos, perussuunta, sivu ("23-25!") tai koro lukusanana ("tuhatsata!"), myös peruslukemakomento.
 static func arvokomento(teksti: String) -> bool:
 	var luku := "(yksi|kaksi|kolme|neljä|viisi|kuusi|seitsemän|kahdeksan|yhdeksän|kymmenen|kymmentä|toista|sataa|sata|tuhatta|tuhat|nolla)"
-	return teksti.ends_with(" panos!") or teksti.begins_with("Peruslukemilla suuntaa") \
+	return teksti.trim_suffix("!") in PANOKSET or PERUSSUUNNAT.has(teksti) or teksti.begins_with("Peruslukemilla suuntaa") \
 		or RegEx.create_from_string("^(\\d+-\\d\\d|%s+)!?$" % luku).search(teksti) != null
 
 
-## Laskijan ilmoitus heittimenjohtajalle ("Panos 1, sivu 31-26, koro 540.") äänitteinä.
+## Laskijan ilmoitus heittimenjohtajalle ("Ensimmäinen – kaksi – 31-26 – 540.") äänitteinä.
 static func laskijan_osat(teksti: String) -> Array:
-	var m := RegEx.create_from_string("^Panos (\\d), sivu (\\d+)-(\\d\\d), koro (\\d+)").search(teksti)
+	var m := RegEx.create_from_string("^(\\S+) – (yksi|kaksi) – (\\d+)-(\\d\\d) – (\\d+)").search(teksti)
 	if m == null:
 		return []
-	var koro := m.get_string(4).to_int()
-	var out := ["panos_" + m.get_string(1), "sivu_%d" % m.get_string(2).to_int(), "pari_" + m.get_string(3)]
+	var koro := m.get_string(5).to_int()
+	var out := ["panos_%d" % PANOKSET.find(m.get_string(1)), "luku_1" if m.get_string(2) == "yksi" else "luku_2", "sivu_%d" % m.get_string(3).to_int(), "pari_" + m.get_string(4)]
 	out += ["koro_%d" % (koro / 100), "luku_%d" % (koro % 100)] if koro % 100 > 0 else ["koro_tasan_%d" % (koro / 100)]
 	for a: String in out:
 		if not ResourceLoader.exists(tiedosto(a, "laskija")):
@@ -61,7 +65,9 @@ static func laskijan_osat(teksti: String) -> Array:
 static func arvon_osat(teksti: String, koro: int) -> Array:
 	var sivu := RegEx.create_from_string("^(\\d+)-(\\d\\d)!?$").search(teksti)
 	var out := []
-	if sivu != null:
+	if PERUSSUUNNAT.has(teksti):
+		out = [PERUSSUUNNAT[teksti]]
+	elif sivu != null:
 		out = ["sivu_%d" % sivu.get_string(1).to_int(), "pari_" + sivu.get_string(2)]
 	elif koro > 0:
 		out = ["sadat_%d" % (koro / 100), "luku_%d" % (koro % 100)] if koro % 100 > 0 else ["tasan_%d" % (koro / 100)]
@@ -73,25 +79,18 @@ static func arvon_osat(teksti: String, koro: int) -> Array:
 	return out
 
 
-## Kuplan tekstistä näytellyllä äänellä sanottava osa: panosta, sivua ja koroa ei toisteta. Tyhjä = ei puhetta.
+## Kuplan tekstistä ääneen sanottava osa: toistossa panosta, perussuuntaa, sivua ja koroa ei sanota. Tyhjä = ei puhetta.
 static func puhuttava(teksti: String) -> String:
-	if arvokomento(teksti) or teksti.begins_with("Panos ") or teksti.begins_with("Millä panoksella"):
+	if arvokomento(teksti):
 		return ""
-	if teksti.begins_with("Kuuluuko siellä?"):
-		return "Kuuluuko siellä?"
 	if teksti.begins_with("Lataan "):  # "Lataan kerran ensimmäisellä!" -> "Lataan kerran!"
 		return teksti.substr(0, teksti.rfind(" ")) + "!"
-	teksti = teksti.trim_prefix("Häh? ")  # lyhyt äännähdys kuulosti naurahdukselta: vain kuplaan
-	for arvo: String in ["ammus ja panos", "sivuttaissuunta", "koro"]:
-		teksti = teksti.replace(" Ensin %s." % arvo, "")
 	return teksti
 
 
 ## Repliikin äänet soittojärjestyksessä (avaimet); tyhjä, jos jokin osa puuttuu. Ensin kokonaiset lauseet, sitten
 ## pilkuin erotetut osat.
 static func osat(teksti: String, puhuja := "johtaja") -> Array:
-	if teksti.begins_with("Ei täsmää:"):  # viat luetaan kuplasta
-		teksti = "Ei täsmää! Suunnataan uudestaan."
 	var kokonaan := _osa(teksti, puhuja)
 	if not kokonaan.is_empty():
 		return kokonaan

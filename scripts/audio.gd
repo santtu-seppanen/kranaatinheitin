@@ -29,8 +29,6 @@ const FILES := {
 	"sot_sarky": ["sot_sarky_0.wav", "sot_sarky_1.wav", "sot_sarky_2.wav"],
 	"sot_pilli": ["sot_pilli.wav"],
 	"sot_radio": ["sot_radio_0.wav", "sot_radio_1.wav"],
-	"sot_virveli": ["sot_virveli.wav"],
-	"sot_tappio": ["sot_tappio.wav"],
 }
 const POOL := 16  # yhtä aikaa soivia ei-sijainnillisia ääniä
 const BUS := "SFX"

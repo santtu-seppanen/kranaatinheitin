@@ -31,8 +31,8 @@
   jyrähdys ja metsän kaiku), CC0.
 - rajahdys_0–2.wav (ajoneuvon räjähdys): laskettu [Normipäivä](https://github.com/santtu-seppanen/normipaiva-vaala)-peliin
   (`tools/aanet/rakenna_rajahdys.py` siellä), sama tekijä, CC0.
-- sot_tikki, sot_sarky, sot_pilli, sot_radio, sot_virveli ja sot_tappio (sotilaalliset käyttöliittymä- ja
-  tunnelmaäänet: rullan naksu, ikkunan rusahdus, pilli, radion rasahdus, virvelirumpu, rummunlyönnit): syntetisoitu
+- sot_tikki, sot_sarky, sot_pilli ja sot_radio (sotilaalliset käyttöliittymä- ja
+  tunnelmaäänet: rullan naksu, ikkunan rusahdus, pilli, radion rasahdus): syntetisoitu
   tätä peliä varten (`tools/aanet/syntetisoi_krh.py`), CC0.
 - krh_lahto_0–2.wav (kranaatin lähtö): leikattu videosta "L16 81mm mortar fired by JGSDF soldiers during Orient
   Shield 2012, -31 Oct. 2012 a", Wikimedia Commons (public domain).

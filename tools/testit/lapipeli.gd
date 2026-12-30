@@ -21,7 +21,7 @@ const ODOTA := 300.0  # kauanko ajoa enintään (s)
 var main: Node
 var rooli := "johtaja"
 var vikoja := 0
-var kuvat := ""  # --kuvat=<kansio>: kuva jokaisesta vaiheesta ja mitalin kiinnityksestä
+var kuvat := ""  # --kuvat=<kansio>: kuva jokaisesta vaiheesta
 var _kirja_katsottu := false
 var _pelattu := 0  # valmiiksi pelattuja harjoituksia (--uusi)
 var _nahdyt := {}  # vaiheet, joissa on käyty
@@ -75,9 +75,6 @@ func _aja() -> void:
 			jumi = 0
 			viimeksi = vaihe
 			await _kuva(vaihe)
-		if kuvat != "" and String(peli.get("_mitali")) != "" and not _nahdyt.has("mitali"):
-			_nahdyt["mitali"] = 1
-			await _kuva("mitali")
 		match vaihe:
 			"taso":
 				peli.call("valitse_taso", "vaikea" if "--vaikea" in OS.get_cmdline_user_args() else "tutustuminen")
@@ -130,18 +127,14 @@ func _aja() -> void:
 					peli.set("tube_" + k, peli.get("ordered_" + k))
 				peli.set("tilt", 0.0)
 				peli.call("lay_confirm")
-			"loppuruotu":
-				# Ruodussa vänrikki puhuu ja kiinnittää mitalin omilla ajastimillaan: odotetaan rauhassa ja
-				# kiirehditään vasta, jos mitään ei tapahdu 20 sekuntiin.
-				if jumi > 60:
-					peli.call("advance")
 			"tulos":
 				if _lippu("hj"):
 					_tarkista_ajoitus(peli)
-				print("TESTI tulos: arvosana %s, pisteet %.0f, mitali '%s', kaatuneita %d/%d" % [peli.call("grade"),
-					peli.call("score"), peli.get("_mitali"), _kaatuneet(peli),
+				print("TESTI tulos: arvosana %s, pisteet %.0f, kaatuneita %d/%d" % [peli.call("grade"),
+					peli.call("score"), _kaatuneet(peli),
 					(peli.get("_results") as Array).reduce(func(n: int, r: Dictionary) -> int: return n + int(r.of), 0)])
 				_tarkista_iskemat(peli)
+				_tarkista_analyysi(peli)
 				_pelattu += 1
 				if _lippu("uusi") and _pelattu < 2:  # tulosruudusta uuteen harjoitukseen
 					peli.call("advance")
@@ -354,16 +347,16 @@ func _komenna(peli: Node) -> void:
 				if int(peli.get("_taso_vaihe")) != G.YMPYRA:
 					_vika("neulasta ei päässyt takaisin korjausneliön suunnastukseen")
 				await _enter()
-			var neula := G.taso_piste(float(m.s), float(m.r))
+			var neula: Vector2 = peli.taso_piste(float(m.s), float(m.r))
 			if peli.call("sulku"):
 				var sr: Vector2 = peli.get("_sulku").sulku_sr()
-				neula = G.taso_piste(sr.x, sr.y)
+				neula = peli.taso_piste(sr.x, sr.y)
 			if "--korjaa" in OS.get_cmdline_user_args():  # TJ:n ilmoituksesta ja korjauksista kuten pelaaja
 				neula = peli.get("_tahystys")
 				if peli.get("_on_korjaus"):
 					var k: Vector2 = peli.get("_korjaus")
 					neula = peli.call("_tj_siirto", peli.get("_vanha_neula"), k.x, k.y)
-				var oikea := G.taso_piste(peli.call("_tahtays_sr").x, peli.call("_tahtays_sr").y)
+				var oikea: Vector2 = peli.taso_piste(peli.call("_tahtays_sr").x, peli.call("_tahtays_sr").y)
 				var tj: Vector2 = peli.get("_tj")
 				print("TESTI KORJAUS maali %d: %s, neula TJ:stä %.0f m, maali TJ:stä %.0f m, neula maalista %.0f m" % [
 					int(peli.get("target_i")) + 1, peli.call("korjaus_teksti") if peli.get("_on_korjaus") else "ilmoitus",
@@ -377,7 +370,7 @@ func _komenna(peli: Node) -> void:
 			if int(peli.get("_taso_vaihe")) != G.NEULA or (peli.get("_neula") as Vector2).distance_to(neula) > 0.1:
 				_vika("mittarilta ei päässyt takaisin neulaan")
 			await _enter()
-			if absf(float(peli.get("_varsi")) - roundf(G.taso_sivu_matka(peli.call("_lukupiste")).x)) > 0.5:
+			if absf(float(peli.get("_varsi")) - roundf(wrapf(G.kartta_suunta(peli.call("_lukupiste")), -3000.0, 3000.0))) > 0.5:
 				_vika("mittarin varsi ei käänny lukupisteen kautta")
 			peli.set("_mittari_panos", peli.call("_panos_matkalle", (peli.call("_lukupiste") as Vector2).length()))
 			if peli.get("_saakorj") != Vector2.ZERO:  # viivain sinisen renkaan, ei neulan, kautta
@@ -389,6 +382,7 @@ func _komenna(peli: Node) -> void:
 	if not peli.get("_annettu") and not (peli.get("_tm").arvot as Dictionary).is_empty():  # koord: laskijan arvot
 		var a: Dictionary = peli.get("_tm").arvot
 		peli.set("val_p", a.p)
+		peli.set("val_ps", a.ps)
 		peli.set("val_s", a.s)
 		peli.set("val_e", a.e)
 		peli.call("anna_komento")
@@ -410,6 +404,17 @@ func _tarkista_ajoitus(peli: Node) -> void:
 	print("TESTI ajoitusvirheitä %d: %s" % [virheet.size(), " | ".join(virheet)])
 	if (_lippu("ennakko") or _lippu("hidas")) == virheet.is_empty():
 		_vika("ajoitusvirheet väärin")
+
+
+## Tulosruudun analyysi: jokainen tehtävä, vähintään yksi havainto kummassakin osassa. Koordinaattimenetelmässä kumpikin
+## perussuunta on ollut käytössä.
+func _tarkista_analyysi(peli: Node) -> void:
+	var a: Dictionary = peli.get("_tulos")
+	print("TESTI analyysi:\n  %s\n  + %s\n  - %s" % ["\n  ".join(a.tehtavat), "\n  + ".join(a.hyvaa), "\n  - ".join(a.parannettavaa)])
+	if (a.tehtavat as Array).size() != 3 or (a.hyvaa as Array).is_empty() or (a.parannettavaa as Array).is_empty():
+		_vika("analyysi vajaa")
+	if peli.call("koord") and not (0 in peli.get("_ps_jono") and 1 in peli.get("_ps_jono")):
+		_vika("vain yksi perussuunta: %s" % [peli.get("_ps_jono")])
 
 
 ## Kolmen tulitehtävän tulimuodot: testi ei riipu arvonnasta.
@@ -445,10 +450,6 @@ func _tarkista_iskemat(peli: Node) -> void:
 				print("TESTI hidas mutta tarkka: %d s yli, %d p" % [int(res.yli), int(res.pts)])
 				if float(res.pts) < 65.0:
 					_vika("tarkan laskijan pisteet %d vain ajan takia" % int(res.pts))
-		var hahmot: Dictionary = peli.get("_people")
-		if String(peli.get("_mitali")) != "" and (String(peli.get("_mitali")) != "laskenta" or not (hahmot.laskija as Node).has_meta("mitali")
-				or (hahmot.johtaja as Node).has_meta("mitali")):
-			_vika("mitali ei mennyt laskijalle (%s)" % peli.get("_mitali"))
 	if _lippu("sulku"):
 		var loput: Array = (peli.get("_results") as Array).map(func(r: Dictionary) -> String: return r.loppu)
 		print("TESTI sulut: %s" % ", ".join(loput))
@@ -516,11 +517,11 @@ func _lopeta() -> void:
 	vaiheet.sort()
 	print("TESTI vaiheet: %s" % ", ".join(vaiheet))
 	# Kun maalialuetta ei näytetä, cutscene-vaihetta ei ole.
-	var pakolliset := ["taso", "rooli", "pystytys", "kasky", "ammunta", "cutscene", "loppuruotu", "tulos"]
+	var pakolliset := ["taso", "rooli", "pystytys", "kasky", "ammunta", "cutscene", "tulos"]
 	if Settings.get_v("ei_maalialuetta"):
 		pakolliset.erase("cutscene")
 	if _lippu("sulku") and _lippu("huti"):
-		pakolliset = ["kasky", "loppuruotu", "tulos"]
+		pakolliset = ["kasky", "tulos"]
 	if _lippu("rike"):
 		pakolliset = ["taso", "rooli", "pystytys", "kasky", "rike"]
 	for pakollinen in pakolliset:

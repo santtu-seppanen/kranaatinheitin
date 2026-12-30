@@ -185,13 +185,13 @@ func _neula_kohti(kohde: Vector2, kesto: float) -> void:
 func _k_laskenta() -> void:
 	await aloita("laskija", "koord")
 	await asemaan_heti()
-	var oikea := G.taso_piste(G.TARGETS[0].s, G.TARGETS[0].r)
+	var oikea: Vector2 = peli.taso_piste(G.TARGETS[0].s, G.TARGETS[0].r)
 	aja_kamera("laskija", Vector3(-6.3, 2.05, 2.1), Vector3(-4.6, 0.95, 2.3), 48, Vector3(-5.9, 2.1, 1.8), Vector3(-4.6, 0.95, 2.3), 42, 4.0)
 	await odota(4.0)
 	peli._tahystys = peli.koord_ruutuun(oikea + Vector2(28, -46))
 	peli._kohde = peli._tahystys
 	peli.advance()
-	peli._neula = G.taso_piste(3000.0, 420.0)
+	peli._neula = peli.taso_piste(3000.0, 420.0)
 	ui(true)
 	pelin_kamera("taso")
 	merkki("maali|" + peli.koord_teksti(peli._tahystys))
@@ -202,9 +202,10 @@ func _k_laskenta() -> void:
 	merkki("mittari")
 	var varsi: float = peli._varsi
 	peli._mittari_panos = 1
-	peli._varsi = 3000.0
+	var alku := float(G.PERUSSUUNNAT[peli._ps]) if peli._ps == 1 else float(G.PERUSSUUNNAT[0]) - 6000.0
+	peli._varsi = alku
 	await odota(0.3)
-	await liuku(1.4, func(u: float) -> void: peli._varsi = roundf(lerpf(3000.0, varsi, u)))
+	await liuku(1.4, func(u: float) -> void: peli._varsi = roundf(lerpf(alku, varsi, u)))
 	peli._varsi = varsi
 	merkki("luettu")
 	await odota(2.0)
@@ -215,7 +216,7 @@ func _k_laskenta() -> void:
 	await odota_kunnes(func() -> bool: return peli.phase == "kasky" and peli.kirja_auki())
 	merkki("korjausnelio")
 	merkki("tukom|" + peli.korjaus_teksti())
-	var suunta: float = peli.taso_sivu_matka(peli._vanha_neula - peli._tj).x
+	var suunta: float = G.kartta_suunta(peli._vanha_neula - peli._tj)
 	peli._ympyra = suunta - 700.0
 	await odota(0.5)
 	await liuku(1.4, func(u: float) -> void: peli._ympyra = snappedf(lerpf(suunta - 700.0, suunta, u), 10.0))
@@ -401,7 +402,7 @@ func _k_isku() -> void:
 	peli.advance()
 	aja_kamera("johtaja", Vector3(-2.3, 1.45, -0.1), Vector3(-1.5, 1.62, 1.4), 42, Vector3(-2.1, 1.5, 0.05), Vector3(-1.5, 1.62, 1.4), 38, 6.0)
 	var t: Dictionary = G.TARGETS[0]
-	_laskijan_komento(G.taso_piste(t.s, t.r))
+	_laskijan_komento(peli.taso_piste(t.s, t.r))
 	await odota_kunnes(func() -> bool: return peli.phase == "ammunta")
 	peli._maalissa_nahty = true  # kamera pysyy omissa käsissä
 	aja_kamera("lataus", Vector3(-1.3, 1.5, -1.5), Vector3(0.2, 1.1, -0.45), 44, Vector3(-1.0, 1.4, -1.7), Vector3(0.15, 1.15, -0.45), 40, 5.0)
@@ -444,7 +445,7 @@ func _k_sulku() -> void:
 	await odota(6.5)
 	aja_kamera("johtaja", Vector3(-2.3, 1.45, -0.1), Vector3(-1.5, 1.62, 1.4), 42, Vector3(-2.1, 1.5, 0.05), Vector3(-1.5, 1.62, 1.4), 38, 6.0)
 	var sr: Vector2 = peli._sulku.sulku_sr()
-	_laskijan_komento(G.taso_piste(sr.x, sr.y))
+	_laskijan_komento(peli.taso_piste(sr.x, sr.y))
 	await odota_kunnes(func() -> bool: return peli.phase == "ammunta")
 	aja_kamera("lataus", Vector3(3.6, 0.5, -2.6), Vector3(0, 1.2, 0), 46, Vector3(3.0, 0.6, -3.0), Vector3(0, 1.2, 0), 42, 5.0)
 	await odota_kunnes(func() -> bool: return peli._cam_mode == "maali")

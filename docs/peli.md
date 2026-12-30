@@ -77,13 +77,18 @@
    kannella on tulitehtävän 6 kranaattia panostettuna pinossa (kranaatti häviää, kun panostaja ottaa sen; esteessä
    kansi täytetään, kun se on tyhjä). Laskija seisoo
    tuliasematasonsa ääressä vallin ulkopuolella huutomatkan päässä, ja harjoituksen johtaja (vänrikki,
-   oranssi huomiotakki) seuraa tilannetta laskijan vieressä. Ruodussa laskijakin on rivissä.
+   oranssi huomiotakki) seuraa tilannetta laskijan vieressä.
    Nimetyt henkilöt näkyvät sukunimellä, ja nimen perässä on arvomerkki: harjoituksen johtaja on vänrikki (yksi
    ruusuke), heittimenjohtaja ja laskija alikersantteja (kaksi kulmaa), suuntaaja korpraali (yksi kulma) ja muut
    heitinmiehiä (ei merkkiä).
-5. **Ruotu.** Tulitehtävästä jatketaan suoraan seuraavaan. Harjoituksen lopuksi ryhmä riviin ja mitali (laskijalle, johtajalle, suuntaajalle tai apusuuntaajalle sen mukaan, mitä
-   pelattiin) tai huutia arvosanan mukaan. Laskijalla on sääsanoman laskemiseen 4 minuuttia lisäaikaa, ja yliaika vie
-   enintään 20 pistettä: jos arvot olivat tarkat, vänrikki kehuu niitä ja huomauttaa vain ajasta.
+5. **Tulos.** Tulitehtävästä jatketaan suoraan seuraavaan. Harjoituksen lopuksi tulosruutu näyttää arvosanan, tulitehtävät
+   riveittäin ja analyysin (`scripts/analyysi.gd`): mikä meni hyvin ja missä on parannettavaa. Havainnot lasketaan
+   mitatuista luvuista: haarukointiin menneet kranaatit, vaikutus maalissa, kirjausvirheet, merkkien ajoitus ja esteet,
+   suuntaajalla ja apusuuntaajalla sivu- ja korovirhe, hylätyt ja toistetut suuntaukset sekä ajat. Laskijalla on
+   sääsanoman laskemiseen 4 minuuttia lisäaikaa, ja yliaika vie enintään 20 pistettä.
+
+   Ääneen ja puhekuplina sanotaan vain komennot, toistot ja ilmoitukset. Muu palaute (esim. miksi suuntaus ei kelpaa)
+   on tekstinä kerrontalaatikossa.
 
 ## Tulimuodot
 
@@ -115,7 +120,7 @@ tule, ennen kuin olet huutanut HUOMIO.
 Sarjan jälkeen johtaja ilmoittaa joukkueenjohtajalle esim. "TOINEN AMPUNUT KOLME KERTAA". Iskua ei voi johtajana
 ohittaa.
 
-Ajoitusvirhe vähentää tehtävän pisteitä, ja vänrikki sanoo syyn. Sallittu poikkeama (tutustuminen / vaikea): AMPUKAA
+Ajoitusvirhe vähentää tehtävän pisteitä, ja syy näkyy tekstinä. Sallittu poikkeama (tutustuminen / vaikea): AMPUKAA
 4 / 2,5 s kranaatin ehdittyä suulle, tuloaika ±4 / ±2 s, yhteislaukaus ±1 / ±0,6 s. Esteessä TULTA-merkki
 pysäyttää sekuntikellon. Tutustumistasolla ohjerivi näyttää seuraavan merkin nimen, mutta ei hetkeä. Luvut ovat pelin
 omia.
@@ -134,7 +139,7 @@ ampumanäkymässä, suorasuuntauksessa myös suuntaajalla. Puhelimella heittimen
 |---|---|---|
 | este | hetki, jolloin este vielä ehtii | laskijan komento, VALMIS tai TULTA |
 | tuloaika (johtaja) | TULTA-hetki: tuloaika − lentoaika | TULTA |
-| suorasuuntaus, johtaja | 45 s tulitehtävän ensimmäiselle komennolle, 30 s toiselle, siitä eteenpäin 25 s (miehistön työ vie 9–12 s); alkaa alusta joka tehtävässä | ensimmäinen TULTA |
+| suorasuuntaus, johtaja | 47 s tulitehtävän ensimmäiselle komennolle, 34 s toiselle, siitä eteenpäin 29 s (miehistön työ vie 9–12 s); alkaa alusta joka tehtävässä | ensimmäinen TULTA |
 | suuntaaja ja apusuuntaaja | siirron suuruuden mukaan: 12 s + 1 s / 15 piirua sivua + 1 s / 50 piirua koroa, enintään 45 s (20/20 → 14 s, 120/80 → 22 s, 350/200 → 39 s) | VALMIS |
 | muut | ei ole | laskijan komento tai TULTA |
 
@@ -161,14 +166,19 @@ aikapisteiden vähennystä.
 ## Tulikomento
 
 ```
-TULIKOMENTOJA! – ENSIMMÄINEN <panos> – <sivuttaissuunta> – <koro> – <N> KERTAA AMPUKAA! (tai LATAA!) – LATAA – HUOMIO – TULTA!
+tehtävä        – panos       – perussuunta – sivu                       – koro                    – komento
+TULIKOMENTOJA! – ensimmäinen – kaksi       – kolmekymmentäyksi yksi nolla – viisisataakaksikymmentä – kerran ampukaa!
 ```
+
+Puhutaan vain numerot: osien nimiä (panos, perussuunta, sivu, koro) ei sanota, koska osa selviää komennon rakenteesta.
+Jokainen komento annetaan kokonaan, myös korjaukset ja tehoammunta. Laskija ilmoittaa ampuma-arvot heittimenjohtajalle samassa
+järjestyksessä ("nollas – kaksi – ..."). Komennon jälkeen tulevat merkit HUOMIO ja TULTA.
 
 Sivuttaissuunta kirjoitetaan kahtena lukuna väliviivalla ("31-50" = 3150 piirua) ja sanotaan satojen osa lukuna ja
 loppuosa numero kerrallaan ("kolmekymmentäyksi-viisi-nolla"). Koro sanotaan kokonaisena ("viisisataakymmenen"). Piiru on 1/6000 ympyrää. Koro on piiruina pystysuorasta:
 pieni koro = putki pystyssä, suuri koro = matalampi putki, joka ampuu kauemmas (pelin arvot 200–750; 750 = 45° =
 suurin kantama).
-Suuntaaja toistaa suunnan ja koron, panostaja panoksen ja lataaja latauksen.
+Suuntaaja toistaa perussuunnan, sivun ja koron, panostaja panoksen ja lataaja latauksen.
 
 **AMPUKAA** tarkoittaa, että ammutaan niin nopeasti kuin pystytään, **LATAA**, että ladataan ja odotetaan lupaa.
 Johtaja antaa laukaisun myös kädellä, polvillaan: **LATAA** oikea käsi sivulla, **HUOMIO** käsi ylös, kun kranaatti on suulla
@@ -181,12 +191,12 @@ sarjassa, iskussa ja esteessä jokaiselle laukaukselle (ks. Heittimenjohtajan me
 
 Johtajan komennot kirjataan tulikomentopöytäkirjaan: vaaka-A4-lomake, jonka taulukossa ovat korjaus (mitä muuttunut
 sivu ja koro tekevät maastossa, esim. "oik. 30 / pid. 50" metreinä), panos,
-perussuunta (aina 1), sivu, koro, sivu- ja korokorjaus edelliseen, valmius- ja ampumiskomento ("2 KE AM" = kaksi
+perussuunta (1 tai 2; suorasuuntauksessa aina 1), sivu, koro, sivu- ja korokorjaus edelliseen, valmius- ja ampumiskomento ("2 KE AM" = kaksi
 kertaa ampukaa) ja a-kulutus. Ensimmäinen komento on kirjattu valmiiksi peruslukemista ja lähtee vasta
-Enterillä. Seuraava rivi on edellisen kopio, jota korjataan: ←/→ siirtyy solusta toiseen (panos, sivu, koro, ampumiskomento), ↑/↓ muuttaa lukua (sivu ja
+Enterillä. Seuraava rivi on edellisen kopio, jota korjataan: ←/→ siirtyy solusta toiseen (panos, perussuunta, sivu, koro, ampumiskomento), ↑/↓ muuttaa lukua (sivu ja
 koro piiru kerrallaan, Shift 10 piirua, ampumiskomento 1–5; koordinaattimenetelmässä ampumiskomento tulee joukkueenjohtajalta
 eikä sitä muuteta) ja Enter hyväksyy solun; viimeinen Enter antaa komennon.
-Johtaja huutaa osat järjestyksessä (vanhoilla arvoilla vain muuttuneet) ja väärin toistetun korjataan heti. Komento
+Johtaja sanoo kaikki osat järjestyksessä. Komento
 on "suuntaa, lataa, ampukaa": heitin ampuu, kun suuntaaja on VALMIS. Kranaatteja on 6 tulitehtävää kohden.
 Kiikari toimii lomakkeen päällä. Lomakkeessa ei ole aputekstejä.
 
@@ -262,7 +272,7 @@ Este on koordinaattimenetelmän tulimuoto (ks. Tulimuodot). Vihollisryhmä (12 h
 kuten muissakin koordinaattimenetelmän tehtävissä, ja joukkueena kaikki kolme ryhmää ampuvat esteen. Ero on ajassa:
 
 - **Ennakko.** TJ johtaa tulen reitin pisteeseen, johon ryhmä ehtii ennakkoajan kuluttua (laskijalla 49 s, vaikealla 42 s;
-  suuntaajalla 64 ja 56 s). Ensin tulevat esteen koordinaatit, sitten korjaukset (TUKOM) edellisen esteen iskemistä
+  heittimenjohtajalla 52 ja 45 s, suuntaajalla 70 ja 62 s). Ensin tulevat esteen koordinaatit, sitten korjaukset (TUKOM) edellisen esteen iskemistä
   seuraavaan ennakkopisteeseen. Tilanneruutu näyttää ryhmän etäisyyden ja jäljellä olevan ajan.
 - **Sekuntikello.** Vain pelaajan aika ratkaisee. Kello lähtee TJ:n ilmoituksesta ja pysähtyy laskijan komentoon
   (suuntaajalla VALMIIseen). Vihreä sektori on aika, jossa este ehtii ajoissa (ks. Sekuntikello).
@@ -315,12 +325,19 @@ valitun panoksen asteikosta neulan kohdalta (lukuikkuna "P1: 480"; "ei kanna", j
 Enter antaa panoksen, sivun ja koron pöytäkirjaan (sivu ja
 koro 1 piirun tarkkuudella).
 
-Tasolle on piirretty perussuunta 1 (kartalla 10-00, heittimen sivu 30-00) ja ampumasektori (sivu 25-00 … 35-00). Panoksia on 0–5;
+**Perussuunnat.** Tasolla on kaksi perussuuntaa: PS 1 (kartalla 56-00) ja PS 2 (4-00). Kummallakin on oma ampumasektori (sivu
+25-00 … 35-00) ja oma lukumerkki mittarin pohjan alla, ja sivu 30-00 osoittaa aina omaan perussuuntaan. Sektorit limittyvät 2-00:
+käytetään sitä perussuuntaa, jonka sektorissa ollaan keskemmällä. Maalin koordinaatit ratkaisevat, kumpaan perussuuntaan tulitehtävä
+tulee; kolmessa tehtävässä kumpikin on ainakin kerran. Lukuikkuna näyttää perussuunnan ja sivun ("PS 2  30-43"). Väärä
+perussuunta samoilla arvoilla vie iskemän 8-00 sivuun. Heitin on käännetty tehtävän perussuuntaan ennen komentoa, eikä kääntöä
+näytetä; maasto on kummassakin suunnassa sama. Suorasuuntauksessa on vain perussuunta 1 (maamerkki).
+
+Panoksia on 0–5;
 suurin kantama (koro 750) 750, 840, 1 500, 2 200, 4 000 ja 5 800 m (kukin panos kattaa 38–100 % omastaan) (81 KRH 71:n kantama on noin 100–5 800 m;
 panostaulukkoa ei ole julkisesti, luvut ovat pelin omia).
 
-Taso on millimetripaperia (viivat 10, 50 ja 100 m:n välein), johon on piirretty vain perussuunta ja ampumasektori: ei karttamerkintöjä
-eikä värejä. Tason vieressä olevassa tietolaatikossa ovat heitin ja sen koordinaatit (Hoikankangas), perussuunta, TJ:n paikka
+Taso on millimetripaperia (viivat 10, 50 ja 100 m:n välein), johon on piirretty vain perussuunnat ja ampumasektorit: ei karttamerkintöjä
+eikä värejä. Tason vieressä olevassa tietolaatikossa ovat heitin ja sen koordinaatit (Hoikankangas), perussuunnat, TJ:n paikka
 ja tähystyssuunta, maalin koordinaatit sekä kranaattien määrä (FM 23-91, 4-3).
 
 Myös TJ:n näkymän havainto ("oikealle", "pitkäksi") on tulenjohdon katselinjasta, ei heittimeltä.
@@ -348,8 +365,8 @@ lukemaa (Shift 10-kertaisesti):
 6. sivukorjaus = sivutuuli × yksikkökorjaus; matkakorjaus = pituustuulen, lämpötilan, tiheyden ja DV:n erot
    normaaliin × yksikkökorjaukset, yhteenlaskettuina (kukin pyöristettynä metriin)
 
-Sää muuttuu hitaasti, joten korjaus on valmis korjausvektori koko alueelle: seuraavassa tulitehtävässä laskentaa ei
-toisteta. Tasolla sininen rengas näyttää neulan pisteen siirrettynä korjauksen verran, ja mittarin viivain kulkee sen kautta.
+Sää muuttuu hitaasti, joten korjaus on valmis korjausvektori koko sektorille: seuraavassa tulitehtävässä laskentaa ei
+toisteta, ellei perussuunta vaihdu. Silloin sama tuuli tulee eri kulmasta, ja korjaus lasketaan samasta sanomasta uudestaan. Tasolla sininen rengas näyttää neulan pisteen siirrettynä korjauksen verran, ja mittarin viivain kulkee sen kautta.
 
 Korjaus kirjataan tason tietolaatikkoon ja ampuma-arvot luetaan mittarilla sinisen renkaan kohdalta, ei alkuperäisen neulan.
 H (puhelimella VIHJE) avaa erillisen ohjelomakkeen: kursorin kohdan ohje sanoman omilla luvuilla ja sanoman lukuohje.
@@ -402,7 +419,7 @@ Näppäinohjeriviä ei puhelimella näytetä, ja uusi harjoitus aloitetaan tauko
 ## Turvallisuusrikkeet
 
 Lataus ennen kuin heitin on suunnattu ja suuntaaminen turvakulman
-(ampumasektori: perussuunta 1 ± 500 piirua, sivu 25-00 … 35-00) ulkopuolelle keskeyttävät harjoituksen.
+(ampumasektori: käsketty perussuunta ± 500 piirua, sivu 25-00 … 35-00) ulkopuolelle keskeyttävät harjoituksen.
 
 ## Kehitystyökalut
 

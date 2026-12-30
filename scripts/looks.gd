@@ -208,12 +208,3 @@ static func skull_dims(c: Node3D) -> Dictionary:
 		(out.rows as Array).append({"y": y0, "front": zf, "back": zb, "half": hw})
 	Lukko.aseta(_cap_cache, key, out)
 	return out
-
-
-## Rintaan kiinnitetty esine (mitali) rinnan pinnalle hahmon asennon mukaan.
-static func _align_chest(c: Node3D, chest: Node3D) -> void:
-	if not is_instance_valid(c) or not is_instance_valid(chest):
-		return
-	var at: Vector3 = c.bone_position("spine_03") + Vector3(0, 0.08, -0.155)
-	chest.global_transform = c.global_transform * Transform3D(Basis(Vector3.RIGHT, 0.12), at)
-	chest.visible = true

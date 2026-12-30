@@ -74,13 +74,9 @@ def luku(n):
 # Hyvin lyhyt huuto onnistuu parhaiten lauseen lopussa: sanotaan koko lause, ja otetaan tauon jälkeinen osa.
 KEHYS = {"Tulta!": "Huomio, tulta!", "Este!": "Huomio, este!", "Isku, am!": "Huomio, isku am!", "Onko?": "Suuntaaja kysyy, onko?"}
 
+PANOKSET = ["Nollas", "Ensimmäinen", "Toinen", "Kolmas", "Neljäs", "Viides"]
 KERRAT = ["Kerran", "Kaksi kertaa", "Kolme kertaa", "Neljä kertaa", "Viisi kertaa"]
 AMMUNTA = [k + v for k in KERRAT for v in [" ampukaa!", " lataa!"]] + ["Isku, ampukaa!"]
-LOPUT = ["Tuli seis, tehtävä päättyi.", "Maali on tuhottu.", "Maali on pelästytetty, jos ei muuta.", "Maalissa! Nyt isku!",
-         "Tuli seis!", "Hyökkäys torjuttu, loput perääntyvät.", "Vihollinen pääsi läpi esteestä.",
-         "Kranaatit loppuivat, este ei pitänyt."]
-HAH = ["Ei se mee noin."] + ["Ensin %s." % s for s in ["varoitus", "ampumiskomento", "tulta"]]
-
 
 def luvut():
     """Sivu 23-00–37-99 ja koro sekä etäisyys 100–999: (avain, teksti, ohje)."""
@@ -96,16 +92,16 @@ def luvut():
 
 
 def laskijan_arvot():
-    """Laskijan ilmoitus heittimenjohtajalle: "Panos yksi, sivu kolmekymmentäyksi kaksi kuusi, koro viisisataakolme." """
+    """Laskijan ilmoitus heittimenjohtajalle: "Ensimmäinen – kaksi – kolmekymmentäyksi kaksi kuusi – viisisataakolme" (perussuunta = luku_1 tai luku_2) """
     for p in range(6):
-        yield "panos_%d" % p, "Panos %s," % ONES[p], KESKEN
+        yield "panos_%d" % p, "%s," % PANOKSET[p], KESKEN
     for s in range(23, 38):
-        yield "sivu_%d" % s, "Sivu %s," % luku(s), KESKEN
+        yield "sivu_%d" % s, luku(s).capitalize() + ",", KESKEN
     for p in range(100):
         yield "pari_%02d" % p, "%s %s," % (ONES[p // 10].capitalize(), ONES[p % 10]), KESKEN
     for h in range(2, 8):
-        yield "koro_%d" % h, "Koro %s," % luku(h * 100), KESKEN
-        yield "koro_tasan_%d" % h, "Koro %s." % luku(h * 100), ILMOITUS
+        yield "koro_%d" % h, luku(h * 100).capitalize() + ",", KESKEN
+        yield "koro_tasan_%d" % h, luku(h * 100).capitalize() + ".", ILMOITUS
     for n in range(1, 100):
         yield "luku_%d" % n, luku(n).capitalize() + ".", ILMOITUS
 
@@ -117,8 +113,8 @@ def rivit():
     lataan = ["Lataan %s!" % m.lower() for m in KERRAT] + ["Lataan iskun!"]
     ampunut = ["%s ampunut %s!" % (kuka, m) for kuka in ["Ensimmäinen", "Toinen"] for m in [k.lower() for k in KERRAT] + ["iskun"]]
     yield from r("johtaja", ["Tulikomentoja!", "Huomio!", "Tulta!", "Huomio, tulta!", "Isku, am!"] + AMMUNTA
-                 + ["%s panos!" % p for p in ["Nollas", "Ensimmäinen", "Toinen", "Kolmas", "Neljäs", "Viides"]], KASKY)
-    yield "johtaja", "peruslukemilla_suuntaa_koro", "Peruslukemilla suuntaa, kolmekymmentä nolla nolla, koro viisisataa!", KASKY
+                 + ["%s!" % p for p in PANOKSET], KASKY)
+    yield "johtaja", "peruslukemilla_suuntaa", "Peruslukemilla suuntaa, kolmekymmentä nolla nolla, viisisataa!", KASKY
     yield from r("suuntaaja", ["Tulikomentoja!", "Valmis!", "Jalat oikealle!", "Jalat vasemmalle!", "Peruslukemilla suuntaa!"], KASKY)
     yield "suuntaaja", "onko", "Onko?", ILMOITUS
     yield "apusuuntaaja", "on", "On!", ILMOITUS
@@ -128,17 +124,13 @@ def rivit():
         yield "johtaja", a, t, o
     yield from r("johtaja", ampunut, ILMOITUS)
     yield from r("johtaja", ["Vihollinen %s kohdalla!" % m for m in ["ison männyn", "ison kiven", "ison kelopuun"]] + ["Metriä!"], KASKY)
-    yield from r("johtaja", LOPUT + ["Maalissa! Tehoammunta tulee.", "Ei täsmää! Suunnataan uudestaan.", "Kuuluuko siellä?",
-                                     "Ootappa, ollaan vielä kesken."], PUHE)
-    yield from r("suuntaaja", HAH + ["Tasaus heitti suuntausta, suunnataan uudelleen.", "Oota, suuntaan vielä."], PUHE)
-    yield from r("lataaja", HAH + ["Ei oo vielä suulla!", "Odota joukkueenjohtajan huomio!"], PUHE)
+    yield from r("johtaja", ["Tuli seis!"], KASKY)
     yield from r("laskija", ["Huomio!", "Tulta!"], KASKY)
     for a, t, o in laskijan_arvot():
         yield "laskija", a, t, o
     yield from r("valvoja", ["Heitinryhmä, asemaan!", "Huomio!", "Tulta!", "Este!", "Tuloaika!", "Yhteislaukaus!"] + AMMUNTA, KASKY)
-    yield from r("valvoja", LOPUT + ["Maalissa! Tehoammunta tulee.", "Maalissa! Nyt tehoammunta: loput kranaatit maaliin.",
-                                     "Jatketaan tehoammuntaa, loput kranaatit maaliin.",
-                                     "Kovapanosammunta alkaa, suojatkaa kuulonne!"], PUHE)
+    yield from r("valvoja", ["Tuli seis!"], KASKY)
+    yield from r("valvoja", ["Kovapanosammunta alkaa, suojatkaa kuulonne!"], PUHE)
 
 
 def huudot(y, sr, np, tauko=9):

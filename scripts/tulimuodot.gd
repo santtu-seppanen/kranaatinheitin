@@ -17,13 +17,13 @@ const KERRAT := ["KERRAN", "KAKSI KERTAA", "KOLME KERTAA", "NELJÄ KERTAA", "VII
 const VIIVE := {"tutustuminen": 4.0, "vaikea": 2.5}  # AMPUKAA: kranaatti suulla -> TULTA
 const TULOAIKAVARA := {"tutustuminen": 4.0, "vaikea": 2.0}  # ensimmäinen iskemä tuloajasta
 const YHTEISVARA := {"tutustuminen": 1.0, "vaikea": 0.6}  # oma TULTA joukkueenjohtajan TULTA-sanasta
-const TULOAJAN_ENNAKKO := 40.0  # komennon alusta TULTA-hetkeen (s): kirjaaminen, komento, suuntaus ja lataus
-const KORJAUKSEN_ENNAKKO := 25.0  # vaikealla korjauskomennossa, tämän päälle siirron suuruus (siirtolisa)
+const TULOAJAN_ENNAKKO := 42.0  # komennon alusta TULTA-hetkeen (s): kirjaaminen, komento, suuntaus ja lataus
+const KORJAUKSEN_ENNAKKO := 28.0  # vaikealla korjauskomennossa, tämän päälle siirron suuruus (siirtolisa)
 
 var peli  # kranaatinheitin_game.gd
 var muoto := "normaali"  # tämän tulitehtävän tulimuoto
 var kello := 0.0  # harjoituksen kello (s), näytetään alkaen 12.00.00
-var arvot := {}  # {p, s, e} laskijalta, n = joukkueenjohtajan ampumiskomento
+var arvot := {}  # {p, ps, s, e} laskijalta, n = joukkueenjohtajan ampumiskomento
 var lento := 0.0  # laskijan ilmoittama lentoaika (s), tuloaikatehtävässä
 var tuloaika := 0.0
 var odotettu := ""  # merkki, jota laukaus odottaa: "huomio", "tulta" tai "" (ei odota)
@@ -105,18 +105,12 @@ static func kellonaika(t: float) -> String:
 ## Komennon alussa laskija huutaa ampuma-arvot ja joukkueenjohtaja ampumiskomennon (koordinaattimenetelmä).
 func laskija_kaskee() -> void:
 	var la: Vector2 = peli.laskijan_arvot()
-	arvot = {"p": peli._panos_matkalle((peli._kohde as Vector2).length()), "s": la.x, "e": la.y}
+	arvot = {"p": peli._panos_matkalle((peli._kohde as Vector2).length()), "ps": peli.laskijan_ps(), "s": la.x, "e": la.y}
 	if peli._hit and not peli._cmd_new and not peli.sulku():  # tehoammunta vanhoilla arvoilla
-		arvot = {"p": peli.ordered_p, "s": peli.ordered_s, "e": peli.ordered_e}
+		arvot = {"p": peli.ordered_p, "ps": peli.ordered_ps, "s": peli.ordered_s, "e": peli.ordered_e}
 	arvot["n"] = peli.val_n  # _begin_command on laskenut käskyn koon
-	peli._say("laskija", "Panos %d, sivu %s, koro %d." % [arvot.p, peli.suunta_text(arvot.s), int(arvot.e)], 6.0)
-	var uusi := "%s!" % kaskyn_muoto()
-	var komento := uusi
-	for b: Array in peli._bubbles:  # esim. "Maalissa! Nyt isku!" jää näkyviin komennon eteen
-		if b[0] == "valvoja":
-			komento = "%s %s" % [b[1], komento]
-			break
-	peli._say("valvoja", komento, 6.0, uusi)  # edellinen ilmoitus on jo sanottu
+	peli._say("laskija", _ilmoitetut_arvot() + ".", 6.0)
+	peli._say("valvoja", "%s!" % kaskyn_muoto(), 6.0)
 	if muoto == "tuloaika":
 		lento = roundf(peli.lentoaika(peli.range_of(arvot.e, arvot.p), arvot.e))
 		var ennakko := TULOAJAN_ENNAKKO
@@ -132,11 +126,16 @@ func kaskyn_muoto() -> String:
 	return nimi + String(peli.ampumiskomento(arvot.n)).trim_suffix("!")
 
 
+## Laskijan ilmoitus tulikomennon järjestyksessä: "Ensimmäinen – kaksi – 31-10 – 520".
+func _ilmoitetut_arvot() -> String:
+	return "%s – %s – %s – %d" % [peli.panos_cmd(arvot.p), String(peli.ps_cmd(arvot.ps)).to_lower(), peli.suunta_text(arvot.s), int(arvot.e)]
+
+
 ## Laskijan ja joukkueenjohtajan ilmoitukset pöytäkirjan alalaitaan.
 func ilmoitus() -> String:
 	if arvot.is_empty():
 		return ""
-	var t := "Laskija: panos %d, sivu %s, koro %d      Joukkueenjohtaja: %s" % [arvot.p, peli.suunta_text(arvot.s), int(arvot.e), kaskyn_muoto()]
+	var t := "Laskija: %s      Joukkueenjohtaja: %s" % [_ilmoitetut_arvot(), kaskyn_muoto()]
 	if muoto == "tuloaika":
 		t += "\nTuloaika %s, lentoaika %d s      Kello %s" % [kellonaika(tuloaika), int(lento), kellonaika(kello)]
 	return t
@@ -168,10 +167,10 @@ func paina() -> void:
 	match odotettu:
 		"huomio":
 			if kello - _lataus_t < peli.SUUSSA:
-				peli._say("lataaja", "Ei oo vielä suulla!", 1.2)
+				peli._narrate("Kranaatti ei ole vielä suulla.", 1.2)
 				return
 			if _kutsulla and _sanottu < 1:
-				peli._say("lataaja", "Odota joukkueenjohtajan HUOMIO!", 1.2)
+				peli._narrate("Yhteislaukaus: odota joukkueenjohtajan HUOMIO.", 1.2)
 				return
 			odotettu = "tulta"
 			_merkki("ylos", "HUOMIO!")
@@ -255,7 +254,7 @@ func _arvioi() -> void:
 	if virhe != "":
 		sakko += p
 		virheet.append(virhe)
-		peli._say("valvoja", virhe, 3.5, peli.HILJAA)
+		peli._narrate(virhe, 3.5)
 
 
 ## Sarjan viimeisen laukauksen jälkeen johtaja ilmoittaa joukkueenjohtajalle.

@@ -47,6 +47,7 @@ func _aja() -> void:
 			_vihje_osuu(peli, ti)
 			_lukemat(peli, ti)
 	_koordinaatit(peli)
+	_perussuunnat(peli)
 	_korjaukset(peli)
 	_joukkue(peli)
 	_hajonta(peli)
@@ -121,11 +122,44 @@ func _koordinaatit(peli: Node) -> void:
 			var ero := _koordista(peli.call("koord_teksti", p)).distance_to(p)
 			_ok(ero < 0.05, "maali %d: %s koordinaatti vastaa pistettä (ero %.2f m)" % [ti + 1, nimi, ero])
 	var laatikko := "\n".join(peli.call("tietolaatikon_rivit"))
-	_ok("35W NM 3456 1930" in laatikko and "Tähystys" in laatikko and "jäljellä 5" in laatikko, "tason tietolaatikko:\n" + laatikko)
+	_ok("35W NM 3456 1930" in laatikko and "Tähystys" in laatikko and "jäljellä 6" in laatikko, "tason tietolaatikko:\n" + laatikko)
 	var n := G.koord_ruutuun(Vector2(512.3, 298.7))
 	_ok(_koordista(peli.call("koord_teksti", n)).distance_to(n) < 0.05 and n.distance_to(Vector2(512.3, 298.7)) <= 7.1, "neula 10 m:n ruudulla")
 	var kt: String = peli.call("koord_teksti", Vector2(9.0, 9.0))  # (34571, 19317): katkaistaan, ei pyöristetä
 	_ok(kt.ends_with("3457 1931"), "koordinaatti katkaistaan 10 m:n ruutuun: " + kt)
+
+
+## Kumpikin perussuunta: maalin koordinaatti on oman perussuuntansa sektorissa, sivu luetaan sen 30-00:sta, ja väärä
+## perussuunta samoilla arvoilla vie iskemän perussuuntien eron (8-00) verran sivuun.
+func _perussuunnat(peli: Node) -> void:
+	for ps in 2:
+		peli.set("ps_pakotus", [ps, ps, ps])
+		for ti in G.TARGETS.size():
+			var m: Dictionary = G.TARGETS[ti]
+			peli.set("target_i", ti)
+			peli.call("_start_target")
+			_ok(int(peli.call("laskijan_ps")) == ps, "maali %d: koordinaatti perussuunnan %d sektorissa" % [ti + 1, ps + 1])
+			_ok(G.TASO_ALUE.has_point(peli.get("_tj")) and G.TASO_ALUE.has_point(peli.get("_tahystys")), "maali %d: TJ ja maali tasolla" % (ti + 1))
+			peli.set("laskija", true)  # neulasta viivaimelle ja komennoksi
+			peli.set("_neula", peli.taso_piste(m.s, m.r))
+			peli.set("_varsi", roundf(wrapf(G.kartta_suunta(peli.get("_neula")), -3000.0, 3000.0)))
+			var luettu := G.ps_sivu(peli.get("_varsi"), G.suunnan_ps(peli.get("_varsi")))
+			peli.set("laskija", false)
+			_ok(G.suunnan_ps(peli.get("_varsi")) == ps and absf(luettu - float(m.s)) < 1.0, "maali %d: viivaimelta PS %d sivu %s" % [ti + 1, ps + 1, G.suunta_text(luettu)])
+			peli.set("ordered_p", int(m.p))
+			peli.set("_rounds", 1)
+			var putki: float = float(peli.get("tube_s")) + float(peli.get("_suunnastus"))
+			for kasketty in 2:
+				peli.call("_kaanna_perussuuntaan", kasketty)
+				_ok(is_equal_approx(putki, float(peli.get("tube_s")) + float(peli.get("_suunnastus"))), "perussuunta ei hypäytä putkea")
+				var ohi := _ammu(peli, Vector2(m.s, G.e_for(m.r, m.p))).distance_to(G.ground_at(m.s, m.r))
+				putki = float(peli.get("tube_s")) + float(peli.get("_suunnastus"))
+				_ok(ohi < 1.0 if kasketty == ps else ohi > float(m.r) * 0.7, "PS %d käsketty, tehtävä PS %d: %.0f m maalista" % [kasketty + 1, ps + 1, ohi])
+	_ok(peli.call("_part_text", "perus") in ["Yksi!", "Kaksi!"], "perussuunta komennossa")
+	_ok(G.ORDER == ["varoitus", "ammus", "perus", "suunta", "korotus", "lataus", "laukaisu"], "tulikomennon järjestys")
+	peli.set("ps_pakotus", [])
+	peli.set("_flying", [])
+	peli.set("_series", [])
 
 
 ## Sivu- ja pituuskorjaus: TJ:n komennon suunta on oikea, sen mukaan korjattu neula osuu maaliin ja havainto on sanottu
@@ -155,7 +189,7 @@ func _korjaukset(peli: Node) -> void:
 				peli.call("_tj_korjaa")
 				var k: Vector2 = peli.get("_korjaus")
 				var ots: float = peli.get("_tahystyssuunta")
-				var oikea_s := G.kartta_suunta(G.taso_piste(m.s, m.r) - (peli.get("_tj") as Vector2))
+				var oikea_s := G.kartta_suunta(peli.taso_piste(m.s, m.r) - (peli.get("_tj") as Vector2))
 				_ok(absf(wrapf(ots - oikea_s, -3000.0, 3000.0)) <= 5.0 and fmod(ots, 10.0) == 0.0, "maali %d: tähystyssuunta %s" % [ti + 1, G.suunta_text(ots)])
 				_ok(signf(k.x) == -signf(suunta.x) and signf(k.y) == -signf(suunta.y), "maali %d: %s" % [ti + 1, peli.call("korjaus_teksti")])
 		if menetelma != "koord":
@@ -189,7 +223,7 @@ func _korjaukset(peli: Node) -> void:
 			peli.set("_neula", Vector2(123.0, 456.0))
 			peli.set("_hit", false)
 			peli.call("_tj_korjaa")
-			var lahto := G.taso_piste(peli.get("ordered_s"), G.range_of(peli.get("ordered_e"), int(m.p)))
+			var lahto: Vector2 = peli.taso_piste(peli.get("ordered_s"), G.range_of(peli.get("ordered_e"), int(m.p)))
 			_ok((peli.get("_vanha_neula") as Vector2).distance_to(lahto) < 0.1, "maali %d: korjaus lähtee ammutuista arvoista" % (ti + 1))
 			var k2: Vector2 = peli.get("_korjaus")
 			var suora: Vector2 = peli.call("_tj_siirto", lahto, k2.x, 0.0) - lahto
@@ -336,7 +370,7 @@ func _saa(peli: Node) -> void:
 	peli.set("target_i", 0)
 	peli.call("_start_target")
 	_ok((peli.get("_saa") as Dictionary).is_empty(), "ensimmäisessä tehtävässä ei sääsanomaa")
-	(peli.get("rng") as RandomNumberGenerator).seed = 4  # sama sää joka ajossa: tyyni sää ei riitä mittaamaan korjausta
+	(peli.get("rng") as RandomNumberGenerator).seed = 21  # sama sää joka ajossa: tyyni sää ei riitä mittaamaan korjausta
 	var pahin := 0.0
 	var ilman := 0.0
 	for i in 20:
@@ -346,7 +380,7 @@ func _saa(peli: Node) -> void:
 		peli.call("_start_target")
 		if i == 0:
 			_ok(int(peli.get("_taso_vaihe")) == G.SAA, "sääsanoma odottaa laskentaa")
-		var tp := G.taso_piste(m.s, m.r)
+		var tp: Vector2 = peli.taso_piste(m.s, m.r)
 		peli.set("_tahystys", tp)
 		(peli.get("_saa") as Dictionary).ampuma = peli.call("_alue_ampuma")
 		var arvot: Array = peli.call("saa_oikeat")
@@ -374,8 +408,14 @@ func _saa(peli: Node) -> void:
 	peli.set("_saakorj", Vector2(5.0, 20.0))
 	peli.set("_taso_vaihe", G.NEULA)
 	peli.set("target_i", 2)
+	var ps: int = peli.get("_ps")
+	peli.set("ps_pakotus", [ps, ps, ps])
 	peli.call("_start_target")
 	_ok(peli.get("_saakorj") == Vector2(5.0, 20.0) and int(peli.get("_taso_vaihe")) != G.SAA, "valmis sääkorjaus seuraavassa tehtävässä")
+	peli.set("ps_pakotus", [1 - ps, 1 - ps, 1 - ps])  # toinen perussuunta: tuuli tulee eri kulmasta, korjaus lasketaan uudestaan
+	peli.call("_start_target")
+	_ok(peli.get("_saakorj") == Vector2.ZERO and int(peli.get("_taso_vaihe")) == G.SAA, "perussuunnan vaihtuessa sääkorjaus lasketaan uudestaan")
+	peli.set("ps_pakotus", [])
 	peli.set("_taso_vaihe", G.SAA)
 	# Taulukosta luettu vaikutus: vastatuuli ja tiheä ilma lyhentävät, standardiarvot eivät vaikuta.
 	_ok(String(peli.call("saa_vaikutus", 3, 10)).ends_with("lyhyemmälle") and String(peli.call("saa_vaikutus", 5, 1080)).ends_with("lyhyemmälle")
@@ -388,7 +428,7 @@ func _saa(peli: Node) -> void:
 	peli.set("ordered_p", 1)
 	peli.set("_series", [[G.ground_at(3000.0, 600.0), Vector3.ZERO, true, true, G.OMA_RYHMA]])
 	peli.call("_tj_korjaa")
-	var sm := G.taso_sivu_matka(peli.get("_neula"))
+	var sm: Vector2 = peli.taso_sivu_matka(peli.get("_neula"))
 	_ok(absf(sm.x - 3000.0) < 0.1 and absf(sm.y - 600.0) < 1.5, "tason piste ilman sääkorjausta (%.0f, %.0f m)" % [sm.x, sm.y])
 	peli.set("laskija", false)
 	peli.set("_saa", {})

@@ -1,5 +1,5 @@
 extends RefCounted
-## Asentojen apurit: kämmenen suunta pintaa vasten ja hahmon pinnan pisteet (mitali rintaan, läpimenotarkistus).
+## Asentojen apurit: kämmenen suunta pintaa vasten ja hahmon pinnan pisteet (kädet, läpimenotarkistus).
 ## Käyttö: const Pose := preload("res://scripts/pose.gd"); Pose.palm_on(sormet, pintaan, vasen).
 
 static func palm_on(fingers: Vector3, into: Vector3, left: bool) -> Basis:
@@ -17,8 +17,7 @@ static func palm_down(fingers: Vector3, left: bool) -> Basis:
 	return b * Basis(Vector3.UP, PI) if left else b
 
 
-## Hahmon pinnan pisteet (space-solmun avaruudessa), joiden pääluu on bones-listassa (esim. rintaranka: mitalin
-## kiinnityskohta). Verkko lasketaan luiden nykyasennosta (ei bake_mesh: se päivittyy vasta seuraavassa ruudussa),
+## Hahmon pinnan pisteet (space-solmun avaruudessa), joiden pääluu on bones-listassa . Verkko lasketaan luiden nykyasennosta (ei bake_mesh: se päivittyy vasta seuraavassa ruudussa),
 ## ja housujen kankaan paksuus lisätään pinnan normaalin suuntaan, jotta esine tulee kankaan päälle eikä ihoon.
 ## Ilman näyttöä (headless) verkkoa ei paisteta: palauttaa tyhjän, ja kutsuja käyttää varalla luuta.
 ## weights (valinnainen): jokaista palautettua pistettä kohden {luun nimi: paino} (ote.gd:n sovitus).
