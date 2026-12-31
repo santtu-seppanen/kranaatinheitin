@@ -59,7 +59,7 @@
    heittimen takaa suuntaimen yli: putki on oikealla, KRH SNT -suuntain (`scripts/suuntain.gd`) sen vasemmalla puolella ja
    apusuuntaaja vasemmalla. Rummut käännetään samassa kuvassa, ja asteikot kääntyvät lukemien mukana. Kollimaattori ei
    suurenna: keltainen viiva näkyy mustan laatikon ikkunassa, ja sitä verrataan laattaan ja apukeppiin suuntaimen yli
-   (→ vie putkea ja viivaa oikealle). Kuplat ovat suurennettuina vasemmassa alakulmassa. Apusuuntaaja katsoo heitintä tuen puolelta ryhmä paikoillaan: korkokampi (pylvään
+   (→ vie putkea ja viivaa oikealle). Kuplat ovat suurennettuina vasemmassa alakulmassa, lasiputket kuluneessa oliivinvihreässä rungossa kuten oikeassa suuntaimessa. Apusuuntaaja katsoo heitintä tuen puolelta ryhmä paikoillaan: korkokampi (pylvään
    vaihteessa) ja sivukampi (tanko pylvään alapäästä jalkaan) on ympyröity, kampien kääntö liikuttaa putkea ja
    suuntainta (liioiteltuna), ja kuplat näkyvät suurennettuina vasemmalla.
 
@@ -226,9 +226,15 @@ vuorotellen, kunnes kumpikin on kohdallaan.
 
 **Piirukiikari tai sormimitta** (F, puhelimella napissa on seuraava mittatapa) vaihtuu milloin tahansa tähystäessä, ja
 valinta pysyy. Järjestys on kiikari, yksi sormi (30 piirua) ja kolme sormea (100 piirua). Maalin etäisyys näkyy
-kummassakin koko ajan. Piirukiikarissa on asteikko ja vaikealla sivukorjauksen lukema. Sormimitassa kiikari putoaa
+kummassakin koko ajan. Sormimitassa kiikari putoaa
 kaulalle ja maalia katsotaan paljain silmin suoran käden yli: sivupoikkeama arvioidaan käden leveydestä. Toimii
 kummallakin vaikeustasolla; H näyttää vaikealla vihjeen myös sormitilassa.
+
+**Laserkiikari.** Kiikarin ja tulenjohdon näkymässä on vain piiruasteikko ja laserin mittaama etäisyys punaisella näytöllä
+(5 m:n tarkkuus); tilanneruutu on silloin piilossa. Asteikon viivat ovat 10 piirun ja pisteet 5 piirun välein ristikon
+keskeltä, kuten sotilaskäytön laserkiikareissa (Vectronix Vector). Piiru on 1/6000 ympyrästä eli noin 1 m kilometrin
+päässä: leveys (m) = piirut × etäisyys (km). Kun iskemä näkyy 40 piirua maalista oikealle 500 m:n päässä, se on 20 m sivussa,
+ja sivukorjaus tulee suoraan piiruina.
 
 **Suorasuuntauksen aloitus.** Kummallakin tasolla aloitetaan heittimen peruslukemista: sivu 30-00, koro 500.
 Johtaja osoittaa paikan ja etäisyyden ("Vihollinen ison männyn kohdalla, 600 m!"), ja ryhmä suuntaa heittimen
@@ -243,10 +249,10 @@ ovat pelin omia. Taulukkoa luetaan kiikarin tai sormimitan näyttämällä maali
 pituusvirhe: vaikealla karkea arvio ("Iskemät noin 100 m lyhyet", 50 m:n tarkkuus), tutustumisessa 10 m:n
 tarkkuudella.
 
-Vaikealla kiikari ei kerro poikkeamaa valmiina, vaan se mitataan. **Sivukorjaus** (O = oikealle, V = vasempaan,
-piirua) on se korjaus, joka siirtää ristikon kohdalla olevan iskemän maaliin: käännä ristikko iskemään ja lue.
-Koordinaattimenetelmässä lukemat ovat tulenjohdon paikalta, ja **etäisyysmittari** näyttää maalin ja lähimmän iskemän
-etäisyyden, kun ne ovat enintään 10 piirun päässä ristikosta; lukemien ero on etäisyysvirhe. H (puhelimella VIHJE)
+Vaikealla kiikari ei kerro poikkeamaa valmiina, vaan se mitataan: pidä ristikko maalissa ja lue asteikolta, montako piirua
+iskemä on sivussa. Korjaus on saman verran vastakkaiseen suuntaan. Koordinaattimenetelmässä katsotaan tulenjohdon
+paikalta, ja laser mittaa sen, kumpi on lähempänä ristikkoa, maali vai iskemä (enintään 10 piirun päässä, muuten "----"): käännä
+ristikko ensin maaliin ja sitten iskemään; lukemien ero on etäisyysvirhe. H (puhelimella VIHJE)
 näyttää kiikarissa oikean sivun ja koron sekä muutoksen edelliseen komentoon.
 
 ### Maalialueen näyttäminen
@@ -312,8 +318,9 @@ osuma jättää jäljen. Ajoneuvot eivät vaikuta pisteisiin eivätkä siihen, m
 
 Lentoaika lasketaan korosta ja etäisyydestä (paraabeli ilman ilmanvastusta, 600 m:ssä noin 16 s). Lento näytetään
 kaukaa sivulta takaviistosta niin, että heitin ja maali ovat kuvassa; kaikkien heittimien kranaatit näkyvät taivaalla
-suurennettuina. Maalialueelle siirrytään heti, kun kaikki sarjan kranaatit
-ovat lähteneet, ja loppulento hypätään yli. Iskun aiemmat kranaatit eivät putoa ennen viimeistä laukausta. Kiikarissa ja
+suurennettuina. Lento näytetään kokonaan, ja maalialueelle siirrytään,
+kun ensimmäinen kranaatti on kohteessa (sarjassa kuitenkin vasta, kun kaikki kranaatit ovat lähteneet). Enter pohjassa ohittaa
+loppulennon. Iskun aiemmat kranaatit eivät putoa ennen viimeistä laukausta. Kiikarissa ja
 tulenjohdon näkymässä kranaatit ovat aina oikeassa koossa. Aika ei kulu pelaajan
 suoritukseen silloin, kun kranaatit ovat ilmassa.
 
@@ -406,7 +413,7 @@ Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 
 | Näppäin | Toiminto |
 |---|---|
-| Enter (tai E) | jatka; vahvista valinta; johtajana hyväksy pöytäkirjan solu ja anna komento; suuntaajana seuraava komennon osa ja VALMIS. Iskemien katselu, isku, tulosruutu ja turvallisuusrike ohitetaan pitämällä pohjassa 0,8 s (puhelimella PIDÄ): napautus ei ohita palautetta vahingossa |
+| Enter (tai E) | jatka; vahvista valinta; johtajana hyväksy pöytäkirjan solu ja anna komento; suuntaajana seuraava komennon osa ja VALMIS. Kranaatin lento, iskemien katselu, isku, tulosruutu ja turvallisuusrike ohitetaan pitämällä pohjassa 0,8 s (puhelimella PIDÄ): napautus ei ohita palautetta vahingossa |
 | Askelpalautin (puhelimella TAKAISIN) | takaisin edelliseen: alkuvalinnat (roolin valintaan vielä ennen ensimmäistä komentoa), laskijan suunnastus, neula, mittari ja sääsanoma, johtajan pöytäkirjan solu ja suuntaajan ruuvivaihe; annettua komentoa ei voi perua |
 | ↑ / ↓ (W / S) | johtajana pöytäkirjan luku; suuntaajana koro; apusuuntaajana korkokampi |
 | ← / → (A / D) | vaikeustason, menetelmän ja roolin valinta; johtajana pöytäkirjan solu; suuntaajana sivu ja suuntakampi; apusuuntaajana sivukampi |
@@ -417,7 +424,7 @@ Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 | F (kiikarissa) | mittatapa: kiikari, 1 sormi, 3 sormea, nyrkki (johtaja, suorasuuntaus) |
 | H (kiikarissa, vaikea) | vihje oikeasta korjauksesta näkyviin tai pois |
 | H (sääsanomassa) | laskennan ohjelomake auki tai kiinni |
-| Esc | ohita cutscene; muulloin taukovalikko (jatka, uusi harjoitus, ääni, koko ruutu, grafiikka, maalialueen näyttö, lopeta peli; selaimessa ei lopetusta) |
+| Esc | taukovalikko, myös lennon ja iskemien aikana (jatka, uusi harjoitus, ääni, koko ruutu, grafiikka, maalialueen näyttö, lopeta peli; selaimessa ei lopetusta) |
 
 ### Puhelin
 

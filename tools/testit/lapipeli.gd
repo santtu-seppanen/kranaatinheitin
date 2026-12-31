@@ -8,7 +8,8 @@ extends Node
 ## `--myohassa`: ensimmäinen sulku 20 s myöhässä), `--sekoitus` pelaa sulun, iskun ja normaalin peräkkäin,
 ## `--vajaa` aloittaa iskutehtävät niin, että iskuun jää 2 kranaattia ja seuraavassa iskussa 1,
 ## `--kauas` ampuu suurimmalla panoksella kilometrien päähän,
-## `--nopeus=3` nopeuttaa peliaikaa, `--rike` komentaa turvakulman ulkopuolelle (odotettu lopputulos on rike) ja `--uusi` pelaa heti perään toisen harjoituksen.
+## `--nopeus=3` nopeuttaa peliaikaa (ilman ikkunaa nopein on Godotin oma `--fixed-fps 20`, ks. tarkista.sh),
+## `--rike` komentaa turvakulman ulkopuolelle (odotettu lopputulos on rike) ja `--uusi` pelaa heti perään toisen harjoituksen.
 ##
 ## Testi ei pelaa hyvin: johtaja antaa komennot oikeassa järjestyksessä mutta ei korjaa tulta, joten maali
 ## loppuu laukauksiin (MAX_SHOTS). Tarkoitus on käydä läpi kaikki vaiheet: varustus, rooli, pystytys, kolme
@@ -69,6 +70,10 @@ func _aja() -> void:
 			peli.set("_kiikari_hold", peli.get("role") == "johtaja" and vaihe in ["ammunta", "cutscene", "havainto"])
 		if _lippu("sormet"):
 			peli.set("_mittatapa", 1 + int(peli.get("_shots")) % 2)
+		# Peli päättää tehtävän ilman iskua, jos kaikki kaatuvat jo haarukointiin. Testissä isku ammutaan aina: tehtävä ei
+		# pääty kaatuneisiin, kun komentoja on vasta yksi.
+		if peli.get("_isku_tehtava") and not peli.call("isku"):
+			peli.set("_komento_n", mini(1, int(peli.get("_komento_n"))))
 		_nahdyt[vaihe] = int(_nahdyt.get(vaihe, 0)) + 1
 		if vaihe == viimeksi:
 			jumi = 0 if vaihe == "ammunta" and not (peli.get("_flying") as Array).is_empty() else jumi + 1  # pitkä lento ei ole jumi
@@ -115,6 +120,8 @@ func _aja() -> void:
 			"pystytys":
 				jumi = 0  # asemaanajo katsotaan loppuun (noin 30 s)
 			"ammunta":  # joukkueen isku kestää hetken: katsotaan --katso-ajossa, muuten ohitetaan
+				if rooli == "suuntaaja" and not peli.call("isku") and not _lento_ohitettu and peli.call("lento_ohitettavissa"):
+					await _ohita_lento(peli)
 				if peli.get("_tm").hj() and (peli.get("_tm").odottaa() or peli.call("isku")):
 					jumi = 0  # tuloaikaa odotetaan pitkään, eikä johtaja voi ohittaa iskua (ODOTA rajaa koko ajon)
 					_isku_kaari = _isku_kaari or peli.call("isku") and peli.get("_cam_mode") == "lento"
@@ -125,6 +132,8 @@ func _aja() -> void:
 					else:
 						peli.call("ohita_isku")
 			"cutscene":
+				if rooli == "suuntaaja" and not _tauko_iskemissa:
+					await _esc_iskemissa(peli)
 				if not _lippu("katso"):
 					peli.call("skip_cutscene")
 			"suuntaus":
@@ -162,6 +171,56 @@ func _aja() -> void:
 			return _lopeta()
 	_vika("tulosruutu ei tullut %.0f sekunnissa (vaihe %s)" % [ODOTA, viimeksi])
 	_lopeta()
+
+
+## Lento ohitetaan pitämällä Enteriä pohjassa; napautus ei riitä (kerran ajossa).
+var _lento_ohitettu := false
+
+
+func _ohita_lento(peli: Node) -> void:
+	_lento_ohitettu = true
+	var jaljella := func() -> float: return (peli.get("_flying") as Array).reduce(
+		func(m: float, fl: Array) -> float: return minf(m, fl[4] - fl[3]), INF)
+	var ennen: float = jaljella.call()
+	await _enter()
+	if not peli.call("lento_ohitettavissa"):
+		_vika("Enterin napautus ohitti lennon")
+	main.game.set("auto", false)
+	for alas in [true, false]:
+		var e := InputEventAction.new()
+		e.action = "interact"
+		e.pressed = alas
+		Input.parse_input_event(e)
+		await get_tree().create_timer(1.1 if alas else 0.05).timeout
+	main.game.set("auto", true)
+	if peli.call("lento_ohitettavissa"):
+		_vika("Enter pohjassa ei ohittanut lentoa")
+	print("TESTI lento ohitettu, jäljellä oli %.1f s" % ennen)
+
+
+## Esc avaa iskemienkin aikana taukovalikon eikä ohita niitä (kerran ajossa).
+var _tauko_iskemissa := false
+
+
+func _esc_iskemissa(peli: Node) -> void:
+	_tauko_iskemissa = true
+	main.game.set("auto", false)
+	for alas in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = KEY_ESCAPE
+		e.physical_keycode = KEY_ESCAPE
+		e.pressed = alas
+		Input.parse_input_event(e)
+		for i in 2:
+			await get_tree().process_frame
+	var valikko: Node = main.get("_tauko")
+	if valikko == null or not get_tree().paused or peli.get("phase") != "cutscene":
+		_vika("Esc ei avannut taukoa iskemien aikana")
+	else:
+		valikko.queue_free()
+		main.call("_tauko_valinta", "jatka")
+		print("TESTI Esc avasi tauon iskemien aikana")
+	main.game.set("auto", true)
 
 
 ## Kummankin suuntaimen roolin näppäimet liikuttavat vain omia säätimiä (kerran harjoituksessa).
@@ -497,43 +556,35 @@ func _tarkista_iskemat(peli: Node) -> void:
 		iskemia += int(e.rounds)
 	var odotettu := laukauksia * (3 if peli.call("koord") else 1)
 	var putkia := 3 if peli.call("koord") else 1
-	_tarkista_iskut(peli, putkia)
+	var iskuja := (peli.get("_series_log") as Array).filter(func(e: Dictionary) -> bool: return e.isku and int(e.rounds) % putkia == 0).size()
+	var iskuja_pitaa := _muodot().count("isku")
+	if iskuja_pitaa > 0:
+		print("TESTI iskuja %d" % iskuja)
+		if iskuja != iskuja_pitaa:
+			_vika("iskuja %d, piti olla %d" % [iskuja, iskuja_pitaa])
+		elif (_lippu("katso") or _lippu("hj")) and not _isku_kaari:
+			_vika("iskussa ei näytetty kranaatin kaarta")
 	print("TESTI iskemiä %d, omia laukauksia %d" % [iskemia, laukauksia])
 	for res: Dictionary in peli.get("_results"):
 		if int(res.of) != ESTEEN_MAALIT and int(res.shots) > G.MAX_SHOTS:
 			_vika("tulitehtävässä %d kranaattia, enintään %d" % [int(res.shots), G.MAX_SHOTS])
-	for k: int in _vajaat.values():
-		odotettu -= k * putkia
+	if _lippu("vajaa"):
+		var koot := (peli.get("_series_log") as Array).filter(func(e: Dictionary) -> bool: return e.isku).map(func(e: Dictionary) -> int: return int(e.rounds) / putkia)
+		print("TESTI vajaat iskut: %s" % [koot])
+		# Iskuun jää se, mitä haarukoinnilta säästyy: laskijalla menee yksi laukaus, heittimenjohtajalla 1–2 (tulenjohdon
+		# ensimmäinen ilmoitus on likimääräinen).
+		var pitaa := []
+		for i: int in _vajaat:
+			pitaa.append(G.MAX_SHOTS - int(peli.get("_results")[i].haarukka))
+			var haarukointi := int(peli.get("_results")[i].haarukka) - int(_vajaat[i])
+			if haarukointi < 1 or haarukointi > (2 if _lippu("hj") else 1):
+				_vika("haarukointiin meni %d laukausta" % haarukointi)
+		if koot != pitaa:
+			_vika("vajaan iskun koko väärin: %s, piti olla %s" % [koot, pitaa])
+		for k: int in _vajaat.values():
+			odotettu -= k * putkia
 	if iskemia != odotettu:
 		_vika("iskemiä %d, piti olla %d" % [iskemia, odotettu])
-
-
-## Jokaisessa iskutehtävässä ammutaan isku niillä kranaateilla, jotka haarukoinnilta jäi (enintään ISKU_N putkea
-## kohti). Iskua ei ammuta, jos haarukointi kaatoi jo kaikki tai kulutti viimeisen kranaatin. Haarukointiin menevien
-## määrä vaihtelee, koska TJ:n ensimmäiset koordinaatit ovat vain kartta-arvio.
-func _tarkista_iskut(peli: Node, putkia: int) -> void:
-	var muodot := _muodot()
-	var iskuja := 0
-	for i in muodot.size():
-		if muodot[i] != "isku":
-			continue
-		var sarjat := (peli.get("_series_log") as Array).filter(func(e: Dictionary) -> bool: return int(e.target) == i)
-		var haarukointi := 0
-		var isku := 0
-		for e: Dictionary in sarjat:
-			if e.isku:
-				isku += int(e.rounds) / putkia
-			else:
-				haarukointi += int(e.rounds) / putkia
-		var jaljella: int = G.MAX_SHOTS - int(_vajaat.get(i, 0)) - haarukointi
-		var kaikki: bool = isku == 0 and int(peli.call("fallen_count", i)) == (peli.get("_jokot")[i] as Array).size()  # lopputilanne: viimeinen voi kaatua vasta sarjan kirjaamisen jälkeen
-		var pitaa := 0 if kaikki else clampi(jaljella, 0, G.ISKU_N)
-		print("TESTI isku, tehtävä %d: haarukointiin %d, iskussa %d" % [i + 1, haarukointi, isku])
-		if isku != pitaa:
-			_vika("tehtävän %d iskun koko %d, piti olla %d" % [i + 1, isku, pitaa])
-		iskuja += int(isku > 0)
-	if iskuja > 0 and (_lippu("katso") or _lippu("hj")) and not _isku_kaari:
-		_vika("iskussa ei näytetty kranaatin kaarta")
 
 
 ## Kuva vaiheesta (--kuvat=<kansio>).

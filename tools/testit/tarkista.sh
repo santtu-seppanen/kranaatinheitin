@@ -1,7 +1,7 @@
 #!/bin/sh
-# Tarkistaa kaikkien skriptien jäsennyksen ja ajaa testit ja läpipelit rinnakkain (peliaika kolminkertaisena).
-# Ajo: tools/testit/tarkista.sh   (RINNAKKAIN=4 rajaa samanaikaiset ajot; oletus: jäsennys
-# ytimien määrä, pelit kaksi ydintä kohti, koska peliajo odottaa enimmäkseen kelloa ja vie ytimestä noin viidenneksen)
+# Tarkistaa kaikkien skriptien jäsennyksen ja ajaa testit ja läpipelit rinnakkain. Pelit ajetaan kiinteällä 0,05 s:n
+# askeleella (--fixed-fps 20): ne eivät odota kelloa vaan laskevat peliaikaa niin nopeasti kuin ydin ehtii.
+# Ajo: tools/testit/tarkista.sh   (RINNAKKAIN=4 rajaa samanaikaiset ajot; oletus: ytimien määrä)
 # --pika: vain jäsennys, yksi läpipeli, valikko ja kosketusnapit (julkaisu, .github/workflows/pages.yml).
 # --sulku: sulkuläpipelit. Ne eivät ole koko sarjassa: ajetaan, kun estettä (scripts/sulku.gd) muutetaan.
 # Paluukoodi 1, jos jokin hylätään: testi ei tulosta "TESTI OK", tai lokissa on skripti- tai piirtovirhe tai
@@ -18,7 +18,6 @@ fi
 cd "$(dirname "$0")/../.." || exit 1
 ytimia=$(getconf _NPROCESSORS_ONLN)
 rinnakkain=${RINNAKKAIN:-$ytimia}
-peleja=${RINNAKKAIN:-$((ytimia * 2))}
 LOKIT=$(mktemp -d)
 export LOKIT
 trap 'rm -rf "$LOKIT"' EXIT
@@ -33,50 +32,50 @@ done
 echo "--- skriptejä tarkistettu $(ls "$LOKIT" | grep -c tarkistettu), virheitä: $vikoja"
 
 if [ "$1" = "--pika" ]; then
-	ajot="--nopeus=3 --lapipeli=johtaja
+	ajot="--lapipeli=johtaja
 --taukotesti
 --kosketustesti"
 elif [ "$1" = "--sulku" ]; then
-	ajot="--nopeus=3 --lapipeli=suuntaaja --sulku
---nopeus=3 --lapipeli=laskija --sulku --korjaa
---nopeus=3 --lapipeli=laskija --sulku --vaikea
---nopeus=3 --lapipeli=laskija --sulku --myohassa
---nopeus=8 --lapipeli=laskija --sulku --huti
---nopeus=3 --lapipeli=laskija --sulku
---nopeus=3 --lapipeli=johtaja --koord --sulku
---nopeus=3 --lapipeli=johtaja --koord --sulku --vaikea"
+	ajot="--lapipeli=suuntaaja --sulku
+--lapipeli=laskija --sulku --korjaa
+--lapipeli=laskija --sulku --vaikea
+--lapipeli=laskija --sulku --myohassa
+--lapipeli=laskija --sulku --huti
+--lapipeli=laskija --sulku
+--lapipeli=johtaja --koord --sulku
+--lapipeli=johtaja --koord --sulku --vaikea"
 else  # pisimmät ensin, jottei pitkä ajo jää yksin loppuun
-	ajot="--nopeus=3 --lapipeli=laskija --iskut --korjaa --katso
---nopeus=3 --lapipeli=johtaja
---nopeus=3 --lapipeli=johtaja --vaikea
---nopeus=3 --lapipeli=johtaja --kauas
---nopeus=3 --lapipeli=johtaja --rike
---nopeus=3 --lapipeli=johtaja --kiikari
---nopeus=3 --lapipeli=johtaja --kiikari --vaikea
---nopeus=3 --lapipeli=johtaja --kiikari --sormet
---nopeus=3 --lapipeli=johtaja --hj --koord
---nopeus=3 --lapipeli=johtaja --hj --koord --ennakko
---nopeus=3 --lapipeli=johtaja --hj --koord --hidas --vaikea
---nopeus=3 --lapipeli=laskija --iskut --vajaa --katso
---nopeus=3 --lapipeli=johtaja --hj --koord --vajaa
---nopeus=3 --lapipeli=laskija
---nopeus=3 --lapipeli=laskija --korjaa
---nopeus=3 --lapipeli=laskija --vaikea
---nopeus=3 --lapipeli=laskija --iskut
---nopeus=3 --lapipeli=laskija --iskut --vaikea
---nopeus=3 --lapipeli=suuntaaja --koord --iskut
---nopeus=3 --lapipeli=suuntaaja
---nopeus=3 --lapipeli=suuntaaja --koord --vaikea
---nopeus=3 --lapipeli=apusuuntaaja
---nopeus=3 --lapipeli=apusuuntaaja --koord --vaikea
---nopeus=3 --lapipeli=laskija --sekoitus --korjaa
---nopeus=3 --lapipeli=suuntaaja --sekoitus
+	ajot="--lapipeli=laskija --iskut --korjaa --katso
+--lapipeli=johtaja
+--lapipeli=johtaja --vaikea
+--lapipeli=johtaja --kauas
+--lapipeli=johtaja --rike
+--lapipeli=johtaja --kiikari
+--lapipeli=johtaja --kiikari --vaikea
+--lapipeli=johtaja --kiikari --sormet
+--lapipeli=johtaja --hj --koord
+--lapipeli=johtaja --hj --koord --ennakko
+--lapipeli=johtaja --hj --koord --hidas --vaikea
+--lapipeli=laskija --iskut --vajaa --katso
+--lapipeli=johtaja --hj --koord --vajaa
+--lapipeli=laskija
+--lapipeli=laskija --korjaa
+--lapipeli=laskija --vaikea
+--lapipeli=laskija --iskut
+--lapipeli=laskija --iskut --vaikea
+--lapipeli=suuntaaja --koord --iskut
+--lapipeli=suuntaaja
+--lapipeli=suuntaaja --koord --vaikea
+--lapipeli=apusuuntaaja
+--lapipeli=apusuuntaaja --koord --vaikea
+--lapipeli=laskija --sekoitus --korjaa
+--lapipeli=suuntaaja --sekoitus
 --tuhotesti
 --kiikaritesti
 --taukotesti
 --kosketustesti"
 fi
-xargs -P "$peleja" -I{} sh -c 'godot --headless ./ -- {} > "$LOKIT/$(echo "{}" | tr -d " ").loki" 2>&1' <<EOF
+xargs -P "$rinnakkain" -I{} sh -c 'godot --headless --fixed-fps 20 ./ -- {} > "$LOKIT/$(echo "{}" | tr -d " ").loki" 2>&1' <<EOF
 $ajot
 EOF
 godot --headless res://tools/paista_maailma.tscn -- --tarkista > "$LOKIT/paistettu_maailma.loki" 2>&1  # vastaako tiedosto koodia

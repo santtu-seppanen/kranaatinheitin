@@ -63,9 +63,9 @@ const MAX_SHOTS := 6  # kranaatteja tulitehtävää kohden, isku mukaan lukien: 
 const ISKU_N := 4
 const ISKU := 9  # iskun tunnus ampumiskomennossa (val_n, pöytäkirja): 1–5 ovat tavallisia sarjoja
 const LATAUS_VALI := 3.2  # sarjan laukausväli (s): koko latausliike normaalinopeudella, seuraava alkaa edellisen lähdettyä
-const LENNON_ALKU := 1.5  # viimeisenkin kranaatin lentoa näytetään näin kauan ennen siirtymää maalialueelle (s)
+const LENNON_ALKU := 1.5  # iskun kranaatit odottavat radalla: viimeisen laukauksen jälkeen lentoa on jäljellä kaksi kertaa tämä (s)
 const LENTOKOKO := 0.065  # lentonäkymän kranaatin suurennos etäisyyden metriä kohti: juuri sen verran, että se erottuu
-const ISKEMAAN := 1.0  # hypyn jälkeen ensimmäinen iskemä tulee näin pian (s)
+const ISKEMAAN := 0.2  # maalialueelle siirrytään näin paljon ennen ensimmäistä iskemää (s): räjähdys ehtii näkyä alusta
 const HAJONTA_MATKA := 8.0  # tehoammunnan (2+ kranaattia) satunnaishajonta: etäisyys (m) ja sivu (piirua), keskihajonta
 const HAJONTA_SIVU := 3.0
 var hajonta := 1.0  # satunnaishajonnan kerroin (testit: 0)
@@ -3363,7 +3363,27 @@ var _pito := -1.0  # s painalluksen alusta, alle 0 = ei painettu tässä vaihees
 
 
 func pitovaihe() -> bool:
-	return phase in ["cutscene", "tulos", "rike"] or phase == "ammunta" and isku() and not _tm.hj() and not _tm.odottaa()
+	return phase in ["cutscene", "tulos", "rike"] or phase == "ammunta" and isku() and not _tm.hj() and not _tm.odottaa() \
+		or lento_ohitettavissa()
+
+
+## Kaikki sarjan kranaatit ovat lähteneet ja ensimmäinen on vielä matkalla.
+func lento_ohitettavissa() -> bool:
+	return phase == "ammunta" and not _tm.odottaa() and not _maalissa_nahty and not _flying.is_empty() \
+		and _series.size() >= _sarjan_iskemat() and _flying.all(func(fl: Array) -> bool: return fl[4] - fl[3] > ISKEMAAN)
+
+
+## Kelaa lentoa niin, että ensimmäinen kranaatti on kohteessa; iskemien välit säilyvät. Esteessä vihollinen etenee saman ajan.
+func ohita_lento() -> void:
+	if not lento_ohitettavissa():
+		return
+	var hyppy := INF
+	for fl: Array in _flying:
+		hyppy = minf(hyppy, fl[4] - fl[3] - ISKEMAAN)
+	for fl: Array in _flying:
+		fl[3] += hyppy
+	if sulku():
+		_sulku.kelaa(hyppy)
 
 
 func _enter_pidetty(delta: float) -> bool:
@@ -3383,15 +3403,15 @@ func _read_input(delta: float) -> void:
 	var esc := Input.is_key_pressed(KEY_ESCAPE)
 	var esc_new := esc and not _esc_prev
 	_esc_prev = esc
-	if phase == "cutscene":
-		if esc_new or _enter_pidetty(delta):
-			skip_cutscene()
-		return
 	if esc_new and esc_tauko:
 		tauko.emit()
 		return
 	if esc_new:
 		_finish(true)
+		return
+	if phase == "cutscene":
+		if _enter_pidetty(delta):
+			skip_cutscene()
 		return
 	# Kiikari (koordinaattimenetelmässä tulenjohdon näkymä) on johtajan ja laskijan käytettävissä koko tulitehtävän
 	# ajan: komennon aikana, ammuttaessa ja iskemiä katsottaessa. Ennen nappi ei tehnyt mitään juuri silloin, kun
@@ -3455,7 +3475,10 @@ func _read_input(delta: float) -> void:
 				if Input.is_action_just_pressed("interact"):
 					_tm.paina()
 			elif _enter_pidetty(delta):
-				ohita_isku()
+				if isku() and not _tm.hj():
+					ohita_isku()
+				else:
+					ohita_lento()
 		"suuntaus":
 			if role == "suuntaaja":
 				# Ilman Shiftiä tarkka liike, Shift rullaa nopeasti.
@@ -4962,11 +4985,11 @@ func _step_world(delta: float) -> void:
 			n.queue_free()
 			_flying.remove_at(i)
 			_impact(b)
-	# Lentonäkymästä maalialueelle heti, kun kaikki kranaatit ovat lähteneet: loppulento hypätään yli.
+	# Lento näytetään kokonaan: maalialueelle siirrytään, kun ensimmäinen kranaatti on kohteessa ja kaikki ovat lähteneet.
 	if phase == "ammunta" and not _maalissa_nahty and not maalialue_piilossa():
-		if _series.size() >= _sarjan_iskemat() and not _flying.is_empty() \
-				and _flying.all(func(fl: Array) -> bool: return fl[3] >= LENNON_ALKU):
-			_hyppaa_iskuihin()
+		if _series.size() >= _sarjan_iskemat() and _flying.any(func(fl: Array) -> bool: return fl[4] - fl[3] <= ISKEMAAN):
+			_maalissa_nahty = true
+			_set_cam("maali")
 	_step_debris(delta)
 	if sulku():
 		_sulku.askel(delta)
@@ -5740,21 +5763,6 @@ func _shoot(viimeinen := true) -> void:
 				_set_cam("lento"))
 	_after(1.3, func() -> void:
 		_people.suuntaaja.play(_idle_anim("suuntaaja"), 0.3))
-
-
-## Siirtyy maalialueelle ja kelaa lentoa niin, että ensimmäinen kranaatti putoaa heti; välit säilyvät. Sulussa myös
-## ryhmän kello kelataan saman verran, jotta se on iskemien hetkellä siinä, mihin ammuttiin.
-func _hyppaa_iskuihin() -> void:
-	var hyppy := INF
-	for fl: Array in _flying:
-		hyppy = minf(hyppy, fl[4] - fl[3] - ISKEMAAN)
-	hyppy = maxf(0.0, hyppy)
-	for fl: Array in _flying:
-		fl[3] += hyppy
-	if sulku():
-		_sulku.kelaa(hyppy)
-	_maalissa_nahty = true
-	_set_cam("maali")
 
 
 ## Kranaatti ilmaan: _flying = [solmu, lähtö, iskemä, aika, lentoaika, suunta, kantama, koro, heitinryhmä].
@@ -7587,7 +7595,8 @@ func _kiikari_silma() -> Vector3:
 
 ## Kiikarin lukemat: etäisyys silmästä maaliin ja iskemään (m, 5 m:n tarkkuus; -1 = ei ristikon kohdalla; suorasuuntauksessa
 ## maalin etäisyys näkyy aina, koska korotaulukkoa luetaan sillä)
-## ja sivukorjaus (piirua, + oikealle), joka siirtää ristikon kohdalla olevan iskemän maaliin.
+## ja sivukorjaus (piirua, + oikealle), joka siirtää ristikon kohdalla olevan iskemän maaliin. Näytöllä on vain mitattu:
+## laser mittaa sen, kumpi on lähempänä ristikkoa, suorasuuntauksessa aina maalin.
 func kiikari_lukemat() -> Dictionary:
 	var silma := _kiikari_silma()
 	var m := _maali_sr()
@@ -7602,8 +7611,10 @@ func kiikari_lukemat() -> Dictionary:
 		if ero <= lahin:
 			lahin = ero
 			iskema = Vector2(d.x, d.z).length()
-	return {"maali": snappedf(Vector2(maaliin.x, maaliin.z).length(), 5.0) if not koord() or absf(_kiikari_sivu) <= MITTARI_KEILA else -1.0,
-		"iskema": snappedf(iskema, 5.0) if iskema >= 0.0 else -1.0, "sivu": -roundf(_kiikari_sivu)}
+	var maali := snappedf(Vector2(maaliin.x, maaliin.z).length(), 5.0) if not koord() or absf(_kiikari_sivu) <= MITTARI_KEILA else -1.0
+	iskema = snappedf(iskema, 5.0) if iskema >= 0.0 else -1.0
+	return {"maali": maali, "iskema": iskema, "sivu": -roundf(_kiikari_sivu),
+		"mitattu": iskema if koord() and iskema >= 0.0 and lahin < absf(_kiikari_sivu) else maali}
 
 
 ## Oikeat ampuma-arvot maaliin tuuli huomioiden (sivu, koro) tai Vector2.ZERO, jos panos p ei sovi etäisyydelle.
@@ -7719,6 +7730,8 @@ func _update_hint() -> void:
 			if _tm.odottaa() and not _kiikari_hold:
 				t = "%s käsimerkki%s   %s %s   %s" % [Settings.cap("interact"), "" if vaikea() else ": " + _tm.odotettu.to_upper(),
 					Settings.cap("jump"), "TJ" if koord() else "kiikari", quit]
+			elif lento_ohitettavissa() and not _kiikari_hold:
+				t = "%s pohjassa: ohita   %s" % [Settings.cap("interact"), quit]
 			elif role == "johtaja":
 				if _kiikari_hold:
 					t = "%s käännä   %s nopea   %s%s%s" % [Settings.pair("left", "right"), Settings.cap("sprint"),
@@ -7732,7 +7745,7 @@ func _update_hint() -> void:
 			t = "↑↓ korkokampi  ←→ sivukampi   %s nopea   %s on–on   %s" if apu else ["←→ sivu  ↑↓ koro   %s nopea   %s seuraava   %s", "←→ suuntakampi   %s nopea   %s onko?   %s", "apusuuntaaja tasaa   %s"][_lay_step]
 			t = t % ([quit] if _lay_step == 2 and not apu else [Settings.cap("sprint"), Settings.cap("interact"), _takaisin_ohje() + quit])
 		"cutscene":
-			t = "%s pohjassa tai Esc: ohita" % Settings.cap("interact")
+			t = "%s pohjassa: ohita   %s" % [Settings.cap("interact"), quit]
 		"tulos", "rike":
 			t = "%s pohjassa: %s" % [Settings.cap("interact"), "uusi harjoitus" if alone else "takaisin heitinpaikalle"]
 	_keys.set_text("" if kosketus else t)  # puhelimella napit riittävät, näppäinohjeita ei näytetä
@@ -7766,8 +7779,6 @@ func _draw_ui() -> void:
 		if _sight_view():
 			_draw_sight(s, k)  # kuplat piirretään vasta tämän päälle
 			_bubble_rects.append(_suuntaimen_ala(s))
-			if phase == "kasky" and not _pending.is_empty():
-				_bubble_rects.append(_kaskyn_laatikko(s, k))
 	if (kirja_auki() or kirjanappi_kaytossa()) and not kosketus:
 		_bubble_rects.append(_kirjanappi_rect(k))
 	if _kello_nakymassa():
@@ -8130,6 +8141,8 @@ func _draw_status(s: Vector2, k: float) -> void:
 	var vali := 22 if rows.size() > 3 else 24
 	r.size.y = (24 + rows.size() * vali) * k
 	_status_ala = 14.0 + 24.0 + rows.size() * vali
+	if _kiikari_hold:  # kiikarissa ja tulenjohdon näkymässä näkyy vain etäisyys
+		return
 	MG.kentta(_view, r, k)
 	for i in rows.size():
 		var col := Color(0.95, 0.93, 0.85)
@@ -8897,14 +8910,6 @@ func _draw_taso(s: Vector2, k: float, sisalto := false) -> void:
 ## Suuntaajan mittarit: käsky sanoina ja numeroina, kollimaattorinäkymä (suuntalaatta palloineen, apukeppi ja hiusristikko;
 ## kahden etäisyyden palkit ja tarkkuus), suunnan asteikko turvakulman rajoineen, korotus- ja sivukupla ja aikapalkki.
 ## Suuntaimen läpi katsominen: pyöreä rajaus, hiusristikko piirukaluineen, käsky ja nuppien arvot, kuplat ja aika.
-## Johtajan käsky suuntaimen näkymässä: ohjelaatikon alapuolelle, ettei kaksirivinen ohje peitä sitä.
-func _kaskyn_laatikko(s: Vector2, k: float) -> Rect2:
-	var y := 70.0 * k
-	if _note_t > 0.0 and _note != "":
-		y = maxf(y, _kerronta_rect(s, k).end.y + 8 * k)
-	return Rect2(s.x * 0.5 - 310 * k, y, 620 * k, 40 * k)
-
-
 const TAHTAYSSILMA := Vector3(-0.32, 0.87, 0.35)  # suuntaajan silmän paikka: laatta ja apukeppi mitataan siitä
 const APU_VASEMMALLA := Vector3(-1.6, 0, -1.6)
 const APU_VASEMMALLA_NOJA := 0.45
@@ -9062,7 +9067,7 @@ func _draw_kollimaattori(s: Vector2, k: float) -> void:
 			_view.draw_string(font, p + Vector2(-100, -24) * k, MAAMERKIT[target_i][0], HORIZONTAL_ALIGNMENT_CENTER, 200 * k, int(14 * k), Color(1.0, 0.85, 0.3))
 
 
-## Käsky, tarkkuus, johtajan repliikki ja aikapalkki kummankin näkymän päällä.
+## Käsky, tarkkuus ja aikapalkki kummankin näkymän päällä.
 func _draw_suuntaajan_tiedot(s: Vector2, k: float, font: Font, c: Vector2, pic: Dictionary) -> void:
 	# Käsky ja tarkkuus pienessä laatikossa oikeassa alakulmassa, jottei se peitä suuntaimen kuvaa. Puhelimella napit
 	# ovat kulmissa, joten siellä laatikko on alhaalla keskellä.
@@ -9088,11 +9093,6 @@ func _draw_suuntaajan_tiedot(s: Vector2, k: float, font: Font, c: Vector2, pic: 
 			HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * k), Color(0.4, 1.0, 0.5) if puolivalissa else Color(1.0, 0.85, 0.4))
 	elif not vaikea():
 		_view.draw_string(font, Vector2(x0, top.position.y + 58 * k), "TARKKUUS %d %%" % int(acc), HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * k), acc_col)
-	if phase == "kasky" and not _pending.is_empty():  # komento näkyy suoraan
-		var msg := "Johtaja: %s" % _pending[1]
-		var mr := _kaskyn_laatikko(s, k)
-		MG.kentta(_view, mr, k)
-		_view.draw_string(font, mr.position + Vector2(0, 27 * k), msg, HORIZONTAL_ALIGNMENT_CENTER, mr.size.x, int(18 * k), Color(1.0, 0.9, 0.5))
 	if suuntausaika() == INF:
 		return
 	var f := clampf(_lay_clock / suuntausaika(), 0, 1)
@@ -9122,24 +9122,10 @@ func _draw_binoculars(s: Vector2, k: float) -> void:
 		_draw_sormimitta(s, k, pm)
 	else:
 		_mask(outline, s)
-	var col := Color(0.05, 0.05, 0.05, 0.9)
 	var font := ThemeDB.fallback_font
-	if not sormitila():  # piirukiikari: asteikot ja ristikko
-		var y := c.y + 40 * k
-		_view.draw_line(Vector2(c.x - 60 * pm, y), Vector2(c.x + 60 * pm, y), col, 2.0)
-		for v in range(-60, 61, 10):
-			var x := c.x + v * pm
-			var hh := (16.0 if v % 20 == 0 else 9.0) * k
-			_view.draw_line(Vector2(x, y - hh), Vector2(x, y + hh * 0.4), col, 2.0)
-			if v % 20 == 0 and v != 0:
-				_view.draw_string(font, Vector2(x - 12 * k, y - hh - 4 * k), str(absi(v)), HORIZONTAL_ALIGNMENT_CENTER, 24 * k, int(14 * k), col)
-		for v in range(-30, 31, 10):
-			_view.draw_line(Vector2(c.x - 6 * k, c.y + v * pm), Vector2(c.x + 6 * k, c.y + v * pm), col, 2.0)
-		_view.draw_line(Vector2(c.x, c.y - 30 * pm), Vector2(c.x, y), col, 1.5)
-	if not sormitila():  # sormimitan nimi on sen reunamerkkien päällä
-		_view.draw_string(font, Vector2(c.x - 200 * k, s.y - 70 * k), "TULENJOHTO" if koord() else "KIIKARI  (piiruasteikko)", HORIZONTAL_ALIGNMENT_CENTER, 400 * k, int(15 * k), Color(0.95, 0.9, 0.7))
-	if vaikea() or not koord():
-		_draw_kiikarin_lukemat(c, rad)
+	if not sormitila():
+		_draw_piiruasteikko(c, rad, pm, k)
+	_draw_kiikarin_lukemat(c, rad)
 	# Suorasuuntauksessa iskemän hetkellä pituusvirhe (sarjan jälkeen se on TÄHYSTYS-laatikossa). Tulenjohdon näkymässä
 	# vaikealla poikkeama mitataan itse, joten havainto kertoo vain osuman maaliin.
 	if _last_obs != "" and phase in ["havainto", "kasky", "ammunta"] and not _impacts.is_empty() and (_obs_sarja == "" if not koord() else not vaikea() or _last_obs.begins_with("MAALISSA")):
@@ -9163,22 +9149,88 @@ func _draw_sormimitta(s: Vector2, k: float, pm: float) -> void:
 	_view.draw_string(font, Vector2(0, y - 24 * k), teksti, HORIZONTAL_ALIGNMENT_CENTER, s.x, koko, Color(1.0, 0.92, 0.6))
 
 
-## Maalin etäisyys, vaikealla myös sivukorjaus ja vihje, näkökentän alaosassa. Iskemän etäisyys vain tulenjohdolle. Mitat säteestä: mahtuu myös pystyruutuun.
+## Laserkiikarin piiruasteikko: viivat 10 piirun ja pisteet 5 piirun välein ristikon keskeltä, numerot 20:n välein. Keskellä on
+## punainen tähtäysneliö (leveys 5 piirua), jonka kohteen laser mittaa. 1 piiru on noin 1 m kilometrin päässä.
+func _draw_piiruasteikko(c: Vector2, rad: float, pm: float, k: float) -> void:
+	var font := ThemeDB.fallback_font
+	var musta := Color(0.03, 0.03, 0.03, 0.95)
+	var tausta := Color(0.9, 0.95, 0.9, 0.6)  # ohut vaalea reuna: viivat erottuvat myös tummaa metsää vasten
+	var vaaka := int(rad * 1.2 / pm / 10.0) * 10
+	var pysty := int(rad * 0.5 / pm / 10.0) * 10
+	var viivat := PackedVector2Array()
+	var pisteet := PackedVector2Array()
+	for suunta: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+		var pitka := vaaka if suunta.y == 0.0 else pysty
+		var poikki := Vector2(suunta.y, suunta.x).abs()
+		for v in range(5, pitka + 1, 5):
+			var p := c + suunta * v * pm
+			if v % 10 == 0:
+				var h := (11.0 if v % 20 == 0 else 7.0) * k
+				viivat.append_array([p - poikki * h, p + poikki * h])
+			else:
+				pisteet.append(p)
+			if v % 20 == 0 and suunta.y == 0.0:
+				var q := p + Vector2(-20.0, -16.0) * k
+				_view.draw_string_outline(font, q, str(v), HORIZONTAL_ALIGNMENT_CENTER, 40 * k, int(14 * k), int(3 * k), tausta)
+				_view.draw_string(font, q, str(v), HORIZONTAL_ALIGNMENT_CENTER, 40 * k, int(14 * k), musta)
+	_view.draw_multiline(viivat, tausta, 4.0 * k)
+	_view.draw_multiline(viivat, musta, 1.8 * k)
+	for p in pisteet:
+		_view.draw_circle(p, 3.0 * k, tausta, true, -1.0, true)
+		_view.draw_circle(p, 1.9 * k, musta, true, -1.0, true)
+	var r := 2.5 * pm
+	_view.draw_rect(Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), LED, false, 1.8 * k)
+
+
+const LED := Color(1.0, 0.16, 0.1)
+## Seitsemän segmentin numerot: ylä, oikea ylä, oikea ala, ala, vasen ala, vasen ylä, keski.
+const SEGMENTIT := {"0": 0b0111111, "1": 0b0000110, "2": 0b1011011, "3": 0b1001111, "4": 0b1100110, "5": 0b1101101, "6": 0b1111101,
+	"7": 0b0000111, "8": 0b1111111, "9": 0b1101111, "-": 0b1000000}
+
+
+## Laserin mittaama etäisyys kiikarin punaisella näytöllä, p = tekstin keskikohta.
+func _draw_led(teksti: String, p: Vector2, h: float) -> void:
+	var w := h * 0.52
+	var vali := h * 0.82
+	var x := p.x - (teksti.length() * vali + h * 0.3) * 0.5
+	var viivat := PackedVector2Array()
+	for merkki in teksti:
+		var a := Vector2(x, p.y - h * 0.5)
+		var kulmat := [a, a + Vector2(w, 0), a + Vector2(w, h * 0.5), a + Vector2(w, h), a + Vector2(0, h), a + Vector2(0, h * 0.5)]
+		var maski: int = SEGMENTIT.get(merkki, 0)
+		for i in 7:
+			if maski & (1 << i):
+				var alku: Vector2 = kulmat[i] if i < 6 else kulmat[5]
+				var loppu: Vector2 = kulmat[(i + 1) % 6] if i < 6 else kulmat[2]
+				var d := (loppu - alku).normalized() * h * 0.07  # rako segmenttien väliin
+				viivat.append_array([alku + d, loppu - d])
+		x += vali
+	_view.draw_multiline(viivat, Color(0, 0, 0, 0.55), h * 0.26)
+	_view.draw_multiline(viivat, Color(LED, 0.35), h * 0.2)
+	_view.draw_multiline(viivat, LED, h * 0.1)
+	var font := ThemeDB.fallback_font
+	var fs := int(h * 0.75)
+	_view.draw_string_outline(font, Vector2(x, p.y + h * 0.5), "m", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(h * 0.16), Color(0, 0, 0, 0.55))
+	_view.draw_string(font, Vector2(x, p.y + h * 0.5), "m", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, LED)
+
+
+## Näkökentän alaosassa vain etäisyys: kiikarissa laserin mittaama, sormimitassa (paljain silmin) tekstinä. Vaikealla pyydettäessä
+## vihje. Mitat säteestä: mahtuu myös pystyruutuun.
 func _draw_kiikarin_lukemat(c: Vector2, rad: float) -> void:
 	var font := ThemeDB.fallback_font
-	var l := kiikari_lukemat()
-	var matka := func(m: float) -> String: return "%d m" % int(m) if m >= 0.0 else "---"
-	var sivu := "0" if l.sivu == 0.0 else "%s %d" % ["O" if l.sivu > 0.0 else "V", int(absf(l.sivu))]
-	var rivit := ["ETÄISYYS  maali %s" % matka.call(l.maali) + ("   iskemä %s" % matka.call(l.iskema) if koord() else "")]
-	if vaikea() and not sormitila():
-		rivit.append("SIVUKORJAUS  %s" % sivu)
+	var mitattu: float = kiikari_lukemat().mitattu
+	var rivit := []
+	if sormitila():
+		rivit.append("ETÄISYYS  %d m" % int(mitattu))
+	else:
+		_draw_led("%d" % int(mitattu) if mitattu >= 0.0 else "----", c + Vector2(0, rad * 0.62), rad * 0.085)
 	if _vihje and vaikea():
 		rivit.append(vihje_teksti())
 	for i in rivit.size():
 		var koko := _mahtuva(rivit[i], int(rad * 0.062), rad * 2.0)
-		var p := Vector2(c.x - rad * 1.2, c.y + rad * (0.44 + i * 0.1))
+		var p := Vector2(c.x - rad * 1.2, c.y + rad * (0.8 - (rivit.size() - 1 - i) * 0.1))
 		_view.draw_string_outline(font, p, rivit[i], HORIZONTAL_ALIGNMENT_CENTER, rad * 2.4, koko, 6, Color.BLACK)
-		_view.draw_string(font, p, rivit[i], HORIZONTAL_ALIGNMENT_CENTER, rad * 2.4, koko, Color(1.0, 0.92, 0.6) if String(rivit[i]).begins_with("VIHJE") else Color(1.0, 0.45, 0.3))
+		_view.draw_string(font, p, rivit[i], HORIZONTAL_ALIGNMENT_CENTER, rad * 2.4, koko, Color(1.0, 0.92, 0.6))
 
 
 ## Musta maski kiikarin näkökentän ympärille: reunan monikulmio (outline, myötäpäivään) yhdistetään ruudun kehykseen.
