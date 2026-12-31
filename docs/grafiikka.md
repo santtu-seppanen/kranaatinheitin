@@ -272,3 +272,17 @@ Savupylväs jää näkymään tähystykseen, joten iskemän erottaa kiikarilla k
 `looks.gd huomiotakki_material` (sama kangasvarjostin kuin maastopuvulla, mutta yksivärinen oranssi ja hihassa
 heijastinnauha), housut ovat tavallista maastokuviota. Materiaali on jaettu, ei hahmokohtainen. Takki korvaa
 aiemman heijastinliivin, joka oli erillisistä paloista rakennettu kappale hahmon päällä eikä istunut vartalolle.
+
+## Tasauskuplat
+
+Koro- ja sivukuplan suurennos (`scripts/suuntain3d.gd`) on tehty suuntaimen ja oikeiden vesivaakojen valokuvien mukaan:
+oliivinvihreä valurunko, jonka maali on kulunut (`shaders/kulunut_maali.gdshader`), kiinnitysruuvit ja lasiputki
+(`shaders/lasiputki.gdshader`): neste tummuu reunoihin, rajaviivat ovat mustia renkaita ja kuplalla on tumma taittoreuna.
+Kaikki lasketaan varjostimissa; valokuvia ei ole pelissä.
+
+## Suuntain
+
+Suuntaimen malli (`scripts/suuntain.gd`) on tehty KRH SNT:n valokuvan mukaan: kahdeksankulmainen runko, messinkirengas,
+pyöristetty alakisko, harjatut asteikot ja mikrometrikiekon takana pisaranmuotoinen osoitinlevy. Palat yhdistetään
+aineittain (maali, musta, metalli), joten jokaisella on oma pintansa ilman omaa piirtokutsua joka palalle. Kulunut maali on
+`shaders/suuntaimen_maali.gdshader`.

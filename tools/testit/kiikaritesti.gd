@@ -97,11 +97,12 @@ func _lukemat(peli: Node, ti: int) -> void:
 	peli.set("_series", [[at, at, true, true, G.OMA_RYHMA]])
 	peli.set("_kiikari_sivu", 0.0)
 	var l: Dictionary = peli.call("kiikari_lukemat")
-	_ok(absf(l.maali - d.length()) <= 2.5 and l.iskema < 0.0 and l.sivu == 0.0, "ristikko maalissa: %s" % l)
+	_ok(absf(l.maali - d.length()) <= 2.5 and l.iskema < 0.0 and l.sivu == 0.0 and l.mitattu == l.maali, "ristikko maalissa: %s" % l)
 	peli.set("_kiikari_sivu", 60.0)
 	l = peli.call("kiikari_lukemat")
 	var maali_ok: bool = absf(l.maali - d.length()) <= 2.5 if peli.get("menetelma") == "suora" else l.maali < 0.0
-	_ok(maali_ok and absf(l.iskema - d.length() - 40.0) <= 2.5 and l.sivu == -60.0, "ristikko iskemässä: %s" % l)
+	_ok(maali_ok and absf(l.iskema - d.length() - 40.0) <= 2.5 and l.sivu == -60.0
+		and l.mitattu == (l.maali if peli.get("menetelma") == "suora" else l.iskema), "ristikko iskemässä: %s" % l)
 
 
 ## MGRS-luku takaisin tason pisteeksi (m heittimestä).
