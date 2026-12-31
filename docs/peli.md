@@ -421,6 +421,9 @@ Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 
 ### Puhelin
 
+Puhelinta pelataan vaaka-asennossa. Pystyssä ruudulla on vain kehotus "Käännä puhelin vaakaan", ja harjoitus on
+tauolla, kunnes puhelin käännetään.
+
 Kosketusnäytöllä (`scripts/kosketus.gd`) ruudun kulmissa on napit, jotka painavat samoja toimintoja kuin näppäimet:
 nuoliristi vasemmalla, iso Enter oikealla ja tauko tilanneruudun alla. Enterin vieressä on johtajalla KIIKARI (pidettäessä nuolet kääntävät sitä, ja vaikealla viereen tulee VIHJE, ja suorasuuntauksessa sormimitan nappi) ja
 NOPEA (Shift) silloin, kun pöytäkirja on auki, ja suuntaajalla NOPEA suuntauksen aikana. J/K:ta ei tarvita.

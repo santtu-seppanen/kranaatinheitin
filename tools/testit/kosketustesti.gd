@@ -42,6 +42,31 @@ func _napauta(toiminto: String) -> bool:
 	return true
 
 
+## Pystyssä peli on tauolla eikä nappeja ole; vaakaan käännettäessä se jatkuu, ja avattu taukovalikko pysyy tauolla.
+func _pystyasento() -> void:
+	var ikkuna := get_window()
+	var alku := ikkuna.size  # ilman ikkunaa 64 x 64
+	var koko := Vector2i(1280, 720)
+	var pysty := Vector2i(390, 844)
+	var kaanna := func(uusi: Vector2i) -> void:
+		ikkuna.size = uusi
+		for i in 4:
+			await get_tree().process_frame
+	await kaanna.call(pysty)
+	_ok(get_tree().paused and (main.get("_kosketus").get("_napit") as Array).is_empty(), "pystyssä peli on tauolla ilman nappeja")
+	await kaanna.call(koko)
+	_ok(not get_tree().paused and _nappi("interact").size != Vector2.ZERO, "vaakaan käännettynä peli jatkuu")
+	await _napauta("esc")
+	await get_tree().process_frame
+	await kaanna.call(pysty)
+	await kaanna.call(koko)
+	_ok(get_tree().paused and main.get("_tauko") != null, "taukovalikko pysyy auki kääntämisen yli")
+	await _napauta("esc")
+	await get_tree().process_frame
+	_ok(not get_tree().paused, "peli jatkuu taukovalikon jälkeen")
+	await kaanna.call(alku)
+
+
 ## Pitkä kerrontateksti vierii rullalla ja sormella, pysyy rajoissa ja alkaa uuden tekstin tullessa alusta.
 func _vieritys(peli: Node) -> void:
 	peli.call("choose", "johtaja")
@@ -151,6 +176,7 @@ func _aja() -> void:
 		await get_tree().process_frame
 	_ok(is_instance_valid(main.game) and main.game != peli and String(main.game.phase) == "rooli" and main.game.call("vaikea"),
 		"asemaanajosta takaisin roolin valintaan samoilla valinnoilla")
+	await _pystyasento()
 	await _vieritys(main.game)
 	await _pito(main.game)
 	print("TESTI %s: vikoja %d" % ["HYLÄTTY" if vikoja > 0 else "OK", vikoja])

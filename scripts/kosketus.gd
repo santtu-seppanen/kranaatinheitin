@@ -3,13 +3,15 @@ extends CanvasLayer
 ## (Input.action_press), joten harjoituksen ja taukovalikon logiikka ei tiedä kosketuksesta mitään.
 ## Näkyvissä on vain se, mitä vaihe tarvitsee: vahvistus (Enter) ja tauko aina, nuolet valinnoissa ja suuntauksessa,
 ## kiikari johtajalla ja Shift suuntaajan ruuveilla. Näppäinohjerivi on puhelimella piilossa.
-## Näkyy vain kosketusnäytöllä (tai `--kosketus`).
+## Näkyy vain kosketusnäytöllä (tai `--kosketus`). Pystyasennossa ruudun peittää kehotus kääntää puhelin, ja harjoitus
+## on tauolla: näkymiä ei ole mitoitettu kapealle ruudulle.
 
 var main: Node  # main.gd: game ja _tauko luetaan sieltä
 var _view: Control
 var _napit: Array = []  # [toiminto, Rect2]; toiminto "esc" = Esc-näppäin
 var _sormet := {}  # kosketuksen index -> toiminto
 var _vapauta: Array = []  # [toiminto, ruutuja jäljellä]: nopea napautus pidetään pohjassa 2 ruutua, ettei se jää huomaamatta
+var _pystyssa := false  # näytetään kehotus kääntää puhelin
 
 
 func _ready() -> void:
@@ -32,14 +34,39 @@ func _process(_delta: float) -> void:
 		if not v[0] in _sormet.values():
 			_irrota(v[0])
 		_vapauta.remove_at(i)
+	_tarkista_asento()
 	_asettele()
 	_view.queue_redraw()
+
+
+func _koko() -> Vector2:
+	return _view.size if _view.size.y > 10.0 else get_viewport().get_visible_rect().size  # ilman ikkunaa koko 0
+
+
+## Pystyssä harjoitus pysähtyy (kellot ja vihollinen eivät etene) ja pohjassa olleet napit irtoavat. Vaakaan
+## käännettäessä jatketaan; avoin taukovalikko pitää pelin yhä tauolla.
+func _tarkista_asento() -> void:
+	var s := _koko()
+	var pystyssa := s.y > s.x
+	if pystyssa and not _pystyssa:
+		var pohjassa := _sormet.values()
+		for v: Array in _vapauta:
+			pohjassa.append(v[0])
+		for a: String in pohjassa:
+			_irrota(a)
+		_sormet.clear()
+		_vapauta.clear()
+	if pystyssa:
+		get_tree().paused = true  # joka ruutu: taukovalikon sulkeminen ei saa käynnistää peliä kehotuksen alla
+	elif _pystyssa:
+		get_tree().paused = main._tauko != null and is_instance_valid(main._tauko)
+	_pystyssa = pystyssa
 
 
 ## Napit tämän hetken vaiheen mukaan. Oikealla iso vahvistusnappi ja sen vieressä pienet: NOPEA (Shift: suuntaajan
 ## ruuvit ja johtajan lomakkeen luvut) ja johtajalla KIIKARI. Vasemmalla nuoliristi. J/K:ta ei tarvita.
 func _asettele() -> void:
-	var s := _view.size if _view.size.y > 10.0 else get_viewport().get_visible_rect().size  # ilman ikkunaa koko 0
+	var s := _koko()
 	var k := s.y / 720.0
 	var game: Node = main.game if is_instance_valid(main.game) else null
 	var tauko: bool = main._tauko != null and is_instance_valid(main._tauko)
@@ -50,6 +77,8 @@ func _asettele() -> void:
 	if game != null:
 		game.kosketus = true
 	_napit.clear()
+	if _pystyssa:
+		return
 	_napit.append(["esc", Rect2(18 * k, 142 * k, 64 * k, 64 * k)])  # tilanneruudun alla
 	var e := Vector2(s.x - 100 * k, s.y - 100 * k)
 	_napit.append(["interact", Rect2(e - Vector2(75, 75) * k, Vector2(150, 150) * k)])
@@ -82,6 +111,10 @@ func _asettele() -> void:
 
 
 func _input(ev: InputEvent) -> void:
+	if _pystyssa:
+		if ev is InputEventScreenTouch or ev is InputEventScreenDrag:
+			get_viewport().set_input_as_handled()
+		return
 	if ev is InputEventScreenTouch:
 		var t := ev as InputEventScreenTouch
 		if t.pressed:
@@ -156,7 +189,26 @@ func _kuva(nimi: String) -> Texture2D:
 	return _kuvat[nimi]
 
 
+## Koko ruudun kehotus: vaaka-asentoon käännetty puhelin ja teksti. Mitat ruudun leveydestä.
+func _piirra_kaanna() -> void:
+	var s := _koko()
+	var k := s.x / 720.0
+	var font := ThemeDB.fallback_font
+	var vari := Color(0.97, 0.95, 0.88)
+	var keski := s * 0.5
+	_view.draw_rect(Rect2(Vector2.ZERO, s), Color(0.11, 0.13, 0.09))
+	var puhelin := Rect2(keski - Vector2(130, 190) * k, Vector2(260, 130) * k)
+	_view.draw_rect(puhelin, vari, false, 8.0 * k)
+	_view.draw_circle(Vector2(puhelin.end.x - 24 * k, puhelin.get_center().y), 9 * k, vari)
+	for rivi: Array in [["Käännä puhelin vaakaan", 46, 40.0, vari], ["Harjoitus on tauolla.", 32, 100.0, Color(0.75, 0.73, 0.66)]]:
+		_view.draw_string(font, Vector2(0, keski.y + float(rivi[2]) * k), rivi[0], HORIZONTAL_ALIGNMENT_CENTER, s.x,
+			int(int(rivi[1]) * k), rivi[3])
+
+
 func _piirra() -> void:
+	if _pystyssa:
+		_piirra_kaanna()
+		return
 	var k := maxf(_view.size.y, 10.0) / 720.0
 	var font := ThemeDB.fallback_font
 	for n: Array in _napit:
