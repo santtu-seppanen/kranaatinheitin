@@ -50,6 +50,7 @@ else  # pisimmät ensin, jottei pitkä ajo jää yksin loppuun
 --nopeus=3 --lapipeli=johtaja
 --nopeus=3 --lapipeli=johtaja --vaikea
 --nopeus=3 --lapipeli=johtaja --kauas
+--nopeus=3 --lapipeli=johtaja --rike
 --nopeus=3 --lapipeli=johtaja --kiikari
 --nopeus=3 --lapipeli=johtaja --kiikari --vaikea
 --nopeus=3 --lapipeli=johtaja --kiikari --sormet

@@ -3879,7 +3879,7 @@ var _toisto := {}  # toiminto -> pohjassa oloaika
 ## Painike näkyy, kun pöytäkirja ei ole jo täytettävänä: johtajalla komennon jälkeen, laskijalla koko tehtävän ajan.
 func kirjanappi_kaytossa() -> bool:
 	return role == "johtaja" and phase in ["havainto_info", "kasky", "ammunta", "havainto"] and not _kiikari_hold \
-		and (laskija or not kirja_auki())
+		and (laskija or not kirja_auki()) and target_i < TARGETS.size()  # viimeisen tehtävän jälkeen ei ole lomaketta
 
 
 var _status_ala := 136.0  # tilanneruudun alareuna (px, 720p): sen alle tulevat napit
@@ -7848,7 +7848,8 @@ func _draw_havainto(s: Vector2, k: float) -> void:
 func _draw_cutscene(s: Vector2, k: float) -> void:
 	var font := ThemeDB.fallback_font
 	var t: Dictionary = TARGETS[target_i]
-	var head := "MAALI %d/3: %s" % [target_i + 1, String(t.desc).replace("KIIREELLINEN: ", "").to_upper()]
+	var kuvaus := "este etenevän vihollisryhmän eteen" if sulku() else String(t.desc).replace("KIIREELLINEN: ", "")
+	var head := "MAALI %d/3: %s" % [target_i + 1, kuvaus.to_upper()]
 	var r := Rect2(s.x * 0.5 - 380 * k, 14 * k, 760 * k, 62 * k)
 	MG.kentta(_view, r, k)
 	_view.draw_string(font, r.position + Vector2(0, 28 * k), head, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(19 * k), Color(1.0, 0.88, 0.5))
@@ -8054,7 +8055,8 @@ func _speaker(r: String) -> String:
 ## numeroita ei näytetä, koska valinta tehdään ←/→ ja Enterillä tai napauttamalla korttia.
 func _kortti_rect(s: Vector2, k: float, i: int, n: int) -> Rect2:
 	var w := minf(440 * k, (s.x - 20 * k) / n - 20 * k)  # kolme korttia mahtuu rinnakkain kapeampina
-	return Rect2(s.x * 0.5 + (i - (n - 1) * 0.5) * (w + 20 * k) - w * 0.5, s.y - 260 * k, w, 126 * k)
+	var y := s.y - (390.0 if kosketus else 260.0) * k  # puhelimella nuoliristin ja Enterin yläpuolella
+	return Rect2(s.x * 0.5 + (i - (n - 1) * 0.5) * (w + 20 * k) - w * 0.5, y, w, 126 * k)
 
 
 func _draw_kortti(rect: Rect2, k: float, otsikko: String, kuvaus: String, valittu: bool) -> void:
@@ -8092,7 +8094,7 @@ func _draw_tasot(s: Vector2, k: float) -> void:
 
 func _draw_menetelmat(s: Vector2, k: float) -> void:
 	_draw_kortit(s, k, ["Suorasuuntaus", "Koordinaattimenetelmä"],
-		["Johtaja tähystää itse kiikarilla ja korjaa tulta. Roolit: johtaja ja suuntaaja.",
+		["Johtaja tähystää itse kiikarilla ja korjaa tulta. Roolit: johtaja, suuntaaja ja apusuuntaaja.",
 		"Tulenjohto ilmoittaa maalin, laskija laskee arvot tasolla, ja niillä ampuu kolme heitinryhmää: oma ja kaksi tietokoneen ohjaamaa."])
 
 

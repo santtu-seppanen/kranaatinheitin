@@ -417,7 +417,7 @@ Luvut ja komentosanat ovat pelin omia, eivät ampumataulukoita.
 | F (kiikarissa) | mittatapa: kiikari, 1 sormi, 3 sormea, nyrkki (johtaja, suorasuuntaus) |
 | H (kiikarissa, vaikea) | vihje oikeasta korjauksesta näkyviin tai pois |
 | H (sääsanomassa) | laskennan ohjelomake auki tai kiinni |
-| Esc | ohita cutscene; muulloin taukovalikko (jatka, uusi harjoitus, ääni, koko ruutu, grafiikka, lopeta peli) |
+| Esc | ohita cutscene; muulloin taukovalikko (jatka, uusi harjoitus, ääni, koko ruutu, grafiikka, maalialueen näyttö, lopeta peli; selaimessa ei lopetusta) |
 
 ### Puhelin
 

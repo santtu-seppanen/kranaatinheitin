@@ -67,6 +67,31 @@ func _pystyasento() -> void:
 	await kaanna.call(alku)
 
 
+## Valintakortit eivät jää nuoliristin eivätkä Enterin alle (vaaka-asento 844 x 390, myös neljä roolia).
+func _kortit_vapaat(peli: Node) -> void:
+	var ikkuna := get_window()
+	var alku := ikkuna.size
+	ikkuna.size = Vector2i(844, 390)
+	for tila: Array in [["taso", "suora", 2], ["menetelma", "suora", 2], ["rooli", "suora", 3], ["rooli", "koord", 4]]:
+		var vanha := [peli.phase, peli.menetelma]
+		peli.phase = tila[0]
+		peli.menetelma = tila[1]
+		for i in 4:
+			await get_tree().process_frame
+		var s: Vector2 = peli.call("_size")
+		var peitossa := 0
+		for i in int(tila[2]):
+			var r: Rect2 = peli.call("_kortti_rect", s, s.y / 720.0, i, tila[2])
+			for n: Array in main.get("_kosketus").get("_napit"):
+				peitossa += int(r.intersects(n[1]))
+		_ok(peitossa == 0, "%s (%d korttia): napit eivät peitä kortteja" % [tila[0], tila[2]])
+		peli.phase = vanha[0]
+		peli.menetelma = vanha[1]
+	ikkuna.size = alku
+	for i in 4:
+		await get_tree().process_frame
+
+
 ## Pitkä kerrontateksti vierii rullalla ja sormella, pysyy rajoissa ja alkaa uuden tekstin tullessa alusta.
 func _vieritys(peli: Node) -> void:
 	peli.call("choose", "johtaja")
@@ -177,6 +202,7 @@ func _aja() -> void:
 	_ok(is_instance_valid(main.game) and main.game != peli and String(main.game.phase) == "rooli" and main.game.call("vaikea"),
 		"asemaanajosta takaisin roolin valintaan samoilla valinnoilla")
 	await _pystyasento()
+	await _kortit_vapaat(main.game)
 	await _vieritys(main.game)
 	await _pito(main.game)
 	print("TESTI %s: vikoja %d" % ["HYLÄTTY" if vikoja > 0 else "OK", vikoja])

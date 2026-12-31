@@ -53,6 +53,7 @@ func _avaa_tauko() -> void:
 	if _tauko != null and is_instance_valid(_tauko):
 		return
 	_tauko = Tauko.new()
+	_tauko.kosketus = _kosketus != null
 	_tauko.valittu.connect(_tauko_valinta)
 	add_child(_tauko)
 

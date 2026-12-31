@@ -23,6 +23,7 @@ var rooli := "johtaja"
 var vikoja := 0
 var kuvat := ""  # --kuvat=<kansio>: kuva jokaisesta vaiheesta
 var _kirja_katsottu := false
+var _loppu_p := false
 var _pelattu := 0  # valmiiksi pelattuja harjoituksia (--uusi)
 var _nahdyt := {}  # vaiheet, joissa on käyty
 var _vajaat := {}  # --vajaa: tulitehtävä -> valmiiksi kulutetut kranaatit
@@ -75,6 +76,13 @@ func _aja() -> void:
 			jumi = 0
 			viimeksi = vaihe
 			await _kuva(vaihe)
+		# Viimeisen tehtävän jälkeen pöytäkirjaa ei saa auki (piirto kaatui: tarkista.sh näkee SCRIPT ERRORin).
+		if vaihe == "havainto" and int(peli.get("target_i")) >= G.TARGETS.size() and not _loppu_p and peli.get("role") == "johtaja":
+			_loppu_p = true
+			await _paina("poytakirja")
+			if peli.call("kirjanappi_kaytossa"):
+				_vika("pöytäkirja käytössä viimeisen tehtävän jälkeen")
+			continue
 		match vaihe:
 			"taso":
 				peli.call("valitse_taso", "vaikea" if "--vaikea" in OS.get_cmdline_user_args() else "tutustuminen")
@@ -406,7 +414,7 @@ func _komenna(peli: Node) -> void:
 		peli.call("anna_komento")
 	elif not peli.get("_annettu"):
 		var maali: Dictionary = G.TARGETS[int(peli.get("target_i"))]
-		peli.set("val_s", 2600.0 if _lippu("rike") else (float(maali.s) - float(peli.get("_suunnastus")) + (100.0 if _lippu("huti") else 0.0)))
+		peli.set("val_s", 2400.0 if _lippu("rike") else (float(maali.s) - float(peli.get("_suunnastus")) + (100.0 if _lippu("huti") else 0.0)))
 		peli.set("val_p", int(maali.p))  # suorasuuntauksen lomake alkaa peruslukemista
 		peli.set("val_e", roundf(G.e_for(float(maali.r), int(peli.get("val_p"))) / 10.0) * 10.0)
 		if _lippu("kauas"):  # väärä panos: kranaatti lentää kilometrien päähän
@@ -489,27 +497,43 @@ func _tarkista_iskemat(peli: Node) -> void:
 		iskemia += int(e.rounds)
 	var odotettu := laukauksia * (3 if peli.call("koord") else 1)
 	var putkia := 3 if peli.call("koord") else 1
-	var iskuja := (peli.get("_series_log") as Array).filter(func(e: Dictionary) -> bool: return e.isku and int(e.rounds) % putkia == 0).size()
-	var iskuja_pitaa := _muodot().count("isku")
-	if iskuja_pitaa > 0:
-		print("TESTI iskuja %d" % iskuja)
-		if iskuja != iskuja_pitaa:
-			_vika("iskuja %d, piti olla %d" % [iskuja, iskuja_pitaa])
-		elif (_lippu("katso") or _lippu("hj")) and not _isku_kaari:
-			_vika("iskussa ei näytetty kranaatin kaarta")
+	_tarkista_iskut(peli, putkia)
 	print("TESTI iskemiä %d, omia laukauksia %d" % [iskemia, laukauksia])
 	for res: Dictionary in peli.get("_results"):
 		if int(res.of) != ESTEEN_MAALIT and int(res.shots) > G.MAX_SHOTS:
 			_vika("tulitehtävässä %d kranaattia, enintään %d" % [int(res.shots), G.MAX_SHOTS])
-	if _lippu("vajaa"):
-		var koot := (peli.get("_series_log") as Array).filter(func(e: Dictionary) -> bool: return e.isku).map(func(e: Dictionary) -> int: return int(e.rounds) / putkia)
-		print("TESTI vajaat iskut: %s" % [koot])
-		if koot != _vajaat.values().map(func(k: int) -> int: return G.MAX_SHOTS - 1 - k):  # yksi haarukointilaukaus osuu
-			_vika("vajaan iskun koko väärin: %s" % [koot])
-		for k: int in _vajaat.values():
-			odotettu -= k * putkia
+	for k: int in _vajaat.values():
+		odotettu -= k * putkia
 	if iskemia != odotettu:
 		_vika("iskemiä %d, piti olla %d" % [iskemia, odotettu])
+
+
+## Jokaisessa iskutehtävässä ammutaan isku niillä kranaateilla, jotka haarukoinnilta jäi (enintään ISKU_N putkea
+## kohti). Iskua ei ammuta, jos haarukointi kaatoi jo kaikki tai kulutti viimeisen kranaatin. Haarukointiin menevien
+## määrä vaihtelee, koska TJ:n ensimmäiset koordinaatit ovat vain kartta-arvio.
+func _tarkista_iskut(peli: Node, putkia: int) -> void:
+	var muodot := _muodot()
+	var iskuja := 0
+	for i in muodot.size():
+		if muodot[i] != "isku":
+			continue
+		var sarjat := (peli.get("_series_log") as Array).filter(func(e: Dictionary) -> bool: return int(e.target) == i)
+		var haarukointi := 0
+		var isku := 0
+		for e: Dictionary in sarjat:
+			if e.isku:
+				isku += int(e.rounds) / putkia
+			else:
+				haarukointi += int(e.rounds) / putkia
+		var jaljella: int = G.MAX_SHOTS - int(_vajaat.get(i, 0)) - haarukointi
+		var kaikki: bool = isku == 0 and int(peli.call("fallen_count", i)) == (peli.get("_jokot")[i] as Array).size()  # lopputilanne: viimeinen voi kaatua vasta sarjan kirjaamisen jälkeen
+		var pitaa := 0 if kaikki else clampi(jaljella, 0, G.ISKU_N)
+		print("TESTI isku, tehtävä %d: haarukointiin %d, iskussa %d" % [i + 1, haarukointi, isku])
+		if isku != pitaa:
+			_vika("tehtävän %d iskun koko %d, piti olla %d" % [i + 1, isku, pitaa])
+		iskuja += int(isku > 0)
+	if iskuja > 0 and (_lippu("katso") or _lippu("hj")) and not _isku_kaari:
+		_vika("iskussa ei näytetty kranaatin kaarta")
 
 
 ## Kuva vaiheesta (--kuvat=<kansio>).

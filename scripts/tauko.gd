@@ -19,6 +19,8 @@ const RIVIT := [
 	["lopeta", "LOPETA PELI", "toiminto"],
 ]
 
+var kosketus := false  # puhelimella ei näytetä näppäinohjetta
+var _rivit: Array = RIVIT
 var _sel := 0
 var _esc_prev := true  # valikko avattiin Esc:llä: sama painallus ei saa sulkea sitä heti
 var _view: Control
@@ -26,6 +28,8 @@ var _view: Control
 
 func _ready() -> void:
 	layer = 20
+	if OS.has_feature("web"):  # selaimessa quit vain jäädyttää kuvan: sivu suljetaan selaimesta
+		_rivit = RIVIT.filter(func(r: Array) -> bool: return r[0] != "lopeta")
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_view = Control.new()
 	_view.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -50,15 +54,15 @@ func _process(_delta: float) -> void:
 		return
 	var ennen := _sel
 	if Input.is_action_just_pressed("forward"):
-		_sel = (_sel + RIVIT.size() - 1) % RIVIT.size()
+		_sel = (_sel + _rivit.size() - 1) % _rivit.size()
 	elif Input.is_action_just_pressed("back"):
-		_sel = (_sel + 1) % RIVIT.size()
+		_sel = (_sel + 1) % _rivit.size()
 	elif Input.is_action_just_pressed("left"):
 		_saada(-1)
 	elif Input.is_action_just_pressed("right"):
 		_saada(1)
 	elif Input.is_action_just_pressed("interact"):
-		var rivi: Array = RIVIT[_sel]
+		var rivi: Array = _rivit[_sel]
 		if rivi[2] == "toiminto":
 			_valitse(String(rivi[0]))
 			return
@@ -75,7 +79,7 @@ func _valitse(mita: String) -> void:
 
 ## Asetuksen muutos valitulla rivillä (vasen/oikea tai E kytkimellä).
 func _saada(suunta: int) -> void:
-	var rivi: Array = RIVIT[_sel]
+	var rivi: Array = _rivit[_sel]
 	match String(rivi[2]):
 		"liuku":
 			Settings.set_v(rivi[0], clampf(float(Settings.get_v(rivi[0])) + 0.1 * suunta, 0.0, 1.0))
@@ -103,13 +107,13 @@ func _draw_ui() -> void:
 	var font := ThemeDB.fallback_font
 	_view.draw_rect(Rect2(Vector2.ZERO, s), Color(0.04, 0.05, 0.04, 0.6))
 	var lev := 460.0 * k
-	var kork := (90.0 + RIVIT.size() * 46.0) * k
+	var kork := (90.0 + _rivit.size() * 46.0) * k
 	var r := Rect2(Vector2((s.x - lev) * 0.5, (s.y - kork) * 0.5), Vector2(lev, kork))
 	MG.kentta(_view, r, k)
 	_view.draw_string(font, r.position + Vector2(24 * k, 44 * k), "TAUKO", HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * k),
 		Color(0.95, 0.85, 0.4))
-	for i in RIVIT.size():
-		var rivi: Array = RIVIT[i]
+	for i in _rivit.size():
+		var rivi: Array = _rivit[i]
 		var y := r.position.y + (82.0 + i * 46.0) * k
 		var valittu_rivi := i == _sel
 		if valittu_rivi:
@@ -123,6 +127,8 @@ func _draw_ui() -> void:
 			var leveys := font.get_string_size(arvo, HORIZONTAL_ALIGNMENT_LEFT, -1, int(21 * k)).x
 			_view.draw_string(font, Vector2(r.position.x + lev - 28 * k - leveys, y), arvo, HORIZONTAL_ALIGNMENT_LEFT, -1,
 				int(21 * k), Color(0.95, 0.85, 0.4) if valittu_rivi else vari)
+	if kosketus:
+		return
 	var ohje := "%s valitse   %s muuta   %s hyväksy   Esc jatka" % [Settings.pair("forward", "back"),
 		Settings.pair("left", "right"), Settings.cap("interact")]
 	_view.draw_string(font, Vector2(r.position.x + 24 * k, r.position.y + kork - 16 * k), ohje, HORIZONTAL_ALIGNMENT_LEFT,
