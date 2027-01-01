@@ -92,6 +92,20 @@ func _kortit_vapaat(peli: Node) -> void:
 		await get_tree().process_frame
 
 
+## Korkea tilanneruutu (koordinaattimenetelmässä kahdeksan riviä) ei saa jäädä taukonapin alle.
+func _tauko_tilanneruudun_alla(peli: Node) -> void:
+	var vanha: float = peli.get("_status_ala")
+	peli.set("_status_ala", 214.0)
+	for i in 4:
+		await get_tree().process_frame
+	var s: Vector2 = peli.call("_size")
+	var ala: float = float(peli.get("_status_ala")) * s.y / 720.0
+	for n: Array in main.get("_kosketus").get("_napit"):
+		if n[0] == "esc":
+			_ok(n[1].position.y >= ala, "taukonappi on tilanneruudun alapuolella")
+	peli.set("_status_ala", vanha)
+
+
 ## Pitkä kerrontateksti vierii rullalla ja sormella, pysyy rajoissa ja alkaa uuden tekstin tullessa alusta.
 func _vieritys(peli: Node) -> void:
 	peli.call("choose", "johtaja")
@@ -205,6 +219,7 @@ func _aja() -> void:
 		"asemaanajosta takaisin roolin valintaan samoilla valinnoilla")
 	await _pystyasento()
 	await _kortit_vapaat(main.game)
+	await _tauko_tilanneruudun_alla(main.game)
 	await _vieritys(main.game)
 	await _pito(main.game)
 	print("TESTI %s: vikoja %d" % ["HYLÄTTY" if vikoja > 0 else "OK", vikoja])

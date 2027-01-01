@@ -7921,6 +7921,8 @@ func _draw_ui() -> void:
 			_bubble_rects.append(_suuntaimen_ala(s))
 	if (kirja_auki() or kirjanappi_kaytossa()) and not kosketus:
 		_bubble_rects.append(_kirjanappi_rect(k))
+	if kosketus:  # taukonappi (kosketus.gd) on samassa reunassa kuin kuplat
+		_bubble_rects.append(Rect2(18 * k, maxf(142.0, _status_ala + 6.0) * k, 64 * k, 64 * k))
 	if _kello_nakymassa():
 		var kc := Vector2(90 * k, (_status_ala + 90.0) * k) if kosketus else Vector2(s.x - 90 * k, 92 * k)
 		if kosketus and role == "johtaja":
@@ -7984,7 +7986,8 @@ func _draw_havainto(s: Vector2, k: float) -> void:
 	var havainto := _wrap_lines(_obs_sarja, leveys - 32 * k, int(17 * k))
 	var rivit := havainto + (_wrap_lines(_obs_korjaus, leveys - 32 * k, int(20 * k)) if _obs_korjaus != "" else [])
 	var korkeus := (34 + rivit.size() * 24) * k
-	var r := Rect2(14 * k, 146 * k, leveys, korkeus)  # tilanneruudun (270 x 130) alapuolella, ei näppäinohjeen alla
+	var ylos := maxf(142.0, _status_ala + 6.0) + 72.0 if kosketus else 146.0  # puhelimella tauon ja muiden nappien alle
+	var r := Rect2(14 * k, ylos * k, leveys, korkeus)  # tilanneruudun (270 x 130) alapuolella, ei näppäinohjeen alla
 	MG.kentta(_view, r, k)
 	_view.draw_string(font, r.position + Vector2(16 * k, 20 * k), "TÄHYSTYS", HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * k), Color(0.8, 0.78, 0.6))
 	var y := 42.0
