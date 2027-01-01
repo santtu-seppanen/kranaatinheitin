@@ -32,6 +32,47 @@ static func rajayta(isa: Node3D, paikka: Vector3, koko := 1.0, maara := 1.0, tuu
 	return r
 
 
+## Heittimen suupurkaus kohdasta paikka suuntaan d: tulipatsas, kipinät, suihkuna lähtevä ja laajeneva savu sekä maasta pölähtävä
+## rengas. korkeus = suun korkeus maasta. valo = oma välähdys, joka valaisee ympäristön (yleiskuvan heittimet).
+static func suupurkaus(isa: Node3D, paikka: Vector3, d: Vector3, koko: float, korkeus: float, tuuli := Vector3.ZERO, valo := false) -> void:
+	var r := _uusi(isa, koko)
+	r.position = paikka
+	r._kesto = 5.0
+	var polya: CPUParticles3D = r._hiukkaset(26, 1.9, 1.0, 2.0, 5.5, Color(0.9, 0.85, 0.8), _g([[0.0, Color(0.36, 0.29, 0.21, 0.0)],
+		[0.08, Color(0.36, 0.29, 0.21, 0.55)], [1.0, Color(0.5, 0.45, 0.38, 0.0)]]), 2, 0.15)
+	polya.position = Vector3(0, 0.25 * koko - korkeus, 0)
+	polya.direction = Vector3.RIGHT
+	polya.flatness = 1.0
+	polya.emission_sphere_radius = 0.9 * koko
+	polya.damping_min = 2.0 * koko
+	polya.damping_max = 4.0 * koko
+	polya.scale_amount_curve = _kasvu(0.5, 1.2, 2.0)
+	var savu: CPUParticles3D = r._hiukkaset(48, 3.4, 0.62, 2.0, 11.0, Color(0.95, 0.92, 0.88), _g([[0.0, Color(0.9, 0.45, 0.15, 0.0)],
+		[0.05, Color(0.8, 0.5, 0.3, 0.75)], [0.16, Color(0.5, 0.48, 0.46, 0.8)], [0.5, Color(0.62, 0.61, 0.6, 0.45)], [1.0, Color(0.7, 0.7, 0.7, 0.0)]]), 1, 0.35, 15.0)
+	savu.damping_min = 4.5 * koko
+	savu.damping_max = 7.0 * koko
+	savu.gravity += tuuli * 0.4
+	savu.scale_amount_curve = _kasvu(0.5, 1.5, 3.0)
+	var tuli: CPUParticles3D = r._hiukkaset(40, 0.3, 0.5, 2.0, 11.0, Color(2.6, 1.9, 1.3), _g([[0.0, Color(1, 0.95, 0.7, 1)],
+		[0.35, Color(1, 0.55, 0.12, 1)], [1.0, Color(0.45, 0.1, 0.02, 0)]]), 0, 0.0, 12.0)
+	tuli.scale_amount_curve = _kasvu(0.5, 1.2, 0.9)
+	var kipinat: CPUParticles3D = r._hiukkaset(30, 0.8, 0.045, 6.0, 20.0, Color(5.0, 2.8, 1.0), _g([[0.0, Color(1, 0.9, 0.6, 1)],
+		[1.0, Color(0.9, 0.25, 0.05, 0)]]), 0, -9.0, 26.0, true)
+	for p: CPUParticles3D in [savu, tuli, kipinat]:
+		p.direction = d
+		p.emission_sphere_radius = 0.1 * koko
+	for p: CPUParticles3D in [polya, savu, tuli, kipinat]:
+		p.emitting = true
+	if valo:
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.62, 0.25)
+		l.omni_range = 9.0 * koko
+		l.light_energy = 9.0
+		l.position = d * koko
+		r.add_child(l)
+		l.create_tween().tween_property(l, "light_energy", 0.0, 0.35).set_ease(Tween.EASE_IN)
+
+
 ## Palava moottori: liekki, kipinät ja musta savu, joka nousee ylös (kohde seisoo paikallaan). Sammuu keston jälkeen.
 static func vana(isa: Node3D, paikka: Vector3, koko := 1.0, kesto := 90.0, tuuli := Vector3.ZERO) -> Node3D:
 	var r := _uusi(isa, koko)

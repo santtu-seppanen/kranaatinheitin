@@ -21,6 +21,7 @@ const PUTKEN_POHJA := 0.2
 const KAULUS := 1.22
 const JALKANIVEL := Vector3(0, 0.6, -0.88)
 const JALAT := [Vector3(-0.6, 0.0, -1.1), Vector3(0.6, 0.0, -1.1)]
+const LAATTA_Y := 1.5  # kiinnityspisteen laatta: suuntain on korkeammalla kuin kevyessä, eikä se saa peittää laatan palloja
 const PAKSUUS := 1.4  # tuen putkien ja ruuvien paksuus kevyeen verrattuna
 const KRANAATTI := 120.0 / 81.0  # kranaatin koko kevyeen verrattuna
 const PITO := 0.25  # suulla pidetyn kranaatin pyrstö on näin syvällä putkessa (m): lataaja ylettyy runkoon

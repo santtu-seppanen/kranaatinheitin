@@ -321,6 +321,22 @@ func _komppania(peli: Node) -> void:
 			var ero := Vector2(p.x, p.z).length()
 			_ok(ero > 15.0 and ero < 32.0, "maali %d: %d. joukkueen iskemät %.0f m maalista" % [ti + 1, j, ero])
 		_linnoitus(peli, ti)
+	# Peite: yhdeksän putken laukaukset tasaisesti koko alalle, keskipiste käsketyssä pisteessä.
+	peli.get("_tm").muoto = "peite"
+	peli.set("_isku_sarja", true)
+	peli.set("_rounds", 4)
+	peli.set("_series", [])
+	var summa := Vector3.ZERO
+	var laajin := 0.0
+	for i in 4:
+		for nro: int in [G.OMA_RYHMA] + (peli.call("_muut") as Dictionary).keys():
+			var siirto: Vector3 = peli.call("_peitteen_siirto", nro)
+			summa += siirto / 36.0
+			laajin = maxf(laajin, siirto.length())
+			(peli.get("_series") as Array).append([siirto, siirto, false, false, nro])
+	_ok(summa.length() < 3.0 and laajin > G.PEITE_ALA.x * 0.45 and laajin < G.PEITE_ALA.x * 0.6, "peite leviää koko alalle (keski %.1f m, laajin %.0f m)" % [summa.length(), laajin])
+	peli.set("_isku_sarja", false)
+	peli.get("_tm").muoto = "normaali"
 	peli.set("_flying", [])
 	peli.set("_series", [])
 	peli.set("_seq", [])

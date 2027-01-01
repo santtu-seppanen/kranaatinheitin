@@ -515,6 +515,8 @@ func _tarkista_analyysi(peli: Node) -> void:
 func _muodot() -> Array:
 	if _lippu("sulku"):
 		return ["sulku", "sulku", "sulku"]
+	if _lippu("muodot"):  # peite ja ryöppy
+		return ["peite", "ryoppy", "normaali"]
 	if _lippu("hj"):  # heittimenjohtajan tulimuodot (--ennakko: myös tavallinen tehtävä)
 		return ["normaali" if _lippu("ennakko") else "yhteislaukaus", "isku", "tuloaika"]
 	if _lippu("sekoitus"):
@@ -568,7 +570,7 @@ func _tarkista_iskemat(peli: Node) -> void:
 	var putkia := (9 if peli.get("raskas") else 3) if peli.call("koord") else 1  # raskaalla koko komppania
 	var odotettu := laukauksia * putkia
 	var iskuja := (peli.get("_series_log") as Array).filter(func(e: Dictionary) -> bool: return e.isku and int(e.rounds) % putkia == 0).size()
-	var iskuja_pitaa := _muodot().count("isku")
+	var iskuja_pitaa := _muodot().filter(func(m: String) -> bool: return G.MASSATULI.has(m)).size()
 	if iskuja_pitaa > 0:
 		print("TESTI iskuja %d" % iskuja)
 		if iskuja != iskuja_pitaa:

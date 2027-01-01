@@ -75,6 +75,9 @@ else  # pisimmät ensin, jottei pitkä ajo jää yksin loppuun
 --lapipeli=apusuuntaaja
 --lapipeli=apusuuntaaja --koord --vaikea
 --lapipeli=laskija --sekoitus --korjaa
+--lapipeli=laskija --muodot --katso
+--lapipeli=johtaja --hj --koord --muodot
+--lapipeli=suuntaaja --raskas --koord --muodot
 --lapipeli=suuntaaja --sekoitus
 --tuhotesti
 --kiikaritesti

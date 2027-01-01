@@ -62,6 +62,37 @@ func _liike_ja_puut(peli: Node) -> void:
 	await get_tree().process_frame
 
 
+## Korin kolmioiden määrä (ilman pinnalle lisättyjä jälkiä).
+func _kolmioita(n: Node3D) -> int:
+	var k := 0
+	for c in n.get_children():
+		if c is MeshInstance3D and not c.has_meta("jalki"):
+			k += (c as MeshInstance3D).mesh.get_faces().size() / 3
+	return k
+
+
+## Raskaan kranaatti (säde 12 m): panssariin lommo omaan verkkoonsa, toinen vaunu ennallaan; panssaroimattomat räjähtävät kerralla.
+func _raskas(peli: Node, vaunu: Dictionary, toinen: Dictionary) -> void:
+	var keho := (vaunu.n as Node3D).get_child(0) as MeshInstance3D
+	var ehja: Mesh = ((toinen.n as Node3D).get_child(0) as MeshInstance3D).mesh
+	var t0 := Time.get_ticks_usec()
+	peli.call("_osu_ajoneuvoon", vaunu, (vaunu.n as Node3D).global_position, 0.0, 12.15)
+	print("TESTI lommot %.1f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
+	_ok(not vaunu.rikki and int(vaunu.get("lommoja", 0)) >= 2, "raskaan täysosuma lommotti panssarin (%d)" % int(vaunu.get("lommoja", 0)))
+	_ok(keho.mesh != ehja and keho.get_aabb().size.distance_to(ehja.get_aabb().size) < 0.3, "lommo on vain osuman saaneessa vaunussa")
+	var juuri: Node3D = peli.call("_maalijuuri", 1)
+	for malli: String in G.AJONEUVO_MALLIT:
+		for rad: float in [9.0, 12.15]:
+			var aj: Dictionary = peli.call("_lisaa_ajoneuvo", juuri, Vector3(300, 0, 0), 0.4, malli)
+			var alussa := _kolmioita(aj.n)
+			t0 = Time.get_ticks_usec()
+			peli.call("_osu_ajoneuvoon", aj, (aj.n as Node3D).to_global(Vector3((aj.laatikko as AABB).end.x + 1.5, 0, 0.3)), 1.5, rad)
+			if rad > 9.0:
+				print("TESTI %s räjähdys %.1f ms" % [malli, (Time.get_ticks_usec() - t0) / 1000.0])
+				_ok(_kolmioita(aj.n) != alussa, "%s: osumakohta repesi" % malli)
+			_ok(aj.has("tuhottu") == (rad > 9.0), "%s, %s heitin: %s" % [malli, "raskas" if rad > 9.0 else "kevyt", "räjähti kerralla" if rad > 9.0 else "vaurioitui"])
+
+
 ## Hyökkäys: ajoneuvot etenevät tietä pitkin, jalkaväki kiertää puunrungot, osuma tuhoaa panssarin ja muut kiertävät hylyn.
 func _hyokkays(peli: Node) -> void:
 	peli.set("target_i", 1)
@@ -80,6 +111,7 @@ func _hyokkays(peli: Node) -> void:
 		if i == 400:
 			peli.call("_hit_props", (vaunut[0][0].n as Node3D).global_position, 9.0, 0)
 			_ok(not vaunut[0][0].rikki and int(vaunut[0][0].get("jalkia", 0)) > 0, "panssari kesti suoran osuman, jälki jäi")
+			_raskas(peli, vaunut[0][0], vaunut[1][0])
 		for v: Array in vaunut:
 			var p: Vector3 = (v[0].n as Node3D).global_position
 			var d := INF

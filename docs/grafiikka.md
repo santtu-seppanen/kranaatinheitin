@@ -227,8 +227,11 @@ kattohirret. Jokainen korsu on oma solmunsa, koska täysosuma vaihtaa sen raunio
 maalia kohden.
 
 **Suulieska** (`scripts/suuliekki.gd`). Kolme ristikkäistä tasoa putken suunnassa ja kohinasta laskettu liekin kuva, yksi yhteinen
-materiaali. Savu alkaa vasta lieskan hiipuessa, ettei se peitä sitä. Komppanian yleiskuvassa lieska on 11 m pitkä, koska
-oikeankokoinen ei erottuisi 130 m:n päästä.
+materiaali. Sen ympärillä on hiukkasina tulipatsas, kipinät, suihkuna lähtevä savu ja maasta pölähtävä rengas (`rajahdys.gd
+suupurkaus`). Komppanian yleiskuvassa purkaus on moninkertainen, koska oikeankokoinen ei erottuisi 130 m:n päästä.
+
+**Kiinnityspiste.** Raskaan suuntain on korkeammalla, joten laatta on 1,5 m:n korkeudessa (kevyellä 1 m). Muuten kollimaattori
+peittäisi laatan pallot, kun putki on pystyssä.
 
 ## Räjähdys ja viholliset
 
@@ -285,9 +288,11 @@ osansa yhdeksi verkoksi, joten auto on yksi piirtokutsu. Vaurio (`_osu_ajoneuvoo
 lähellä korin laatikkoa (ei keskipistettä, joten myös kuorma-auton pää kelpaa): reiät osuvat verkon pintaan osuman
 puolelle, paloja ja joskus pyörä irtoaa, ja läheltä keulaan osunut hajottaa moottorin: auto pysähtyy ja alkaa
 savuta (`_hajota_moottori`). Perään osunut sytyttää perän, mutta auto jatkaa matkaansa. Seuraava osuma pysähtyneeseen autoon
-tai palavaan perään tuhoaa sen (`_tuhoa_ajoneuvo`) kuten Normipäivän lennokin: kaksoisräjähdys, nokeentunut
-kori, lentäviä paloja, vieriviä pyöriä ja 90 s palava hylky. Tuho on vain näkyvä eikä kaada hahmoja.
-Panssari saa vain kipinät ja suorasta osumasta jäljen. Siviiliautojen kyljissä olleet mainoskyltit on poistettu tuodusta tiedostosta.
+tai palavaan perään tuhoaa sen (`_tuhoa_ajoneuvo`) kuten Normipäivän lennokin: kaksoisräjähdys, osumakohdasta
+ulospäin repeytynyt ja sen ympäriltä nokeentunut kori (`pelti.gd repeama`, `shaders/noki.gdshader`; muu maali jää näkyviin), lentäviä paloja, vieriviä pyöriä ja 90 s palava hylky. Tuho on vain näkyvä eikä kaada hahmoja.
+Raskaan kranaatti räjäyttää ne kerralla.
+Panssari saa kipinöitä, naarmuja ja lommoja: lommo painetaan vaunun omaan verkkokopioon (`pelti.gd lommo`), jonka kolmiot jaetaan vain
+osuman kohdalta, ja väri vaihtuu reunasta metalliksi ja pohjasta noeksi. Täysosuman viisi lommoa lasketaan noin 15 ms:ssa (M4 Pro). Siviiliautojen kyljissä olleet mainoskyltit on poistettu tuodusta tiedostosta.
 
 **Maaston yksityiskohdat** (`_build_yksityiskohdat`): heinätuppaat, kanerva, pensaat, kivet, kannot, kaatuneet
 rungot, vanhat kranaattikuopat ja hiekkasäkkipoterot. Jokainen laji on yksi yhdistetty verkko ja yksi MultiMesh

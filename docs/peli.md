@@ -97,18 +97,30 @@
 ## Tulimuodot
 
 Koordinaattimenetelmässä jokaisen tulitehtävän alussa arvotaan tulimuoto.
-Suuntaajalla ja laskijalla se on **normaali** (haarukointi ja tehoammunta), **isku** tai **este**, ja vänrikki ilmoittaa
-iskun ja esteen tehtävän alussa. Heittimenjohtajalla kolme tehtävää saavat kukin eri muodon, ja joukkueenjohtaja
+Suuntaajalla ja laskijalla se on **normaali** (haarukointi ja tehoammunta), **isku**, **peite**, **ryöppy** tai kevyellä **este**, ja
+vänrikki ilmoittaa muun kuin normaalin tehtävän alussa. Heittimenjohtajalla kolme tehtävää saavat kukin eri muodon, ja joukkueenjohtaja
 ilmoittaa komento-osan:
 
 | Tulimuoto | Komento-osa | Milloin TULTA |
 |---|---|---|
 | normaali, este | AMPUKAA | heti, kun kranaatti on suulla |
 | isku | AMPUKAA | heti, kun kranaatti on suulla; viimeinen yhteislaukauksena harjoituksen johtajan "TULTA"-komennosta |
+| peite | AMPUKAA | kuten isku |
+| ryöppy | AMPUKAA | heti, kun kranaatti on suulla; ei yhteislaukausta lopuksi |
 | tuloaika | TULO ja kellonaika, AMPUKAA ("TULO 12.04.35, KOLME KERTAA AMPUKAA") | tuloaika − laskijan ilmoittama lentoaika (kello tilanneruudussa) |
 | yhteislaukaus | LATAA | ensimmäinen laukaus joukkueenjohtajan "TULTA"-komennosta, loput heti, kun ehdit komentaa |
 
 Suorasuuntauksessa on vain normaali.
+
+Osuman jälkeen **peitteessä** ammutaan sama määrä kuin iskussa (4 kranaattia putkea kohti), mutta laukaukset jakautuvat tasaisesti 75 m
+leveälle ja 28 m syvälle alalle, jolla vihollinen makaa hajallaan. **Ryöppy** on 3 nopeaa kranaattia putkea kohti suojautumatonta
+vihollista vastaan: hahmot seisovat hautojen ulkopuolella ja juoksevat hautoihin ensimmäisestä räjähdyksestä.
+
+Muodot ovat samat kevyellä ja raskaalla. Lähde on Pasi Kesselin *Tykistö taistelee tulellaan*
+([Doria](https://www.doria.fi/handle/10024/144136)), joka kertoo ohjesääntöjen historiasta: tuli-isku on 100 × 100 m ja 60 s, tulipeite
+100 × 300 m samalla laukausmäärällä ja enintään 2 min, tulieste 300 × 300 m kaksinkertaisella määrällä. Tykistön ja heittimistön
+tulimuodot ovat samat, vain laukausmäärä vaihtelee. Tuliryöppy hyväksyttiin 1990-luvulla tulilajiksi suojautumatonta vihollista vastaan.
+Nykyisiä laukausmääriä ei löytynyt julkisista lähteistä, joten pelin määrät ja peitteen ala (neljäsosa mitoista) ovat pelin omia.
 
 Tuloajan muoto ("TULO 13:15 4 KE AM": ensimmäiset iskemät maalissa tasan silloin) on harrastajalähteestä
 ([Tulenjohdon perusteita tarkka-ampujalle](http://oppejatarkka-ammunnasta.blogspot.com/2016/04/tulenjohdon-perusteita-tarkka-ampujalle.html)),
@@ -233,14 +245,15 @@ heittimellä (120 KRH 92:n mukaan), jonka kuorma-auto vetää asemaan. Säännö
   Kuka ampuu, riippuu menetelmästä (ks. Heitinjoukkue ja komppania).
 - **Maalit ovat kaukana ja linnoitettuja** (`scripts/linnoitus.gd`): tukikohta 2 100 m:n, etuvartio 1 500 m:n ja komentopaikka 2 700 m:n
   päässä. Juoksuhautojen lisäksi niissä on 2–4 hirsikorsua maakumpujen alla, säkkirintasuoja ja kaksi piikkilankaestettä. Korsu
-  sortuu vain täysosumasta; sortuneet näkyvät sarjan tilastossa ja tulosruudussa, mutta eivät vaikuta pisteisiin.
+  sortuu vain täysosumasta; sortuneet näkyvät sarjan tilastossa ja tulosruudussa, mutta eivät
+  vaikuta pisteisiin.
 - Estettä ei ammuta: tulimuodot ovat muut (ks. Tulimuodot).
 - Suorasuuntaus alkaa maalin panoksella (2 tai 3), ja korotaulukossa ovat panokset 2–4 ja etäisyydet 1 000–3 000 m. Maamerkki on maalin
   suunnassa 620 m:n päässä, ja kiikari suurentaa kaksi kertaa enemmän kuin kevyellä.
 - Tuliasemataso on 3,2 kertaa laajempi (noin 3 km). Neulaa asetettaessa siitä näkyy neulan mukana siirtyvä osa, jotta 10 m:n ruudut
   erottuvat (Shift 100 m), ja mittarilla koko taso 100 ja 500 m:n viivoin.
 - Kantamat panoksittain ovat 750, 840, 1 700, 2 900, 4 900 ja 7 300 m (koro 750). Lento kestää noin 25–40 s.
-- Lataaja nostaa kranaatin seisaaltaan suulle ja pudottaa sen heti putkeen. Kranaatti ei lähde itsestään: **johtaja laukaisee
+- Lataaja ottaa kranaatin rintaansa vasten, punnertaa sen siitä suulle ja pudottaa heti putkeen. Kranaatti ei lähde itsestään: **johtaja laukaisee
   vetämällä laukaisunarusta** TULTA-merkillä. HUOMIO-merkin voi antaa, kun kranaatti on kolahtanut putken pohjalle.
 - Hahmomaalit kaatuvat 12 m:n säteellä iskemästä (kevyellä 8 m). Räjähdys on isompi, katkaisee puita laajemmalta ja kuuluu
   matalampana.
@@ -316,8 +329,8 @@ ryhmät 1 ja 3 tekevät. Kunkin ryhmän laukaus lähtee satunnaisella viiveellä
 **Raskaalla** koordinaattimenetelmässä ampuu koko komppania: jokainen yhdeksästä heittimestä ampuu jokaisen tulikomennon.
 1. joukkue (heittimet 1–3) ampuu laskijan arvoilla. 2. ja 3. joukkueella on omat sivunsa ja koronsa, jotka peli laskee niiden asemista
 ja siirtää hieman sivuun maalista (20 m taakse ja eteen, 12 m sivulle), jotta tuli leviää. Iskemien keskipiste pysyy käsketyssä
-pisteessä, joten TJ:n korjaukset toimivat samoin kuin joukkueella. Tilanneruutu näyttää joukkueiden arvot komennon jälkeen. Oman
-laukauksen hetkellä siirrytään yleiskuvaan, jossa muut ampuvat oman jälkeen: suista purkautuu tulenlieska ja kranaatit nousevat vanoineen.
+pisteessä, joten TJ:n korjaukset toimivat samoin kuin joukkueella. Tilanneruutu näyttää joukkueiden arvot komennon jälkeen. Oma
+laukaus nähdään läheltä, ja 0,8 s:n päästä siirrytään yleiskuvaan, jossa muut ampuvat: suista purkautuu tulenlieska ja kranaatit nousevat vanoineen.
 Lentoratanäkymään siirrytään vasta, kun viimeinenkin on lähtenyt. Iskemät on numeroitu heittimen numerolla.
 
 ### Este
@@ -350,8 +363,9 @@ aikana. Vaikealla syöksyt ovat pidempiä. Sääsanomaa ei ole. Luvut ovat pelin
 Iskussa ja esteessä jalkaväen mukana on kaksi panssarivaunua ja kuorma-auto (`scripts/vaunut.gd`). Iskussa ne ovat
 ryhmittyneinä maalialueella, esteessä panssarit ajavat hyökkäystietä ja jalkaväki etenee metsässä sen kummallakin puolella: toinen vaunu hieman
 edellä, toinen rinnalla sivustaa suojaamassa ja kuorma-auto perässä. Tielle jääneet hylyt kierretään. Lähiosuma
-pysäyttää kuorma-auton (moottori) tai sytyttää sen perän (auto jatkaa), ja toinen räjäyttää sen, mutta kevyt heitin ei tee panssarille juuri mitään: sirpaleet kilisevät kyljestä ja suora
-osuma jättää jäljen. Ajoneuvot eivät vaikuta pisteisiin eivätkä siihen, milloin hyökkäys on torjuttu.
+pysäyttää kuorma-auton (moottori) tai sytyttää sen perän (auto jatkaa), ja toinen räjäyttää sen, mutta panssari jatkaa matkaansa: sirpaleet kilisevät kyljestä ja
+jättävät naarmuja, ja läheltä osunut kranaatti painaa lommon. Raskaan kranaatti räjäyttää kaikki panssaroimattomat ajoneuvot
+kerralla, kun se osuu enintään 4,5 m:n päähän korista, ja lommottaa panssarin selvästi syvemmin. Ajoneuvot eivät vaikuta pisteisiin eivätkä siihen, milloin hyökkäys on torjuttu.
 
 ### Kranaatin lento
 

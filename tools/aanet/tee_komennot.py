@@ -72,7 +72,7 @@ KEHYS = {"Tulta!": "Huomio, tulta!", "Toinen,": "Seuraava panos, toinen.", "Jatk
 
 PANOKSET = ["Nollas", "Ensimmäinen", "Toinen", "Kolmas", "Neljäs", "Viides"]
 KERRAT = ["Kerran", "Kaksi kertaa", "Kolme kertaa", "Neljä kertaa", "Viisi kertaa"]
-AMMUNTA = [k + v for k in KERRAT for v in [" ampukaa!", " lataa!"]] + ["Isku, ampukaa!", "Este, ampukaa!"]
+AMMUNTA = [k + v for k in KERRAT for v in [" ampukaa!", " lataa!"]] + ["Isku, ampukaa!", "Este, ampukaa!", "Peite, ampukaa!", "Ryöppy, ampukaa!"]
 
 
 
