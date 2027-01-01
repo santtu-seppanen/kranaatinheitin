@@ -191,6 +191,11 @@ func savu(nro: int) -> void:
 		peli._shake = maxf(peli._shake, 0.6)
 
 
+## Oman heittimen savu yleiskuvaan siirryttäessä: laukaus nähtiin lähikuvassa, joten savu on jo ika sekuntia vanha.
+func oma_savu(ika: float) -> void:
+	peli.Rajahdys.suupurkaus(peli._stage, suu(2), peli._tube_dir().normalized(), PURKAUS_KUVASSA, suu(2).y, peli._savutuuli, true, ika)
+
+
 func suu(nro: int) -> Vector3:
 	return asema(nro) + peli._muzzle()
 

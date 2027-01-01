@@ -250,8 +250,9 @@ heittimellä (120 KRH 92:n mukaan), jonka kuorma-auto vetää asemaan. Säännö
 - Estettä ei ammuta: tulimuodot ovat muut (ks. Tulimuodot).
 - Suorasuuntaus alkaa maalin panoksella (2 tai 3), ja korotaulukossa ovat panokset 2–4 ja etäisyydet 1 000–3 000 m. Maamerkki on maalin
   suunnassa 620 m:n päässä, ja kiikari suurentaa kaksi kertaa enemmän kuin kevyellä.
-- Tuliasemataso on 3,2 kertaa laajempi (noin 3 km). Neulaa asetettaessa siitä näkyy neulan mukana siirtyvä osa, jotta 10 m:n ruudut
-  erottuvat (Shift 100 m), ja mittarilla koko taso 100 ja 500 m:n viivoin.
+- Tuliasemataso on millimetripaperilla mittakaavassa **1:20 000**: 1 mm = 20 m, 5 mm = 100 m ja 1 cm = 200 m (arkki noin
+  26 × 20 cm, 3,2 kertaa kevyen tasoa laajempi maastossa). Neulaa asetettaessa tasosta näkyy neulan mukana siirtyvä osa, jossa
+  neula siirtyy 10 m eli puoli milliä (Shift 100 m), ja mittarilla koko arkki, jossa ruutuluvut ovat kilometriviivoilla.
 - Kantamat panoksittain ovat 750, 840, 1 700, 2 900, 4 900 ja 7 300 m (koro 750). Lento kestää noin 25–40 s.
 - Lataaja ottaa kranaatin rintaansa vasten, punnertaa sen siitä suulle ja pudottaa heti putkeen. Kranaatti ei lähde itsestään: **johtaja laukaisee
   vetämällä laukaisunarusta** TULTA-merkillä. HUOMIO-merkin voi antaa, kun kranaatti on kolahtanut putken pohjalle.
@@ -380,7 +381,7 @@ suoritukseen silloin, kun kranaatit ovat ilmassa.
 ### Laskija
 
 Laskija merkitsee tasolle tulenjohdon paikan ja maalin koordinaatit MGRS-ruutukoordinaatteina (vyöhyke, 100 km:n
-ruutu ja itä/pohjoinen 10 m:n tarkkuudella, esim. "35W NM 3501 1975"); kartan ruutuviivat ovat 100 m:n välein ja
+ruutu ja itä/pohjoinen 10 m:n tarkkuudella, esim. "35W NM 3501 1975"); kartan ruutuviivat ovat 100 m:n (raskaalla 200 m:n) välein ja
 numeroitu MGRS:n päänumeroin. Koordinaatti on
 10 m:n ruudun lounaiskulma (ylimääräiset numerot katkaistaan), ja TJ:n ilmoittamat sekä tasolle asetettavat pisteet ovat
 tällä ruudulla. Taso on
@@ -405,7 +406,7 @@ Panoksia on 0–5;
 suurin kantama (koro 750) 750, 840, 1 500, 2 200, 4 000 ja 5 800 m (kukin panos kattaa 38–100 % omastaan) (81 KRH 71:n kantama on noin 100–5 800 m;
 panostaulukkoa ei ole julkisesti, luvut ovat pelin omia).
 
-Taso on millimetripaperia (viivat 10, 50 ja 100 m:n välein), johon on piirretty vain perussuunnat ja ampumasektorit: ei karttamerkintöjä
+Taso on millimetripaperia (viivat 10, 50 ja 100 m:n välein, raskaalla 20, 100 ja 200 m:n), johon on piirretty vain perussuunnat ja ampumasektorit: ei karttamerkintöjä
 eikä värejä. Tason vieressä olevassa tietolaatikossa ovat heitin ja sen koordinaatit (Hoikankangas), perussuunnat, TJ:n paikka
 ja tähystyssuunta, maalin koordinaatit sekä kranaattien määrä (FM 23-91, 4-3).
 

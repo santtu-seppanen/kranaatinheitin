@@ -228,7 +228,8 @@ maalia kohden.
 
 **Suulieska** (`scripts/suuliekki.gd`). Kolme ristikkäistä tasoa putken suunnassa ja kohinasta laskettu liekin kuva, yksi yhteinen
 materiaali. Sen ympärillä on hiukkasina tulipatsas, kipinät, suihkuna lähtevä savu ja maasta pölähtävä rengas (`rajahdys.gd
-suupurkaus`). Komppanian yleiskuvassa purkaus on moninkertainen, koska oikeankokoinen ei erottuisi 130 m:n päästä.
+suupurkaus`). Komppanian yleiskuvassa purkaus on moninkertainen, koska oikeankokoinen ei erottuisi 130 m:n päästä, ja savu on
+tiiviimpi, yhtenäinen patsas. Oman heittimen savu vaihtuu samankokoiseksi, kun lähikuvasta siirrytään yleiskuvaan.
 
 **Kiinnityspiste.** Raskaan suuntain on korkeammalla, joten laatta on 1,5 m:n korkeudessa (kevyellä 1 m). Muuten kollimaattori
 peittäisi laatan pallot, kun putki on pystyssä.

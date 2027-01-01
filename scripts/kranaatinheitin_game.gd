@@ -129,6 +129,7 @@ static var METSAN_REUNA := 950.0
 static var KAUKOMETSA_ALKU := 920.0
 static var SUMU := 0.00045
 static var TASO_ALUE := TASO_LAHI  # tason alue (m heittimestä): kummankin perussuunnan sektori, TJ ja mittarin pohja
+static var TASO_MM := 10.0  # millimetripaperin yksi millimetri maastossa (m): kevyellä 1:10 000, raskaalla 1:20 000
 static var SEKTORI_SADE := 940.0  # tasolle piirretyn ampumasektorin ja perussuunnan pituus (m)
 static var SAA_ALUE_MATKA := 600.0  # sääkorjaus lasketaan koko maalialueelle tällä matkalla ja alueen panoksella
 static var SAA_ALUE_PANOS := 1
@@ -145,6 +146,7 @@ static func _maailman_mitat(iso: bool) -> void:
 	KAUKOMETSA_ALKU = METSAN_REUNA - 30.0
 	SUMU = 0.00009 if iso else 0.00045
 	TASO_ALUE = Rect2(TASO_LAHI.position * Raskas.TASO, TASO_LAHI.size * Raskas.TASO) if iso else TASO_LAHI
+	TASO_MM = Raskas.MITTAKAAVA / 1000.0 if iso else 10.0
 	SEKTORI_SADE = 940.0 * (Raskas.TASO if iso else 1.0)
 	SAA_ALUE_MATKA = 2100.0 if iso else 600.0
 	SAA_ALUE_PANOS = 3 if iso else 1
@@ -6270,7 +6272,8 @@ func _shoot(viimeinen := true) -> void:
 			var id := _sarja_id
 			_after(OMA_LAHTO, func() -> void:
 				if phase == "ammunta" and id == _sarja_id and not _maalissa_nahty:
-					_set_cam("komppania"))
+					_set_cam("komppania")
+					_komppania.oma_savu(OMA_LAHTO))
 		else:
 			_after(0.45, func() -> void:
 				if phase == "ammunta" and not _maalissa_nahty and not _flying.is_empty():
@@ -9209,29 +9212,32 @@ func _draw_neula(p: Vector2, k: float, painettu: bool, vari: Color) -> void:
 const TASO_LAHI := Rect2(-800, -320, 1600, 1280)  # kevyen heittimen taso (m heittimestä); raskaalla Raskas.TASO-kertainen
 
 
-## Millimetripaperi: viivat 10, 50 ja 100 m:n välein MGRS-koordinaatiston mukaan, sadan metrin viivoilla ruutuluvut
-## MGRS:n päänumeroin (3 numeroa). Ei karttamerkintöjä: vain perussuunnat ja laskijan omat merkinnät.
+## Millimetripaperi MGRS-koordinaatiston mukaan: viivat 1, 5 ja 10 mm:n välein (TASO_MM = metriä millimetrillä). Kevyellä
+## 10, 50 ja 100 m, raskaalla (1:20 000) 20, 100 ja 200 m. Senttiviivoilla ruutuluvut MGRS:n päänumeroin (3 numeroa); koko
+## raskaan tasossa luvut ovat vain kilometriviivoilla, jotka ovat muita vahvempia. Ei karttamerkintöjä: vain perussuunnat ja
+## laskijan omat merkinnät.
 func _draw_ruudukko(ruutu: Callable, alue: Rect2, ppm: float, k: float) -> void:
 	var font := ThemeDB.fallback_font
-	var harva := 5 if 100.0 * ppm < 22.0 * k else 1  # raskaan koko taso: paksut viivat ja luvut 500 m:n, ohuet 100 m:n välein
+	var mm := int(TASO_MM)
+	var tihea := 10.0 * mm * ppm < 40.0 * k  # senttiruutu niin pieni, etteivät luvut mahdu joka viivalle
+	var milli := clampf(mm * ppm / 4.0, 0.0, 1.0)  # millimetriviivat vaalenevat, kun ne ovat ruudulla alle 4 px:n välein
 	for akseli in 2:
-		var alku: float = HEITIN_KOORD[akseli] + alue.position[akseli]
-		var v := ceilf(alku / 10.0) * 10.0
-		while v <= HEITIN_KOORD[akseli] + alue.end[akseli]:
-			var m := int(roundf(v))
-			var taso := 2 if m % (100 * harva) == 0 else 1 if m % (100 if harva > 1 else 50) == 0 else 0
+		var loppu: float = HEITIN_KOORD[akseli] + alue.end[akseli]
+		var m := ceili((HEITIN_KOORD[akseli] + alue.position[akseli]) / mm) * mm
+		while m <= loppu:
 			var a := alue.position
 			var b := alue.end
-			a[akseli] = v - HEITIN_KOORD[akseli]
+			a[akseli] = m - HEITIN_KOORD[akseli]
 			b[akseli] = a[akseli]
 			var pa: Vector2 = ruutu.call(a)
 			var pb: Vector2 = ruutu.call(b)
-			if taso > 0 or 10.0 * ppm >= 4.0:  # millimetriviivat vain, kun ne erottuvat
-				_view.draw_line(pa, pb, Color(0.2, 0.2, 0.2, [0.09, 0.2, 0.45][taso]), 1.0)
-			if taso == 2:
+			var kilometri := tihea and m % 1000 == 0
+			var tummuus := 0.65 if kilometri else 0.45 if m % (10 * mm) == 0 else 0.2 if m % (5 * mm) == 0 else 0.09 * milli
+			_view.draw_line(pa, pb, Color(0.2, 0.2, 0.2, tummuus), 1.5 if kilometri else 1.0, tihea)
+			if kilometri or (not tihea and m % (10 * mm) == 0):
 				var paikka := pb + Vector2(3, 12 * k) if akseli == 0 else pa + Vector2(3, -3)
 				_view.draw_string(font, paikka, "%03d" % ((m / 100) % 1000), HORIZONTAL_ALIGNMENT_LEFT, -1, int(10 * k), Color(0.25, 0.25, 0.25))
-			v += 10.0
+			m += mm
 
 
 ## Tason tietolaatikko oikeassa alakulmassa (FM 23-91, 4-3 Data Sheet: yksikkö ja ase, peruskappaleen koordinaatit ja
@@ -9470,7 +9476,7 @@ func _draw_taso(s: Vector2, k: float, sisalto := false) -> void:
 	var musta := Color(0.15, 0.15, 0.15)
 	var t: Dictionary = TARGETS[target_i]
 	if not sisalto:  # otsikko paperille ja kartan sisältö leikkaavalle pinnalle
-		var otsikko := "TULIASEMATASO   Tulitehtävä %d/3" % (target_i + 1)
+		var otsikko := "TULIASEMATASO %s  Tulitehtävä %d/3" % ["1:20 000 " if kaukana else "", target_i + 1]
 		if _on_korjaus:
 			otsikko += "   TJ: %s   neliö %s" % [korjaus_teksti(), suunta_text(fposmod(_ympyra, 6000.0))]
 		_view.draw_string(font, paperi.position + Vector2(20 * k, 36 * k), otsikko, HORIZONTAL_ALIGNMENT_LEFT, -1,

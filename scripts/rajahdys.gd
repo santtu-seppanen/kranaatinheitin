@@ -33,8 +33,10 @@ static func rajayta(isa: Node3D, paikka: Vector3, koko := 1.0, maara := 1.0, tuu
 
 
 ## Heittimen suupurkaus kohdasta paikka suuntaan d: tulipatsas, kipinät, suihkuna lähtevä ja laajeneva savu sekä maasta pölähtävä
-## rengas. korkeus = suun korkeus maasta. valo = oma välähdys, joka valaisee ympäristön (yleiskuvan heittimet).
-static func suupurkaus(isa: Node3D, paikka: Vector3, d: Vector3, koko: float, korkeus: float, tuuli := Vector3.ZERO, valo := false) -> void:
+## rengas. korkeus = suun korkeus maasta. yleiskuva = kaukaa katsottuna: savu on tiiviimpi, yhtenäinen patsas, ja välähdys valaisee
+## ympäristön. ika = laukauksesta jo kulunut aika (s): vain sen ikäinen savu ja pöly, ei enää tulta.
+static func suupurkaus(isa: Node3D, paikka: Vector3, d: Vector3, koko: float, korkeus: float, tuuli := Vector3.ZERO, yleiskuva := false,
+		ika := 0.0) -> void:
 	var r := _uusi(isa, koko)
 	r.position = paikka
 	r._kesto = 5.0
@@ -47,12 +49,12 @@ static func suupurkaus(isa: Node3D, paikka: Vector3, d: Vector3, koko: float, ko
 	polya.damping_min = 2.0 * koko
 	polya.damping_max = 4.0 * koko
 	polya.scale_amount_curve = _kasvu(0.5, 1.2, 2.0)
-	var savu: CPUParticles3D = r._hiukkaset(48, 3.4, 0.62, 2.0, 11.0, Color(0.95, 0.92, 0.88), _g([[0.0, Color(0.9, 0.45, 0.15, 0.0)],
+	var savu: CPUParticles3D = r._hiukkaset(80 if yleiskuva else 48, 3.4, 1.05 if yleiskuva else 0.62, 0.3 if yleiskuva else 2.0, 9.0 if yleiskuva else 11.0, Color(0.95, 0.92, 0.88), _g([[0.0, Color(0.9, 0.45, 0.15, 0.0)],
 		[0.05, Color(0.8, 0.5, 0.3, 0.75)], [0.16, Color(0.5, 0.48, 0.46, 0.8)], [0.5, Color(0.62, 0.61, 0.6, 0.45)], [1.0, Color(0.7, 0.7, 0.7, 0.0)]]), 1, 0.35, 15.0)
 	savu.damping_min = 4.5 * koko
 	savu.damping_max = 7.0 * koko
 	savu.gravity += tuuli * 0.4
-	savu.scale_amount_curve = _kasvu(0.5, 1.5, 3.0)
+	savu.scale_amount_curve = _kasvu(0.5, 1.1, 2.0) if yleiskuva else _kasvu(0.5, 1.5, 3.0)
 	var tuli: CPUParticles3D = r._hiukkaset(40, 0.3, 0.5, 2.0, 11.0, Color(2.6, 1.9, 1.3), _g([[0.0, Color(1, 0.95, 0.7, 1)],
 		[0.35, Color(1, 0.55, 0.12, 1)], [1.0, Color(0.45, 0.1, 0.02, 0)]]), 0, 0.0, 12.0)
 	tuli.scale_amount_curve = _kasvu(0.5, 1.2, 0.9)
@@ -61,9 +63,12 @@ static func suupurkaus(isa: Node3D, paikka: Vector3, d: Vector3, koko: float, ko
 	for p: CPUParticles3D in [savu, tuli, kipinat]:
 		p.direction = d
 		p.emission_sphere_radius = 0.1 * koko
-	for p: CPUParticles3D in [polya, savu, tuli, kipinat]:
+	for p: CPUParticles3D in [polya, savu]:
+		p.preprocess = ika
 		p.emitting = true
-	if valo:
+	for p: CPUParticles3D in [tuli, kipinat]:
+		p.emitting = ika == 0.0
+	if yleiskuva and ika == 0.0:
 		var l := OmniLight3D.new()
 		l.light_color = Color(1.0, 0.62, 0.25)
 		l.omni_range = 9.0 * koko

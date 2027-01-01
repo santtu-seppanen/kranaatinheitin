@@ -44,6 +44,7 @@ const MAALIT := [
 const MAAILMAN_REUNA := 3050.0
 const RINNE := 95.0  # rinteen korkeus maailman reunalla (m)
 const TASO := 3.2  # tuliasemataso on näin monta kertaa kevyen tasoa laajempi
+const MITTAKAAVA := 20000.0  # tuliasemataso millimetripaperilla: 1 mm = 20 m, arkki noin 26 x 20 cm
 const MAAMERKKI_MATKA := 620.0  # suorasuuntauksen maamerkki on maalin suunnassa etumaastossa (m)
 const TAULUKON_MATKAT := [1000, 1250, 1500, 1750, 2000, 2250, 2500, 2750, 3000]
 const TAULUKON_PANOKSET := [2, 3, 4]
