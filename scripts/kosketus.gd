@@ -79,7 +79,8 @@ func _asettele() -> void:
 	_napit.clear()
 	if _pystyssa:
 		return
-	_napit.append(["esc", Rect2(18 * k, 142 * k, 64 * k, 64 * k)])  # tilanneruudun alla
+	var y := maxf(142.0, float(game.get("_status_ala")) + 6.0) if game != null else 142.0  # tilanneruudun alle
+	_napit.append(["esc", Rect2(18 * k, y * k, 64 * k, 64 * k)])
 	var e := Vector2(s.x - 100 * k, s.y - 100 * k)
 	_napit.append(["interact", Rect2(e - Vector2(75, 75) * k, Vector2(150, 150) * k)])
 	if tauko or phase in ["taso", "menetelma", "rooli"] or komento or ruuvit:
@@ -93,7 +94,6 @@ func _asettele() -> void:
 		var p := e + Vector2.from_angle(deg_to_rad(kulma)) * 160 * k
 		return Rect2(p - Vector2(40, 40) * k, Vector2(80, 80) * k)
 	var lomake: bool = game != null and game.call("kirja_auki")
-	var y := maxf(142.0, float(game.get("_status_ala")) + 6.0) if game != null else 142.0  # tilanneruudun alle
 	if game != null and game.call("kirjanappi_kaytossa"):
 		_napit.append(["poytakirja", Rect2(96 * k, y * k, 64 * k, 64 * k)])  # tauon vieressä
 	if game != null and game.call("voi_palata"):
