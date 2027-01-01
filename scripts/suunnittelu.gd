@@ -85,7 +85,7 @@ func syote(delta: float) -> void:
 		vahvista()
 
 
-## Hiiri ja kosketus: joukkueen merkin painallus valitsee sen, muu painallus tai veto kartalla siirtää valittua.
+## Hiiri ja kosketus: toisen joukkueen merkin painallus valitsee sen, muu painallus tai veto kartalla siirtää valittua.
 func hiiri(ev: InputEvent) -> void:
 	var paikka := Vector2.ZERO
 	var nappi := ev as InputEventMouseButton
@@ -98,11 +98,13 @@ func hiiri(ev: InputEvent) -> void:
 				return
 		paikka = nappi.position
 		_veto = true
-		for j: int in [2, 3]:
-			if ruudulle(paikat[j]).distance_to(paikka) < 22.0 * peli._size().y / 720.0:
-				valittu = j
-				virhe = ""
-				return
+		# Toisen joukkueen merkki valitsee sen. Osuma-alue ei ulotu VALI_MIN:iä kauemmas, joten pienelläkään kartalla se
+		# ei estä sijoittamasta valittua joukkuetta sallittuun paikkaan viereen.
+		var muu := 5 - valittu
+		if ruudulle(paikat[muu]).distance_to(paikka) < minf(20.0 * peli._size().y / 720.0, VALI_MIN * _ppm):
+			valittu = muu
+			virhe = ""
+			return
 	elif ev is InputEventMouseMotion and _veto and ((ev as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
 		paikka = (ev as InputEventMouseMotion).position
 	else:
