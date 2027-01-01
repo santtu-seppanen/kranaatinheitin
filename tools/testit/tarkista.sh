@@ -50,6 +50,7 @@ else  # pisimmät ensin, jottei pitkä ajo jää yksin loppuun
 --lapipeli=johtaja --vaikea
 --lapipeli=johtaja --raskas
 --lapipeli=johtaja --raskas --kauas
+--lapipeli=johtaja --hj --koord --raskas
 --lapipeli=laskija --raskas --iskut
 --lapipeli=suuntaaja --raskas --koord
 --lapipeli=apusuuntaaja --raskas

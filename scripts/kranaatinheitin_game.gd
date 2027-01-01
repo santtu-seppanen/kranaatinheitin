@@ -28,6 +28,7 @@ const Rajahdys := preload("res://scripts/rajahdys.gd")
 const Asemaanajo := preload("res://scripts/asemaanajo.gd")
 const AsemaanajoRaskas := preload("res://scripts/asemaanajo_raskas.gd")
 const Raskas := preload("res://scripts/raskas.gd")
+const Laukaisunaru := preload("res://scripts/laukaisunaru.gd")
 const Liivi := preload("res://scripts/liivi.gd")
 const Suuntain := preload("res://scripts/suuntain.gd")
 const Maastopuku := preload("res://scripts/maastopuku.gd")
@@ -2837,6 +2838,11 @@ const PANOSTAJA_IRTI := 1.15
 const SUULLA := 1.85  # kranaatti putken suun yläpuolella
 const SUUSSA := 2.25  # pyrstö suun sisällä
 const PAASTO := 2.8
+## Raskas ladataan pudottamalla kranaatti heti putkeen, ja laukaus lähtee vasta, kun johtaja vetää laukaisunarusta. Laukauksen
+## hetki latauksen alusta on sama kuin kevyellä (PAASTO + VALUU), joten sarjojen tahti ei muutu.
+const PUDOTUS := 2.3
+const POHJASSA := PUDOTUS + VALUU
+const NARUN_VETO := 0.2  # TULTA-merkistä laukaukseen (s)
 const LUOVUTUS := Vector3(0.68, 0.9, 0.4)  # kranaatin rungon keskikohta luovutuksessa: panostajan ja lataajan välissä
 const SUUN_YLLA := 0.13  # kranaatti tuodaan suulle näin paljon ylempää: pyrstö mahtuu reunan yli
 const PANOSTAJA_OJENTAA := 0.15  # panostajan suunta luovutuksessa (rotation.y, kohti lataajaa); laatikolla _paikat.ammusmies
@@ -2863,6 +2869,11 @@ var _ojennus_t := INF
 var _ojennus_alku := Transform3D()  # kranaatin paikka laatikolla
 var _ote_irti := false  # kranaatti päästetty valumaan
 var _laukaus_t := INF  # s edellisestä laukauksesta
+var _putkessa := false  # raskas: kranaatti on putken pohjalla ja odottaa laukaisua
+var _veto_t := INF  # s siitä, kun johtaja alkoi vetää laukaisunarusta
+var _naru: Node3D
+var _narun_ote := 0.0  # 1 = naru on johtajan kädessä, 0 = maassa (kiikari tarvitsee kummankin käden)
+var _narun_kireys := 0.0
 var _suoja := 0.0  # 1 = miehistö on kumartunut suun alapuolelle
 var _lataajan_kumarrus := 0.0
 var _hartiat := 0.0  # raskaan lataajan hartioiden nosto (rad)
@@ -2919,7 +2930,7 @@ func _luovutuskohta() -> Transform3D:
 
 func _ojenna_kranaatti(delta: float) -> void:
 	_ojennus_t += delta
-	if _odottaa_lupaa():  # suulla, kunnes TULTA
+	if _odottaa_lupaa() and not raskas:  # suulla, kunnes TULTA
 		_ojennus_t = minf(_ojennus_t, SUUSSA + 0.05)
 	var ilmassa := _held != null and is_instance_valid(_held) and not _ote_irti
 	if ilmassa:
@@ -3071,26 +3082,31 @@ func _jalan_kohta(i: int, u: float) -> Vector3:
 func _lataaja_toimii(delta: float, kranaatti: Transform3D, ilmassa: bool) -> void:
 	var ch: Node3D = _people.lataaja
 	var jalka := _jalkaote > 0.0 and not ilmassa
+	var suoja := _lataaja_suojassa()
 	if raskas:
-		_lataaja_asentoon("kyykky" if jalka and _jalat_siirtyy else "polvi" if suojassa() else "seisoo", delta)
+		_lataaja_asentoon("kyykky" if jalka and _jalat_siirtyy else "polvi" if suoja else "seisoo", delta)
 	else:
 		_lataaja_asentoon("kyykky" if jalka and _jalat_siirtyy else "polvi", delta)
 	var paikka := _paikka("lataaja")
 	var suunta: float = _paikat.lataaja[1] + _jalkojen_kulma()
 	var kumarrus := 0.0
-	var heittimella := suojassa() or (ilmassa and _ojennus_t > PANOSTAJA_IRTI)
+	# Raskaalla hän seisoo vielä hetken kädet auki, kun kranaatti lähtee valumaan, ja painuu vasta sitten alas.
+	var paasti := raskas and _ote_irti and _held != null and not suoja
+	if paasti:
+		kranaatti = _suulla(0.0)
+	var heittimella := suoja or paasti or (ilmassa and _ojennus_t > PANOSTAJA_IRTI)
 	if heittimella:
 		var suu := _suulla(0.0) * Vector3(0, 0.27 * _kr, 0)
 		var p := _heitin.to_local(suu)
-		paikka = _heitin.to_global(Vector3(LATAAJA_LAUKAUKSESSA if suojassa() else LATAAJA_SUULLA, 0, maxf(p.z + 0.12, LATAAJA_EDESSA)))
+		paikka = _heitin.to_global(Vector3(LATAAJA_LAUKAUKSESSA if suoja else LATAAJA_SUULLA, 0, maxf(p.z + 0.12, LATAAJA_EDESSA)))
 		if raskas:
-			paikka = _heitin.to_global(Vector3(RASKAS_LATAAJA.laukaus if suojassa() else RASKAS_LATAAJA.suulla, 0, maxf(p.z + 0.05, RASKAS_LATAAJA.edessa)))
-		var kohti := _heitin.to_global(_heitin.get_meta("poikkiputki")) if suojassa() else kranaatti * Vector3(0, 0.27 * _kr, 0)  # kranaatti pysyy hänen edessään koko käännöksen
+			paikka = _heitin.to_global(Vector3(RASKAS_LATAAJA.laukaus if suoja else RASKAS_LATAAJA.suulla, 0, maxf(p.z + 0.05, RASKAS_LATAAJA.edessa)))
+		var kohti := _heitin.to_global(_heitin.get_meta("poikkiputki")) if suoja else kranaatti * Vector3(0, 0.27 * _kr, 0)  # kranaatti pysyy hänen edessään koko käännöksen
 		suunta = atan2(ch.position.x - kohti.x, ch.position.z - kohti.z)
-		kumarrus = lerpf(SUOJA_KUMARRUS.lataaja, LATAAJA_KUMARRUS_YLHAALLA, clampf(inverse_lerp(0.92, 1.1, _muzzle().y), 0.0, 1.0)) if suojassa() \
+		kumarrus = lerpf(SUOJA_KUMARRUS.lataaja, LATAAJA_KUMARRUS_YLHAALLA, clampf(inverse_lerp(0.92, 1.1, _muzzle().y), 0.0, 1.0)) if suoja \
 			else clampf((Vector2(paikka.x - suu.x, paikka.z - suu.z).length() - 0.5) * 2.0 - 0.45, -0.45, 0.3)  # selkä pystyssä, jotta pää ei ole käsivarsien tiellä
 		if raskas:
-			kumarrus = RASKAS_LATAAJA.kumarrus if suojassa() else 0.0
+			kumarrus = RASKAS_LATAAJA.kumarrus if suoja else 0.0
 	elif ilmassa:  # panostajaan päin ottamaan kranaatti
 		paikka = Vector3(_luovutus.x - 0.06, 0, _luovutus.z - (0.42 if raskas else 0.55))
 		suunta = atan2(paikka.x - _luovutus.x, paikka.z - _luovutus.z)
@@ -3105,7 +3121,7 @@ func _lataaja_toimii(delta: float, kranaatti: Transform3D, ilmassa: bool) -> voi
 	_lataajan_kumarrus = lerpf(_lataajan_kumarrus, kumarrus, 1.0 - exp(-11.0 * delta))
 	_kumarra(ch, _lataajan_kumarrus)
 	if raskas:  # suulle kurkottaessa hartiat nousevat
-		_hartiat = lerpf(_hartiat, 0.45 if heittimella and not suojassa() else 0.0, 1.0 - exp(-9.0 * delta))
+		_hartiat = lerpf(_hartiat, 0.45 if heittimella and not suoja else 0.0, 1.0 - exp(-9.0 * delta))
 		ch.set_override("clavicle_r", Vector3.BACK, _hartiat)
 		ch.set_override("clavicle_l", Vector3.BACK, -_hartiat)
 	ch.lapimenot = false
@@ -3116,7 +3132,7 @@ func _lataaja_toimii(delta: float, kranaatti: Transform3D, ilmassa: bool) -> voi
 ## Missä lataajan käsi lr on nyt. Tuella vasen on HUOMIO-komennosta, oikea vasta kranaatin päästöstä (TULTA).
 func _lataajan_ote(lr: String, ilmassa: bool, jalka: bool) -> String:
 	var ennen_huomiota := _tm.odotettu == "huomio" or _yhteis == 1
-	if suojassa() and not ilmassa or lr == "_l" and ilmassa and _ojennus_t > SUUSSA and not ennen_huomiota:
+	if _lataaja_suojassa() and not ilmassa or lr == "_l" and ilmassa and _ojennus_t > SUUSSA and not ennen_huomiota and not raskas:
 		return "tuki"
 	if ilmassa and _ojennus_t > LATAAJA_KURKOTTAA:
 		return "kranaatti"
@@ -3135,7 +3151,7 @@ func _lataajan_kasi(ch: Node3D, lr: String, ote: String, kranaatti: Transform3D,
 	_lataajan_kadet_t[lr] += delta
 	if ote != "polvi":  # kämmenet lepäävät tarkoituksella reidellä: korjaus nostaisi ne ilmaan
 		ch.lapimenot = true
-	var paino := smoothstep(0.0, 0.28 if suojassa() else 0.45, _lataajan_kadet_t[lr])
+	var paino := smoothstep(0.0, 0.28 if _lataaja_suojassa() else 0.45, _lataajan_kadet_t[lr])
 	var sd := 1.0 if lr == "_r" else -1.0
 	match ote:
 		"kranaatti":  # ennen luovutusta kädet odottavat siinä, mihin panostaja kranaatin ojentaa
@@ -3172,12 +3188,12 @@ func _lataaja_asentoon(a: String, delta: float) -> void:
 		_lataajan_asento = a
 		_lataajan_asento_t = 0.0
 		if a == "polvi":  # nopeasti alas ennen laukausta
-			ch.play("Fixing_Kneeling", 0.25, 1.0)
+			ch.play("Fixing_Kneeling", 0.4 if raskas else 0.25, 1.0)
 			ch.anim.seek(_kneel_t)
 		else:
 			ch.play("Idle" if a == "seisoo" else "Crouch_Idle", 0.2 if raskas else 0.35)
 	elif a == "polvi":  # vaihto etenee vain animaation kulkiessa: pidetään se silti polviasennon kohdassa
-		if _lataajan_asento_t > 0.3:
+		if _lataajan_asento_t > (0.45 if raskas else 0.3):
 			ch.play("Fixing_Kneeling", 0.0, 0.0)
 		ch.anim.seek(_kneel_t)
 
@@ -3190,7 +3206,14 @@ func _kumarra(ch: Node3D, kulma: float) -> void:
 
 ## Kranaatti on valumassa tai juuri lähtenyt: kukaan ei saa olla putken suun yläpuolella.
 func suojassa() -> bool:
+	if raskas:
+		return _laukaus_t < 0.5 or _veto_t < NARUN_VETO + 0.1
 	return _laukaus_t < 0.5 or (_ojennus_t > PAASTO - 0.05 and _ojennus_t < PAASTO + VALUU + 0.1)
+
+
+## Lataaja pysyy raskaalla suun alapuolella siitä asti, kun on pudottanut kranaatin putkeen.
+func _lataaja_suojassa() -> bool:
+	return suojassa() or raskas and phase == "ammunta" and (_putkessa or _ote_irti and _held != null and _ojennus_t > PUDOTUS + 0.15)
 
 
 ## Johtajan käsimerkit videon mukaan: oikea käsi sivulla (lataa), ylhäällä (huomio) ja alas (tulta). Kiikari roikkuu
@@ -3205,6 +3228,9 @@ func _johtajan_merkki(jo: Node3D, bino: Node3D, delta: float) -> void:
 	var kammen := (oikea * -sin(_merkki_kulma) + Vector3.UP * cos(_merkki_kulma)) * -1.0  # sivulla alaspäin
 	_hand(jo, "_r", jo.to_global(jo.bone_position("upperarm_r")) + suunta * 0.58, kammen, 1.0, suunta, PALM_GAP, 1.0, Vector3.ZERO, true)
 	jo.set_open_hand("_r", 0.8)
+	if raskas:
+		_narukasi(jo)
+		return
 	var reisi_a: Vector3 = jo.to_global(jo.bone_position("thigh_l"))
 	var reisi := jo.to_global(jo.bone_position("calf_l")) - reisi_a
 	var ulos := Vector3.UP if absf(reisi.normalized().y) < 0.7 else -oikea  # polvillaan reiden päällä, seistessä sivulla
@@ -3222,11 +3248,13 @@ func _johtaja_polvillaan() -> bool:
 ## Muu miehistö laukauksessa: johtaja on silloin polvillaan, ja kaikki kumartuvat suun alapuolelle.
 func _suojautuminen(delta: float) -> void:
 	_laukaus_t += delta
+	_veto_t += delta
 	if not phase in ["kasky", "ammunta"]:
 		_merkki = ""
 	# Muut painuvat alas jo, kun kranaatti on suulla. Komentoa odotettaessa ei: pitkään kumarassa suuntaajan pää työntyy
 	# käsien väliin, ja kädet alkavat heittelehtiä.
-	var alas := suojassa() or (_ojennus_t > SUUSSA and _ojennus_t < PAASTO and not _odottaa_lupaa())
+	var alas := suojassa() or (_ojennus_t > SUUSSA and _ojennus_t < PAASTO and not _odottaa_lupaa()) \
+		or raskas and _putkessa and phase == "ammunta" and not _odottaa_lupaa()
 	_suoja = move_toward(_suoja, 1.0 if alas else 0.0, delta / 0.4)
 	for r: String in ["suuntaaja", "apusuuntaaja"]:
 		var noja: float = APU_VASEMMALLA_NOJA if r == "apusuuntaaja" and _sight_view() and not apu else RASKAS_NOJA[r] if raskas else POLVI_NOJA[r]
@@ -3237,7 +3265,7 @@ func _suojautuminen(delta: float) -> void:
 		_kumarra(_people[r], noja + smoothstep(0.0, 1.0, _suoja) * SUOJA_KUMARRUS[r])
 	var jo: Node3D = _people.johtaja
 	# Johtaja katsoo miehistöä selkä suorana, kunnes on antanut TULTA-merkin.
-	var kumarrus: float = SUOJA_KUMARRUS.johtaja if suojassa() else -0.35 if _johtajan_polvi_t >= 0.0 else 0.0
+	var kumarrus: float = (NARUN_KUMARRUS if raskas else SUOJA_KUMARRUS.johtaja) if suojassa() else -0.35 if _johtajan_polvi_t >= 0.0 else 0.0
 	_johtajan_kumarrus = lerpf(_johtajan_kumarrus, kumarrus, 1.0 - exp(-12.0 * delta))
 	_kumarra(jo, _johtajan_kumarrus)
 	if _johtaja_polvillaan():
@@ -3252,6 +3280,65 @@ func _suojautuminen(delta: float) -> void:
 		_johtajan_polvi_t = -1.0
 		jo.play("Idle", 0.4)
 	jo.position.y = move_toward(jo.position.y, KNEEL_LIFT if _johtajan_polvi_t >= 0.0 else 0.0, delta * 0.15)
+
+
+const NARUN_KUMARRUS := -0.55  # johtaja nojaa vetäessään taakse
+const NARUN_SUUNTA := -0.5  # johtajan suunta (rotation.y) laukaistessa: heittimen perään päin
+const NARU_MAASSA := Vector3(0.34, 0.02, -0.3)  # kapulan paikka johtajan vieressä, kun hän tähystää
+
+
+## Johtajan vasen käsi laukaisunarun kapulassa: levossa löysällä, HUOMIO-merkillä löysät pois, TULTA-merkillä nykäisy.
+func _narukasi(jo: Node3D) -> void:
+	var meta := "naruote"
+	if not jo.has_meta(meta):
+		jo.set_meta(meta, Ote.solve(jo, "_l", Laukaisunaru.KAPULA_R, KRANAATTI_OTE, Ote.fit(jo, "_l", Laukaisunaru.KAPULA_R, KRANAATTI_OTE)))
+	var g: Dictionary = jo.get_meta(meta)
+	if g.is_empty():
+		return
+	var olka: Vector3 = jo.bone_position("upperarm_l")
+	var inv := jo.global_transform.affine_inverse()
+	var peraan := (inv * _laukaisin() - olka).normalized()
+	var lepo := olka + Vector3(0.06, -0.3, -0.34)
+	var kirea := olka + peraan * 0.42 + Vector3(0, -0.04, 0)
+	var vedetty := olka - peraan * 0.1 + Vector3(-0.1, -0.24, 0)
+	var veto := smoothstep(0.0, NARUN_VETO, _veto_t) * (1.0 - smoothstep(0.55, 1.0, _veto_t))
+	var kohde := lepo.lerp(kirea, _narun_kireys).lerp(vedetty, veto)
+	var k := Ote.kasi(g, kohde, Vector3.UP, Vector3.RIGHT, peraan)
+	jo.set_grip("_l", g.rots)
+	jo.set_ik("arm_l", "upperarm_l", "lowerarm_l", "hand_l", k.origin, olka + Vector3(-0.35, -0.5, 0.35))
+	jo.set_ik_orient("arm_l", k.basis, 1.0)
+	_narun_paa = jo.to_global(kohde)
+
+
+var _narun_paa := Vector3.ZERO  # kapulan paikka kädessä
+
+
+func _laukaisin() -> Vector3:
+	return _tube.to_global(Laukaisunaru.LAUKAISIN)
+
+
+## Laukaisunaru johtajan käden ja putken perän välissä. Piilossa kevyellä ja asemaanajossa.
+func _paivita_naru(delta: float) -> void:
+	var nakyy: bool = raskas and _ajossa.is_empty() and _tube.visible and not (_asema != null and _asema.kaynnissa())
+	if _naru == null:
+		if not nakyy:
+			return
+		_naru = Laukaisunaru.new()
+		_stage.add_child(_naru)
+	_naru.visible = nakyy
+	if not nakyy:
+		return
+	var jo: Node3D = _people.johtaja
+	var polvella := _johtajan_polvi_t >= 0.0
+	if not polvella:
+		jo.clear_grip("_l")
+	jo.rotation.y = lerp_angle(jo.rotation.y, NARUN_SUUNTA if polvella else float(_paikat.johtaja[1]), 1.0 - exp(-6.0 * delta))
+	_narun_ote = move_toward(_narun_ote, 1.0 if polvella else 0.0, delta / 0.4)
+	var kirealla := 1.0 if _veto_t < 0.5 else 0.75 if _merkki == "ylos" else 0.0
+	_narun_kireys = move_toward(_narun_kireys, kirealla, delta / (0.12 if _veto_t < 0.5 else 0.45))
+	var maassa: Vector3 = _paikat.johtaja[0] + NARU_MAASSA
+	var paa := maassa.lerp(_narun_paa, smoothstep(0.0, 1.0, _narun_ote)) if _narun_paa != Vector3.ZERO else maassa
+	_naru.aseta(_laukaisin(), paa, _narun_kireys * _narun_ote, _heitin.global_position, 0.0, Vector3.UP.lerp(Vector3(0.8, 0, 0.6), 1.0 - _narun_ote))
 
 
 const JALKA_ETUKASI := 0.36  # käsien kohdat tuen jalalla (_jalan_kohta u)
@@ -3342,6 +3429,7 @@ func _process(delta: float) -> void:
 	_siirra_jalkoja(delta)
 	_apply_heitin()
 	_pose_hands()
+	_paivita_naru(delta)
 	_update_cam(delta)
 	_update_hint()
 	_view.queue_redraw()
@@ -5644,6 +5732,7 @@ func ohita_isku() -> void:
 	if _held != null:
 		_held.queue_free()
 		_held = null
+	_putkessa = false
 	for r: String in _kranaattiotteet:
 		(_people[r] as Node3D).clear_ik()
 		for lr: String in ["_r", "_l"]:
@@ -5742,8 +5831,8 @@ func _load_and_fire(viimeinen: bool, id: int) -> void:
 	if viimeinen and isku():  # pelaajan ollessa johtaja merkit tulevat tässäkin itsestään
 		_yhteislaukaus(id)
 		return
-	_after(SUUSSA - 0.2, _anna_merkki.bind("ylos", "HUOMIO!", id))  # sana ehtii loppuun ennen TULTA:a
-	_after(PAASTO - 0.1, _anna_merkki.bind("alas", "TULTA!", id))
+	_after(PUDOTUS + 0.1 if raskas else SUUSSA - 0.2, _anna_merkki.bind("ylos", "HUOMIO!", id))  # sana ehtii loppuun ennen TULTA:a
+	_after(PAASTO + VALUU - NARUN_VETO if raskas else PAASTO - 0.1, _anna_merkki.bind("alas", "TULTA!", id))
 	if koord():
 		for nro: int in MUUT_RYHMAT:
 			# Joka ryhmällä ja laukauksella oma viiveensä, joten iskemien järjestys ja välit vaihtelevat. Viimeinen
@@ -5754,7 +5843,10 @@ func _load_and_fire(viimeinen: bool, id: int) -> void:
 			return
 		if _merkki == "sivu" and not isku() and not _maalissa_nahty:  # koko ryhmä ja johtajan käsimerkit kuvassa
 			_set_cam("johtaja"))
-	_after(PAASTO, _irti.bind(viimeinen, id))
+	if raskas:
+		_after(PAASTO + VALUU - NARUN_VETO, _veda_narusta.bind(viimeinen, id))
+	else:
+		_after(PAASTO, _irti.bind(viimeinen, id))
 
 
 var _yhteis := 0  # iskun yhteislaukaus: 1 = kranaatti suulla, odotetaan HUOMIO:ta, 2 = odotetaan TULTA:a
@@ -5771,20 +5863,20 @@ func _yhteislaukaus(id: int) -> void:
 		_after(t, func() -> void:
 			if id == _sarja_id and not _done and phase == "ammunta":
 				f.call())
-	vaihe.call(SUUSSA + 0.6, func() -> void: _say("valvoja", "HUOMIO!", 2.0))
-	vaihe.call(SUUSSA + 1.5, func() -> void:
+	vaihe.call(ladattu_t() + 0.6, func() -> void: _say("valvoja", "HUOMIO!", 2.0))
+	vaihe.call(ladattu_t() + 1.5, func() -> void:
 		_yhteis = 2
 		_anna_merkki("ylos", "HUOMIO!", id)
 		ryhmat_huutavat("HUOMIO!"))
-	vaihe.call(SUUSSA + 2.9, func() -> void: _say("valvoja", "TULTA!", 1.6))
-	vaihe.call(SUUSSA + 3.3, func() -> void:
+	vaihe.call(ladattu_t() + 2.9, func() -> void: _say("valvoja", "TULTA!", 1.6))
+	vaihe.call(ladattu_t() + 3.3, func() -> void:
 		_yhteis = 0
 		_anna_merkki("alas", "TULTA!", id)
 		ryhmat_huutavat("TULTA!")
 		_paasta_kranaatti(true, id)
 		if koord():
 			for nro: int in MUUT_RYHMAT:
-				_after(0.1 + VALUU + rng.randf_range(-VIIMEINEN_HEITTO, VIIMEINEN_HEITTO), _ryhma_ampuu.bind(nro, id)))
+				_after(laukaisuviive() + rng.randf_range(-VIIMEINEN_HEITTO, VIIMEINEN_HEITTO), _ryhma_ampuu.bind(nro, id)))
 
 
 ## Joukkueen muiden heittimien huuto (ne ovat kuvan ulkopuolella).
@@ -5812,15 +5904,43 @@ func _lataa_kranaatti() -> void:
 	_ojennus_alku = alku
 	_ojennus_t = 0.0
 	_ote_irti = false
+	_putkessa = false
+	if raskas:
+		_after(PUDOTUS, _irti.bind(false, _sarja_id))
 
 
-## Johtajan TULTA-merkki: suulla pidetty kranaatti päästetään.
+## Kranaatti on paikallaan latauksen alusta (s): kevyellä suulla, raskaalla putken pohjalla. Johtaja voi antaa merkit tästä alkaen.
+func ladattu_t() -> float:
+	return POHJASSA if raskas else SUUSSA
+
+
+## TULTA-merkistä laukaukseen (s): kevyellä kranaatti valuu putkeen, raskaalla johtaja vetää narusta.
+func laukaisuviive() -> float:
+	return NARUN_VETO if raskas else 0.1 + VALUU
+
+
+## Raskas: johtaja vetää laukaisunarusta, ja putkessa oleva kranaatti lähtee.
+func _veda_narusta(viimeinen: bool, id: int) -> void:
+	if _done or id != _sarja_id:
+		return
+	_veto_t = 0.0
+	_after(NARUN_VETO, func() -> void:
+		if id == _sarja_id and _putkessa:
+			_putkessa = false
+			Sfx.play("as_salpa", -8.0, 1.3)
+			_shoot(viimeinen))
+
+
+## Johtajan TULTA-merkki: suulla pidetty kranaatti päästetään, raskaalla vedetään narusta.
 func _paasta_kranaatti(viimeinen: bool, id: int) -> void:
+	if raskas:
+		_veda_narusta(viimeinen, id)
+		return
 	_ojennus_t = maxf(_ojennus_t, PAASTO - 0.1)
 	_after(0.1, _irti.bind(viimeinen, id))
 
 
-## Lataaja päästää: kranaatti valuu putkeen ("suuih"), sitten lähtö ("pum").
+## Lataaja päästää: kranaatti valuu putkeen ("suuih"), sitten lähtö ("pum"). Raskaalla se jää kolahtaen pohjalle.
 func _irti(viimeinen: bool, id: int) -> void:
 	if _done or id != _sarja_id:
 		return
@@ -5838,7 +5958,10 @@ func _irti(viimeinen: bool, id: int) -> void:
 			tama.queue_free()
 		if _held == tama:
 			_held = null
-		if id == _sarja_id:
+		if id == _sarja_id and raskas:
+			_putkessa = true
+			Sfx.play("sot_kolahdus", -3.0 if not _wear_muffs else -9.0, 0.6)
+		elif id == _sarja_id:
 			_shoot(viimeinen))
 
 
@@ -8675,7 +8798,7 @@ func kello_tiedot() -> Dictionary:
 		return {"aika": _lay_clock, "raja": suuntausaika(), "valmis": phase != "suuntaus" and _lay_clock > 0.0}
 	var raja := INF
 	if _tm.hj() and _tm.muoto == "tuloaika" and not _tm.arvot.is_empty():  # TULTA-hetki
-		raja = _tm.tuloaika - _tm.lento - VALUU - 0.1 - _komento_t
+		raja = _tm.tuloaika - _tm.lento - laukaisuviive() - _komento_t
 	elif _tm.hj() and not koord():
 		raja = toiminta_raja()
 	var valmis := _toiminta_t >= 0.0

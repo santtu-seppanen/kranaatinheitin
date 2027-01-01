@@ -120,6 +120,7 @@ static func putki(tube: Node3D) -> void:
 	B.mesh(n, B.cyl(PUTKI_R + 0.012, PUTKI_R + 0.012, 0.23, 24), Vector3(0, 0.285, 0), MUSTA.lightened(0.04))
 	B.mesh(n, B.cyl(PUTKI_R + 0.018, PUTKI_R + 0.018, 0.018, 24), Vector3(0, 0.408, 0), MUSTA.lightened(0.1))
 	B.mesh(n, B.cyl(0.012, 0.012, 0.16, 8), Vector3(0, 0.1, 0.03), MUSTA.lightened(0.15), Vector3(0, 0, 90))  # laukaisimen varmistin
+	B.mesh(n, B.boxm(Vector3(0.022, 0.05, 0.022)), Vector3(-0.066, 0.1, 0.05), MUSTA.lightened(0.25))  # laukaisin, johon naru kiinnittyy
 	# Suuntausviiva suuntaajan puolella (+Z) ja nuolenkärjet kauluksen kummallakin puolella.
 	var viiva := PUTKI_R + 0.001
 	B.mesh(n, B.boxm(Vector3(0.012, 0.66, 0.003)), Vector3(0, 0.76, viiva), VALKOINEN)

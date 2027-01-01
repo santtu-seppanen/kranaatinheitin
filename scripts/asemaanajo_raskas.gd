@@ -3,7 +3,7 @@ extends "res://scripts/asemaanajo.gd"
 ## 1) Johtaja osoittaa vastimen paikan ja panostaja polvistuu sen kohdalle, kuten kevyellä. 2) Suuntaaja irrottaa alustan
 ##    vetokoukusta ja auto ajaa pois. 3) Suuntaaja ja lataaja kääntävät alustan ja työntävät sen vastin edellä poteroon
 ##    apusuuntaajan ohjatessa. 4) Aisa nostetaan ylös, jolloin vastin laskeutuu maahan, ja apusuuntaaja lyö sen paikalleen.
-##    5) Apusuuntaaja ja panostaja nostavat putken pystyyn ja eteen, ja tuen jalat kääntyvät maahan. 6) Alusta vedetään
+##    5) Apusuuntaaja ja panostaja nostavat putken pystyyn ja eteen. Putkea vasten alaspäin taitetut tuen jalat avataan maahan. 6) Alusta vedetään
 ##    poteron taakse, johon se jää. Koordinaattimenetelmässä johtaja vie seipään putken noston jälkeen.
 ##
 ## Auton ja alustan kulku lasketaan kerran taulukoksi (_laske_ajo): etuakseli ja vetosilmukka seuraavat käyrää ja taka-akseli
@@ -36,7 +36,9 @@ const TYONTO := [15.3, 22.0]
 const NOSTO := [22.3, 24.1]  # aisa ylös, vastin maahan
 const LYONNIT := [24.6, 25.3]
 const PUTKI_YLOS := [25.9, 28.1]
-const JALAT_ALAS := [26.7, 28.6]
+const JALAT_AUKI := [26.9, 28.1]  # putken vieressä riippuvat jalat kääntyvät eteen ja levälleen
+const JALAT_ALAS := [27.7, 28.6]  # ja korotuspylväs laskee ne maahan
+const TUKI_TAITETTU := 0.99  # tuen nivelen kohta putkella (m kuulasta), kun jalat ovat taitettuina putkea vasten
 const LASKU := [27.5, 28.6]  # tyhjä alusta takaisin vaakaan
 const VETO := [29.2, 34.0]
 const OTE_Z := 2.3  # työntäjien paikka alustan avaruudessa: vetokahvan takana
@@ -103,7 +105,7 @@ func _tee_tapahtumat() -> Array:
 		[NOSTO[1] - 0.1, _aani.bind("as_maa", -2.0, 0.75)],
 		[NOSTO[1], _aani.bind("as_tumps", -4.0, 0.65)],
 		[LYONNIT[0], _iske], [LYONNIT[1], _iske],
-		[PUTKI_YLOS[0], _kerro.bind("Apusuuntaaja ja panostaja nostavat putken pystyyn ja kääntävät tuen alas.")],
+		[PUTKI_YLOS[0], _kerro.bind("Apusuuntaaja ja panostaja nostavat putken pystyyn ja avaavat tuen jalat maahan.")],
 		[PUTKI_YLOS[0] + 0.1, _aani.bind("as_salpa", -10.0, 0.8)],
 		[PUTKI_YLOS[1] - 0.2, _aani.bind("as_putki", -7.0, 0.75)],
 		[JALAT_ALAS[1] - 0.1, _aani.bind("as_tumps", -7.0, 0.8)],
@@ -415,15 +417,16 @@ func _aseta_heitin(alusta: Transform3D) -> void:
 	var k := _osuus(PUTKI_YLOS)
 	xf = xf * Transform3D(Basis().slerp(_heittimen_loppu.basis, k), Vector3.ZERO)
 	var d := _putken_suunta()
-	var ala := _osuus(JALAT_ALAS)
-	# Tuki kuljetuksessa putken päällä jalat suuta kohti; se kääntyy putken edestä alas.
+	# Tuki on kuljetuksessa taitettuna putken päälle: pylväs ruuvattuna lyhyeksi ja jalat kauluksesta alas vastinta kohti.
+	# Kun putki nousee, jalat riippuvat sen edessä. Ne avataan vasta siitä, ensin vastimen reunan yli ja sitten maahan.
+	var auki := _osuus(JALAT_AUKI)
 	var paalla := (Vector3.FORWARD - d * Vector3.FORWARD.dot(d)).normalized()
-	var nivel: Vector3 = (Raskas.NIVEL + d * 0.66 + paalla * 0.19).lerp(_tuen_loppu[0], ala)
+	var nivel: Vector3 = (Raskas.NIVEL + d * TUKI_TAITETTU + paalla * 0.17).lerp(_tuen_loppu[0], _osuus(JALAT_ALAS))
 	var jalat: Array[Vector3] = []
 	for i in 2:
 		var loppu: Vector3 = (_tuen_loppu[i + 1] as Vector3) - (_tuen_loppu[0] as Vector3)
-		var alku := (d + Vector3.RIGHT * (0.1 if i == 1 else -0.1)).normalized()
-		var jalka := nivel + alku.slerp(loppu.normalized(), ala) * loppu.length()
+		var alku := (-d + Vector3.RIGHT * (0.1 if i == 1 else -0.1)).normalized()
+		var jalka := nivel + alku.slerp(loppu.normalized(), auki) * loppu.length()
 		jalka.y = maxf(jalka.y, 0.0)
 		jalat.append(jalka)
 	peli.set("_ajossa", {"xf": xf, "d": d, "hub": nivel, "jalat": jalat})

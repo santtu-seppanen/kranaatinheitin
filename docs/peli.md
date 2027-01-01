@@ -230,7 +230,8 @@ heittimellä (120 KRH 92:n mukaan), jonka kuorma-auto vetää asemaan. Säännö
 - Asemaanajo on oma kohtauksensa (alla).
 - Kantamat panoksittain ovat 750, 840, 1 700, 2 900, 4 900 ja 7 300 m (koro 750). Panokset 0 ja 1 ovat samat kuin kevyellä,
   koska maalit ovat yhtä kaukana.
-- Lataaja seisoo ja nostaa kranaatin pään korkeudella olevalle suulle; laukaukseen hän polvistuu.
+- Lataaja nostaa kranaatin seisaaltaan suulle ja pudottaa sen heti putkeen. Kranaatti ei lähde itsestään: **johtaja laukaisee
+  vetämällä laukaisunarusta** TULTA-merkillä. HUOMIO-merkin voi antaa, kun kranaatti on kolahtanut putken pohjalle.
 - Hahmomaalit kaatuvat 12 m:n säteellä iskemästä (kevyellä 8 m). Räjähdys on isompi, katkaisee puita laajemmalta ja kuuluu
   matalampana.
 
@@ -240,7 +241,7 @@ heittimellä (120 KRH 92:n mukaan), jonka kuorma-auto vetää asemaan. Säännö
 lavalta. Johtaja osoittaa vastimen paikan ja panostaja polvistuu sen kohdalle kuten kevyellä. Suuntaaja irrottaa
 alustan koukusta, ja auto ajaa pois. Suuntaaja ja lataaja työntävät heittimen vastin edellä poteroon. He nostavat vetoaisan
 ylös, jolloin vastin laskeutuu maahan, ja apusuuntaaja lyö sen paikalleen. Apusuuntaaja ja panostaja nostavat putken pystyyn ja
-kallistavat sen eteen, kun tuen jalat kääntyvät maahan. Lopuksi alusta vedetään poteron taakse, johon se jää harjoituksen ajaksi.
+kallistavat sen eteen. Tuen jalat ovat taitettuina alaspäin putkea vasten, ja ne avataan siitä maahan. Lopuksi alusta vedetään poteron taakse, johon se jää harjoituksen ajaksi.
 Koordinaattimenetelmässä johtaja lähtee viemään seivästä, kun heitintä työnnetään, ja iskee sen maahan putken noston jälkeen. Kestää 30 s, koordinaattimenetelmässä 33 s; Enter ohittaa.
 
 **Piirukiikari tai sormimitta** (F, puhelimella napissa on seuraava mittatapa) vaihtuu milloin tahansa tähystäessä, ja
@@ -532,6 +533,7 @@ ampumataulukoita:
   [maanpuolustus.net, Kranaatinheittimistö](https://maanpuolustus.net/threads/kranaatinheittimist%C3%B6.3673/page-109)
   (kesto minuutti, viimeinen yhteislaukauksena). Pelin isku on lyhyempi (4 kranaattia putkea kohti), eikä sillä ole aikarajaa.
 - 81 KRH 71: kantama noin 100–5 800 m ([Wikipedia](https://en.wikipedia.org/wiki/81_KRH_71_Y)).
+- Raskas laukaistaan narusta, kevyt laukeaa kranaatin pudotessa pohjaan ([Kaleva](https://www.kaleva.fi/faktaa-kranaatinheittimista/2005700)).
 - 120 KRH: noin 500 kg, 12–15 ls/min ja 0,25–7,5 km Puolustusvoimien esittelykyltissä
   ([kuva Wikimedia Commonsissa](https://commons.wikimedia.org/wiki/Category:120_Krh_92)). Panosten kantamat ovat pelin omia.
   Raskaan asemaanajon työnjaosta ei löytynyt julkista ohjetta: kuka tekee mitäkin, on pelin oma. Se, että vastin on alustan

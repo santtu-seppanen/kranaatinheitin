@@ -204,6 +204,12 @@ jonka vetoaisa haarautuu vastimen kannatinvarsiin, sekä vihreä pressulavainen 
   lasketaan aloitettaessa taulukoksi: etuakseli ja vetosilmukka seuraavat käyrää, ja takimmainen akseli seuraa vakioetäisyydellä, joten alusta oikoo mutkissa.
   Pyörät pyörivät kuljetun matkan mukaan. Kuljetuksen ajan heittimen paikka ja putken ja tuen asento tulevat sanakirjasta `_ajossa`; tyhjä = asemassa.
 - Ajouran puut piilotetaan vain käynnissä olevasta pelistä (`_raivaa_ura`), joten paistettu metsä ei muutu.
+- **Tuen jalat** ovat kuljetuksessa taitettuina alaspäin putkea vasten. Putken noustessa ne riippuvat sen edessä ja avataan siitä maahan
+  (`JALAT_AUKI`, `JALAT_ALAS`).
+- **Lataus ja laukaisunaru.** Kranaatti putoaa putkeen heti (`PUDOTUS`) ja jää pohjalle (`_putkessa`). Johtaja pitää narun kapulaa vasemmassa
+  kädessä ja antaa merkit oikealla: HUOMIO kiristää narun, TULTA on nykäisy (`_narukasi`, `_veda_narusta`). Laukaus lähtee samalla hetkellä latauksen
+  alusta kuin kevyellä, joten sarjojen tahti ja pisteytys eivät muutu. Naru (`scripts/laukaisunaru.gd`) on yksi MultiMesh. Tähystäessä se on maassa
+  johtajan vieressä, koska kiikari vaatii molemmat kädet.
 - Seisova lataaja: `RASKAS_LATAAJA`. Pyrstö on suulla tavallista syvemmällä (`Raskas.PITO`), jotta hän ylettyy runkoon myös putken ollessa pystyssä.
 
 ## Räjähdys ja viholliset

@@ -152,7 +152,7 @@ func ilmoitus() -> String:
 	return t
 
 
-## Heitin on suunnattu: ryhmä lataa heti, ja kranaatti odottaa suulla johtajan merkkejä.
+## Heitin on suunnattu: ryhmä lataa heti, ja kranaatti odottaa suulla (raskaalla putken pohjalla) johtajan merkkejä.
 func aloita_sarja(id: int) -> void:
 	_id = id
 	_laukaus(peli.isku() and peli._rounds == 1, true)  # yhden kranaatin vajaa isku on pelkkä yhteislaukaus
@@ -177,7 +177,7 @@ func paina() -> void:
 		return
 	match odotettu:
 		"huomio":
-			if kello - _lataus_t < peli.SUUSSA:
+			if kello - _lataus_t < peli.ladattu_t():
 				peli._say("lataaja", "Ei vielä!", 1.2)
 				return
 			if _kutsulla and _sanottu < 1:
@@ -211,7 +211,7 @@ func _jatka() -> void:
 	var id := _id
 	var ammuttu: int = peli._series.filter(func(sr: Array) -> bool: return sr[4] == peli.OMA_RYHMA).size() + 1  # juuri päästetty
 	if ammuttu < n:  # puoli sekuntia lisää: lähtö ehtii näkyä ennen kameran paluuta
-		peli._after(0.1 + peli.VALUU + 0.2 + 0.5, func() -> void:
+		peli._after(peli.laukaisuviive() + 0.2 + 0.5, func() -> void:
 			if id != peli._sarja_id or peli._done:
 				return
 			peli._set_cam("johtaja")
@@ -222,7 +222,7 @@ func _muut_ampuvat(heitto: float) -> void:
 	if not peli.koord():
 		return
 	for nro: int in peli.MUUT_RYHMAT:
-		peli._after(0.1 + peli.VALUU + peli.rng.randf_range(-heitto, heitto), peli._ryhma_ampuu.bind(nro, _id))
+		peli._after(peli.laukaisuviive() + peli.rng.randf_range(-heitto, heitto), peli._ryhma_ampuu.bind(nro, _id))
 
 
 func _merkki(merkki: String, sana: String) -> void:
@@ -235,8 +235,8 @@ func _oikea_hetki() -> float:
 	if _kutsulla:
 		return _tulta_t
 	if _ensimmainen and lataa() and muoto == "tuloaika":
-		return tuloaika - lento - peli.VALUU - 0.1
-	return _lataus_t + peli.SUUSSA
+		return tuloaika - lento - peli.laukaisuviive()
+	return _lataus_t + peli.ladattu_t()
 
 
 func _arvioi() -> void:
@@ -285,7 +285,7 @@ func askel(delta: float) -> void:
 	if _ensimmainen and lataa() or _kutsulla:
 		odotus += delta
 	if _kutsulla:
-		if _huomio_t == INF and kello >= _lataus_t + peli.SUUSSA:  # kranaatit suulla
+		if _huomio_t == INF and kello >= _lataus_t + peli.ladattu_t():  # kranaatit suulla
 			_huomio_t = kello + peli.rng.randf_range(0.8, 1.6)
 		if _sanottu == 0 and kello >= _huomio_t:
 			_sanottu = 1
@@ -307,7 +307,7 @@ func askel(delta: float) -> void:
 
 ## Testit ja kuvaajat (auto): merkki oikeaan aikaan, tai botti-arvon verran ohi.
 func _botin_vuoro() -> bool:
-	var suulla: bool = kello >= _lataus_t + peli.SUUSSA
+	var suulla: bool = kello >= _lataus_t + peli.ladattu_t()
 	match odotettu:
 		"huomio":
 			return suulla and (not _kutsulla or _sanottu >= 1)
