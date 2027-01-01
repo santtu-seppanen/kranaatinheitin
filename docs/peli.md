@@ -225,14 +225,21 @@ suunnataan joka laukaukselle. Tasausruuvi kiertää heitintä hieman myös sivus
 vuorotellen, kunnes kumpikin on kohdallaan.
 
 **Vaikea kevyt** ammutaan samalla 81 mm:n heittimellä kuin tutustuminen. **Vaikea raskas** on sama vaikea harjoitus 120 mm:n
-heittimellä (120 KRH 92:n mukaan), jonka kuorma-auto vetää asemaan. Säännöt, komennot ja maalit ovat samat; näissä on eroa:
+heittimellä (120 KRH 92:n mukaan), jonka kuorma-auto vetää asemaan. Säännöt ja komennot ovat samat; näissä on eroa:
 
 - Asemaanajo on oma kohtauksensa (alla).
 - Heitin kuuluu kranaatinheitinkomppaniaan: kolme joukkuetta omissa asemissaan, kussakin kolme heitintä (1–3, 4–6 ja 7–9). Sinun heittimesi
   on numero 2. Ensimmäisen tulitehtävän alussa näkyy yleiskuva, jossa heittimet on numeroitu, ja asemissa on numerokyltit.
   Kuka ampuu, riippuu menetelmästä (ks. Heitinjoukkue ja komppania).
-- Kantamat panoksittain ovat 750, 840, 1 700, 2 900, 4 900 ja 7 300 m (koro 750). Panokset 0 ja 1 ovat samat kuin kevyellä,
-  koska maalit ovat yhtä kaukana.
+- **Maalit ovat kaukana ja linnoitettuja** (`scripts/linnoitus.gd`): tukikohta 2 100 m:n, etuvartio 1 500 m:n ja komentopaikka 2 700 m:n
+  päässä. Juoksuhautojen lisäksi niissä on 2–4 hirsikorsua maakumpujen alla, säkkirintasuoja ja kaksi piikkilankaestettä. Korsu
+  sortuu vain täysosumasta; sortuneet näkyvät sarjan tilastossa ja tulosruudussa, mutta eivät vaikuta pisteisiin.
+- Estettä ei ammuta: tulimuodot ovat muut (ks. Tulimuodot).
+- Suorasuuntaus alkaa maalin panoksella (2 tai 3), ja korotaulukossa ovat panokset 2–4 ja etäisyydet 1 000–3 000 m. Maamerkki on maalin
+  suunnassa 620 m:n päässä, ja kiikari suurentaa kaksi kertaa enemmän kuin kevyellä.
+- Tuliasemataso on 3,2 kertaa laajempi (noin 3 km). Neulaa asetettaessa siitä näkyy neulan mukana siirtyvä osa, jotta 10 m:n ruudut
+  erottuvat (Shift 100 m), ja mittarilla koko taso 100 ja 500 m:n viivoin.
+- Kantamat panoksittain ovat 750, 840, 1 700, 2 900, 4 900 ja 7 300 m (koro 750). Lento kestää noin 25–40 s.
 - Lataaja nostaa kranaatin seisaaltaan suulle ja pudottaa sen heti putkeen. Kranaatti ei lähde itsestään: **johtaja laukaisee
   vetämällä laukaisunarusta** TULTA-merkillä. HUOMIO-merkin voi antaa, kun kranaatti on kolahtanut putken pohjalle.
 - Hahmomaalit kaatuvat 12 m:n säteellä iskemästä (kevyellä 8 m). Räjähdys on isompi, katkaisee puita laajemmalta ja kuuluu
@@ -309,13 +316,14 @@ ryhmät 1 ja 3 tekevät. Kunkin ryhmän laukaus lähtee satunnaisella viiveellä
 **Raskaalla** koordinaattimenetelmässä ampuu koko komppania: jokainen yhdeksästä heittimestä ampuu jokaisen tulikomennon.
 1. joukkue (heittimet 1–3) ampuu laskijan arvoilla. 2. ja 3. joukkueella on omat sivunsa ja koronsa, jotka peli laskee niiden asemista
 ja siirtää hieman sivuun maalista (20 m taakse ja eteen, 12 m sivulle), jotta tuli leviää. Iskemien keskipiste pysyy käsketyssä
-pisteessä, joten TJ:n korjaukset toimivat samoin kuin joukkueella. Tilanneruutu näyttää joukkueiden arvot komennon jälkeen, ja sarjan
-viimeinen laukaus nähdään yleiskuvasta, jossa kaikki kolme asemaa ampuvat. Iskemät on numeroitu heittimen numerolla.
+pisteessä, joten TJ:n korjaukset toimivat samoin kuin joukkueella. Tilanneruutu näyttää joukkueiden arvot komennon jälkeen. Oman
+laukauksen hetkellä siirrytään yleiskuvaan, jossa muut ampuvat oman jälkeen: suista purkautuu tulenlieska ja kranaatit nousevat vanoineen.
+Lentoratanäkymään siirrytään vasta, kun viimeinenkin on lähtenyt. Iskemät on numeroitu heittimen numerolla.
 
 ### Este
 
 Este on koordinaattimenetelmän tulimuoto (ks. Tulimuodot). Vihollisryhmä (12 hahmoa) nousee juoksuhaudoista ja juoksee syöksyin kohti heitintä (`scripts/sulku.gd`). Komennot kulkevat
-kuten muissakin koordinaattimenetelmän tehtävissä, ja kaikki kolme ryhmää (raskaalla koko komppania) ampuvat esteen. Ero on ajassa:
+kuten muissakin koordinaattimenetelmän tehtävissä, ja kaikki kolme ryhmää ampuvat esteen. Ero on ajassa:
 
 - **Ennakko.** TJ johtaa tulen reitin pisteeseen, johon ryhmä ehtii ennakkoajan kuluttua (laskijalla 49 s, vaikealla 42 s;
   heittimenjohtajalla 52 ja 45 s, suuntaajalla 70 ja 62 s). Ensin tulevat esteen koordinaatit, sitten korjaukset (TUKOM) edellisen esteen iskemistä
@@ -363,7 +371,7 @@ numeroitu MGRS:n päänumeroin. Koordinaatti on
 10 m:n ruudun lounaiskulma (ylimääräiset numerot katkaistaan), ja TJ:n ilmoittamat sekä tasolle asetettavat pisteet ovat
 tällä ruudulla. Taso on
 koordinaattiruudukko 100 m:n viivoin, ja heitin on sen alaosassa. Ensimmäinen komento: nuolet siirtävät neulaa
-(10 m, Shift 50 m) ja Enter painaa sen maalin kohtaan; mittarin viivain kääntyy silloin neulan kautta. Sitten ←/→ hienosäätää mittaria (1 piiru, Shift 10) ja ↑/↓
+(10 m, Shift 50 m) ja Enter painaa sen maalin kohtaan. Mittari odottaa sivulla (itään käännettynä) kummankin perussuunnan sektorin ulkopuolella, ja sen viivain kääntyy neulan kautta vasta silloin. Sitten ←/→ hienosäätää mittaria (1 piiru, Shift 10) ja ↑/↓
 valitsee panoksen. Mittari on "saapas": viivain nousee heittimen kohdalta, ja sen pohja on puoliympyrä, joka kääntyy
 mukana. Viivaimessa on jokaisella panoksella oma koroasteikko kantama-alueellaan peräkkäin: panos 0 lähimpänä, sitten
 1, 2...; parilliset vasemmassa ja parittomat oikeassa laidassa, jolloin vierekkäiset limittyvät (panos 2 panoksen 0 sisäpuolella).

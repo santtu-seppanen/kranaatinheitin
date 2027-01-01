@@ -25,6 +25,8 @@ const NAKOLINJA := 3.5  # oman joukkueen heittimien välissä aukko (puolikas le
 const KUVA_SILMA := Vector3(0, 66, 138)  # yleiskuva kaikista kolmesta asemasta
 const KUVA_KATSE := Vector3(0, 0, 18)
 const KUVA_FOV := 62.0
+const AMMUNNAN_KATSE := Vector3(0, 32, 18)  # lähdöissä enemmän taivasta: nousevat kranaatit näkyvät
+const LIESKA_KUVASSA := 11.0  # lieskan pituus yleiskuvassa (m): oikeankokoinen ei erottuisi 130 m:n päästä
 const KYLTTI := Vector3(3.3, 0, -2.7)
 const ALUSTA := Vector3(-3.1, 0, 8.7)  # tyhjä kuljetusalusta heittimen takana
 const AUTO := Vector3(6.0, 0, 17.0)
@@ -186,14 +188,21 @@ func savu(nro: int) -> void:
 	var m := suu(nro)
 	var yleiskuva: bool = peli._cam_mode == "komppania"
 	var k := 4.0 if yleiskuva else 1.0
-	peli._puff(m + d * 0.3 * k, Color(1.0, 0.78, 0.35), 1.0, 0.25, 0.0, d * 2.0, true)
+	peli.Suuliekki.tee(peli._stage, m, d.normalized(), LIESKA_KUVASSA if yleiskuva else peli.LIESKA * peli._kr, 0.32 if yleiskuva else 0.2)
+	if yleiskuva:  # savu vasta lieskan jälkeen
+		peli._after(0.22, _savupilvi.bind(m, d, k, true))
+	else:
+		_savupilvi(m, d, k, false)
+
+
+func _savupilvi(m: Vector3, d: Vector3, k: float, yleiskuva: bool) -> void:
 	for i in 3:
 		peli._puff(m + d * (0.4 + i * 0.7) * k, Color(0.82, 0.82, 0.79), 1.0, 2.2 + i * 0.3, 0.0, d * 2.4 + Vector3(0, 0.3, 0))
 	if yleiskuva:
 		if _iso_savu == null:
 			_iso_savu = QuadMesh.new()
 			_iso_savu.size = Vector2(9, 9)
-		for pf: Array in peli._puffs.slice(-4):
+		for pf: Array in peli._puffs.slice(-3):
 			(pf[0] as MeshInstance3D).mesh = _iso_savu
 
 
@@ -201,7 +210,7 @@ func savu(nro: int) -> void:
 func yleiskuvan_savut() -> void:
 	savu(peli.OMA_RYHMA)
 	for nro: int in _ampui:
-		if _kello - float(_ampui[nro]) < 1.5:
+		if nro != peli.OMA_RYHMA and _kello - float(_ampui[nro]) < 1.5:
 			savu(nro)
 
 

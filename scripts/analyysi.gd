@@ -26,6 +26,8 @@ static func tee(peli) -> Dictionary:
 static func _tehtavarivi(peli, i: int) -> String:
 	var r: Dictionary = peli._results[i]
 	var t := "Tehtävä %d: %d laukausta, kaatui %d/%d, %d s" % [i + 1, r.shots, r.fallen, r.of, int(r.time)]
+	if r.has("korsut"):
+		t += ", korsuja %d/%d" % [r.korsut.x, r.korsut.y]
 	if r.loppu != "":
 		t += ", " + String(r.loppu)
 	return t + (", %d p" % int(r.pts) if peli.role == "johtaja" else "")

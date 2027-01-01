@@ -85,13 +85,19 @@ miljoonaa (ennen 0,92), ruutuaika noin 8 ms (M4 Pro).
 ## Paistettu maailma ja kaukomaa
 
 **Lataus.** Maasto, metsä, aluskasvit ja animaatioiden sovitus ovat joka kerta samat, joten ne lasketaan etukäteen
-(`tools/paista_maailma.tscn` -> `assets/maasto/maailma.res`, `mpfb/*_animaatiot.res`) ja luetaan käynnistyksessä suoraan
+(`tools/paista_maailma.tscn` -> `assets/maasto/maailma.res` ja `maailma_raskas.res`, `mpfb/*_animaatiot.res`) ja luetaan käynnistyksessä suoraan
 verkoiksi ja MultiMesh-puskureiksi (`_haettu`). Ajoneuvot arvotaan, joten niiden kohdalle osuvat puut ja kasvit
 piilotetaan latauksessa. Puulista katkaisua varten puretaan vasta ensimmäisellä käyttökerralla. Maan tekstuurit ovat
 512 px. Mitattuna (kahden ytimen kone ilman näytönohjainta) rakennusvaiheet 2,1–2,6 s → 0,4–0,65 s.
 
-**Maailman koko.** Tulitehtävät ammutaan panoksilla 0 ja 1 (enintään 840 m), joten maasto ulottuu noin 1,1 km:iin ja
+**Maailman koko.** Kevyellä heittimellä tulitehtävät ammutaan panoksilla 0 ja 1 (enintään 840 m), joten maasto ulottuu noin 1,1 km:iin ja
 metsä 950 m:iin (`MAAILMAN_REUNA`, `METSAN_REUNA`). Aseman takana metsää on vain 180 m, koska kamera ei näe kauemmas.
+
+**Raskaan maailma.** Raskaan maalit ovat 1,5–2,7 km:n päässä, joten sillä on oma, 3 km syvä maailmansa. Sama koodi laskee sen eri
+mitoilla (`_maailman_mitat`, `Raskas.MAALIT`): jyrkkenevä rinne nostaa kaukaiset maalit näkyviin etumaaston metsän yli, ja metsä on
+harvempaa kauempana. Maailma vaihtuu, kun vaikeustaso valitaan (`_vaihda_maailma`). Mitattuna (M4 Pro) vaihto kestää noin 0,7 s, ja
+aloitusnäkymässä on 4,1 miljoonaa kolmiota (kevyellä 2,6) ja 253 piirtokutsua (230); ruutuaika on kummallakin näytön
+120 Hz:n rajalla. Puhelimella tai selaimessa raskasta ei ole mitattu.
 
 **Kranaatin lento.** Rata on paraabeli, joka lähtee putken kulmassa: lakikorkeus on matka × tan(kulma) / 4
 (`lakikorkeus`), joten pieni koro lentää korkealta ja putoaa jyrkästi. Lentoaika on pelin lyhennetty vakio. Kamera seuraa
@@ -215,6 +221,14 @@ jonka vetoaisa haarautuu vastimen kannatinvarsiin, sekä vihreä pressulavainen 
   miehistöä kohden, ei luurankoja. Heittimet, alustat, autot ja kyltit ovat MultiMesheinä. Aja paisto uudelleen, kun hahmot, raskas heitin
   tai sen lataus muuttuvat. Ruudut (`RUUDUT`) vaihtuvat latauksen ja laukauksen mukaan. Puut raivataan asemista ja 1. joukkueen heittimien välistä vain käynnissä olevasta pelistä (`poista_puu`).
 - Seisova lataaja: `RASKAS_LATAAJA`. Pyrstö on suulla tavallista syvemmällä (`Raskas.PITO`), jotta hän ylettyy runkoon myös putken ollessa pystyssä.
+
+**Linnoitteet** (`scripts/linnoitus.gd`). Korsu on maakumpu (`maasto`-materiaali), jonka edessä on hirsiseinä, ampuma-aukko ja
+kattohirret. Jokainen korsu on oma solmunsa, koska täysosuma vaihtaa sen raunioksi; säkit ja piikkilangat ovat yksi yhdistetty verkko
+maalia kohden.
+
+**Suulieska** (`scripts/suuliekki.gd`). Kolme ristikkäistä tasoa putken suunnassa ja kohinasta laskettu liekin kuva, yksi yhteinen
+materiaali. Savu alkaa vasta lieskan hiipuessa, ettei se peitä sitä. Komppanian yleiskuvassa lieska on 11 m pitkä, koska
+oikeankokoinen ei erottuisi 130 m:n päästä.
 
 ## Räjähdys ja viholliset
 

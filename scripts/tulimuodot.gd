@@ -72,7 +72,7 @@ func kesken() -> bool:
 
 ## Kolmelle tulitehtävälle kolme eri tulimuotoa.
 func arvo_muodot() -> void:
-	_muodot = MUODOT.duplicate()
+	_muodot = MUODOT.filter(func(m: String) -> bool: return m != "sulku" or not peli.raskas)  # raskaan maali on linnoitettu: ei estettä
 	for i in range(_muodot.size() - 1, 0, -1):
 		var j: int = peli.rng.randi() % (i + 1)
 		var v = _muodot[i]
@@ -200,7 +200,7 @@ func paina() -> void:
 			var yhteis := _kutsulla and _sanottu >= 2
 			peli._paasta_kranaatti(_viimeinen, _id)
 			if not yhteis:  # muut ryhmät ampuvat omaan tahtiinsa; yhteislaukauksessa ne ovat jo saaneet komennon
-				_muut_ampuvat(peli.RYHMAN_HEITTO)
+				_muut_ampuvat(false)
 			_tulta_t = INF
 			_jatka()
 
@@ -211,18 +211,18 @@ func _jatka() -> void:
 	var id := _id
 	var ammuttu: int = peli._series.filter(func(sr: Array) -> bool: return sr[4] == peli.OMA_RYHMA).size() + 1  # juuri päästetty
 	if ammuttu < n:  # puoli sekuntia lisää: lähtö ehtii näkyä ennen kameran paluuta
-		peli._after(peli.laukaisuviive() + 0.2 + 0.5, func() -> void:
+		peli._after(peli.laukaisuviive() + (2.6 if peli.raskas and peli.koord() and not peli.isku() else 0.7), func() -> void:
 			if id != peli._sarja_id or peli._done:
 				return
 			peli._set_cam("johtaja")
 			_laukaus(ammuttu == n - 1, false))
 
 
-func _muut_ampuvat(heitto: float) -> void:
+func _muut_ampuvat(yhteislaukaus: bool) -> void:
 	if not peli.koord():
 		return
 	for nro: int in peli._muut():
-		peli._after(peli.laukaisuviive() + peli.rng.randf_range(-heitto, heitto), peli._ryhma_ampuu.bind(nro, _id))
+		peli._after(peli.laukaisuviive() + peli.muun_viive(_viimeinen, yhteislaukaus), peli._ryhma_ampuu.bind(nro, _id))
 
 
 func _merkki(merkki: String, sana: String) -> void:
@@ -300,7 +300,7 @@ func askel(delta: float) -> void:
 		if _sanottu == 1 and kello >= _tulta_t:
 			_sanottu = 2
 			peli._say("valvoja", "TULTA!", 1.6)
-			_muut_ampuvat(peli.VIIMEINEN_HEITTO)
+			_muut_ampuvat(true)
 	if peli.auto and _botin_vuoro():
 		paina()
 

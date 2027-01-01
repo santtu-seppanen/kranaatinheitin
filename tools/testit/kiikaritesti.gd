@@ -320,10 +320,32 @@ func _komppania(peli: Node) -> void:
 					p += (sr[0] - tp) / 3.0
 			var ero := Vector2(p.x, p.z).length()
 			_ok(ero > 15.0 and ero < 32.0, "maali %d: %d. joukkueen iskemät %.0f m maalista" % [ti + 1, j, ero])
+		_linnoitus(peli, ti)
 	peli.set("_flying", [])
 	peli.set("_series", [])
 	peli.set("_seq", [])
 	peli.call("_aseta_ase", false)
+
+
+## Raskaan maalit: kaukana, käsketyn panoksen kantamalla, tasolla, ja korsu sortuu vain täysosumasta.
+func _linnoitus(peli: Node, ti: int) -> void:
+	var m: Dictionary = G.TARGETS[ti]
+	_ok(float(m.r) >= 1500.0 and G.range_of(G.E_MAX, m.p) > float(m.r) + G.EST_MATKA and G.range_of(G.E_MIN, m.p) < float(m.r) - G.EST_MATKA,
+		"raskas maali %d: %d m panoksella %d" % [ti + 1, int(m.r), int(m.p)])
+	_ok(G.TASO_ALUE.has_point(peli.get("_tj")) and G.TASO_ALUE.has_point(peli.get("_tahystys")), "raskas maali %d tasolla" % (ti + 1))
+	var silma := Vector3(0, 1.7, 0)
+	var maali := G.ground_at(m.s, m.r) + Vector3(0, 1.5, 0)
+	_ok(range(1, 60).all(func(i: int) -> bool:
+		var p := silma.lerp(maali, i / 60.0)
+		return p.y > G._h(p.x, p.z)), "raskas maali %d: maasto ei peitä maalia" % (ti + 1))
+	var korsut: Array = peli.get("_props")[ti].korsut
+	var eka: Vector3 = (korsut[0].n as Node3D).global_position
+	peli.call("_hit_props", eka + Vector3(float(korsut[0].sade) + 4.0, 0, 0), 12.0, 0)
+	_ok(peli.call("korsuja", ti).x == 0, "läheltä mennyt ei sorruta korsua")
+	peli.call("_hit_props", eka, 2.5, 0)
+	_ok(peli.call("korsuja", ti).x == 0, "sirpale ei sorruta korsua")
+	peli.call("_hit_props", eka, 12.0, 0)
+	_ok(peli.call("korsuja", ti) == Vector2i(1, korsut.size()), "täysosuma sorruttaa korsun")
 
 
 func _kuvassa(cam: Camera3D, p: Vector3) -> bool:
