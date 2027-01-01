@@ -6,20 +6,25 @@ extends Node3D
 
 const B := preload("res://scripts/build.gd")
 const Korpi := preload("res://scripts/korpi.gd")
+const Looks := preload("res://scripts/looks.gd")
 
 const TIEDOSTO := "res://assets/characters/miehisto.res"
 ## Miehistön ruudut (s latauksen alusta): lepo, kranaatin luovutus, nosto, suulla, putkessa, HUOMIO, laukaus.
 const RUUDUT := [0.0, 1.0, 1.5, 2.2, 2.6, 2.95, 3.25]
 const LAUKAUS_KESTO := 0.5  # laukausruutu näkyy näin kauan (s)
 ## numero -> asema (x, z) omasta heittimestä (m). Joukkueen keskimmäinen heitin on hieman edempänä.
-const ASEMAT := {1: Vector2(-26, 2), 2: Vector2(0, 0), 3: Vector2(27, 1), 4: Vector2(-136, 34), 5: Vector2(-112, 28), 6: Vector2(-88, 34),
-	7: Vector2(88, 34), 8: Vector2(112, 28), 9: Vector2(136, 34)}
+const ASEMAT := {1: Vector2(-26, 2), 2: Vector2(0, 0), 3: Vector2(27, 1), 4: Vector2(-116, 34), 5: Vector2(-93, 28), 6: Vector2(-70, 34),
+	7: Vector2(70, 34), 8: Vector2(93, 28), 9: Vector2(116, 34)}
 ## numero -> iskemän paikka maalista (m): joukkueet suuntaavat samaan maaliin, ja iskemät peittävät sen kolmena rivinä.
 const ISKEMAT := {1: Vector3(-20, 0, 0), 2: Vector3.ZERO, 3: Vector3(20, 0, 0), 4: Vector3(-13, 0, -18), 5: Vector3(7, 0, -18), 6: Vector3(27, 0, -18),
 	7: Vector3(-27, 0, 18), 8: Vector3(-7, 0, 18), 9: Vector3(13, 0, 18)}
 const VARIT := [Color(1.0, 0.95, 0.8), Color(1.0, 0.72, 0.35), Color(0.55, 0.85, 1.0)]  # joukkueittain
 const RAIVAUS := 7.5  # aukko heittimen ympärillä (m)
 const AMPUMA_AUKKO := 32.0  # ja putken edessä
+const NAKOLINJA := 3.5  # oman joukkueen heittimien välissä aukko (puolikas leveys, m): naapurit näkyvät omalle heittimelle
+const KUVA_SILMA := Vector3(0, 66, 138)  # yleiskuva kaikista kolmesta asemasta
+const KUVA_KATSE := Vector3(0, 0, 18)
+const KUVA_FOV := 62.0
 const KYLTTI := Vector3(3.3, 0, -2.7)
 const ALUSTA := Vector3(-3.1, 0, 8.7)  # tyhjä kuljetusalusta heittimen takana
 const AUTO := Vector3(6.0, 0, 17.0)
@@ -51,11 +56,9 @@ func asema(nro: int) -> Vector3:
 func rakenna(game: Node) -> void:
 	peli = game
 	var lib: MeshLibrary = load(TIEDOSTO)
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.roughness = 0.9
-	mat.metallic_specular = 0.25
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/miehisto.gdshader")
+	mat.set_shader_parameter("kuvio", Looks.camo_texture())
 	for i in RUUDUT.size():
 		_verkot.append(lib.get_item_mesh(lib.find_item_by_name("miehet_%d" % i)))
 	var heittimet: Array[Transform3D] = []
@@ -79,9 +82,8 @@ func rakenna(game: Node) -> void:
 		var valli := Node3D.new()
 		valli.position = p
 		valli.rotation.y = PI  # maalien poteroissa kulkuaukko on edessä, asemassa takana
-		peli._stage.add_child(valli)
+		add_child(valli)
 		peli._rakenna_valli(valli)
-		valli.reparent(self)
 		var mi := MeshInstance3D.new()
 		mi.mesh = _verkot[0]
 		mi.material_override = mat
@@ -133,6 +135,9 @@ func _numero(nro: int, p: Vector3) -> void:
 func _raivaa() -> void:
 	for puu: Dictionary in peli._puut:
 		if puu.poikki or absf(puu.p.x) > 160.0 or absf(puu.p.z) > 70.0:
+			continue
+		if absf(puu.p.z - 1.0) < NAKOLINJA and absf(puu.p.x) < 27.0:
+			peli.poista_puu(puu)
 			continue
 		for nro: int in ASEMAT:
 			if nro == 2:  # oma asema on jo auki

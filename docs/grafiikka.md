@@ -210,6 +210,10 @@ jonka vetoaisa haarautuu vastimen kannatinvarsiin, sekä vihreä pressulavainen 
   kädessä ja antaa merkit oikealla: HUOMIO kiristää narun, TULTA on nykäisy (`_narukasi`, `_veda_narusta`). Laukaus lähtee samalla hetkellä latauksen
   alusta kuin kevyellä, joten sarjojen tahti ja pisteytys eivät muutu. Naru (`scripts/laukaisunaru.gd`) on yksi MultiMesh. Tähystäessä se on maassa
   johtajan vieressä, koska kiikari vaatii molemmat kädet.
+- **Komppania** (`scripts/komppania.gd`): kolme joukkuetta omissa asemissaan, heittimet 1–3, 4–6 ja 7–9. Pelaajan heitin on 2. Muiden
+  kahdeksan heittimen miehistö ja kalusto on paistettu oman ryhmän hahmoista (`tools/paista_miehisto.tscn` -> `miehisto.res`): yksi verkko
+  miehistöä kohden, ei luurankoja. Heittimet, alustat, autot ja kyltit ovat MultiMesheinä. Aja paisto uudelleen, kun hahmot, raskas heitin
+  tai sen lataus muuttuvat. Puut raivataan asemista ja 1. joukkueen heittimien välistä vain käynnissä olevasta pelistä (`poista_puu`).
 - Seisova lataaja: `RASKAS_LATAAJA`. Pyrstö on suulla tavallista syvemmällä (`Raskas.PITO`), jotta hän ylettyy runkoon myös putken ollessa pystyssä.
 
 ## Räjähdys ja viholliset

@@ -228,6 +228,9 @@ vuorotellen, kunnes kumpikin on kohdallaan.
 heittimellä (120 KRH 92:n mukaan), jonka kuorma-auto vetää asemaan. Säännöt, komennot ja maalit ovat samat; näissä on eroa:
 
 - Asemaanajo on oma kohtauksensa (alla).
+- Heitin kuuluu kranaatinheitinkomppaniaan: kolme joukkuetta omissa asemissaan, kussakin kolme heitintä (1–3, 4–6 ja 7–9). Sinun heittimesi
+  on numero 2. Ensimmäisen tulitehtävän alussa näkyy yleiskuva, jossa heittimet on numeroitu, ja asemissa on numerokyltit.
+  Muut joukkueet eivät vielä ammu mukana.
 - Kantamat panoksittain ovat 750, 840, 1 700, 2 900, 4 900 ja 7 300 m (koro 750). Panokset 0 ja 1 ovat samat kuin kevyellä,
   koska maalit ovat yhtä kaukana.
 - Lataaja nostaa kranaatin seisaaltaan suulle ja pudottaa sen heti putkeen. Kranaatti ei lähde itsestään: **johtaja laukaisee

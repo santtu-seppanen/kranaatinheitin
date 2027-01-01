@@ -266,9 +266,7 @@ func _raivaa_ura() -> void:
 		var p := Vector2(puu.p.x, puu.p.z)
 		if puu.poikki or p.length() > 45.0 or not ura.any(func(q: Vector2) -> bool: return q.distance_to(p) < URA):
 			continue
-		puu.poikki = true  # kranaatti ei enää katkaise
-		for o: Array in puu.osat:
-			(peli.get("_puu_mm")[o[0]] as MultiMesh).set_instance_transform(o[1], Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(p.x, -5.0, p.y)))
+		peli.poista_puu(puu)
 
 
 # --- Hahmojen reitit ---------------------------------------------------------------------------------------------------

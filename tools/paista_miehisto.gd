@@ -6,12 +6,14 @@ extends Node
 
 const Raskas := preload("res://scripts/raskas.gd")
 const Komppania := preload("res://scripts/komppania.gd")
+const Looks := preload("res://scripts/looks.gd")
 
 const KORO := 500.0
-const MIES_KOLMIOITA := 2200
+const MIES_KOLMIOITA := 2200  # iho ja vaatteet
+const VARUSTE_KOLMIOITA := 900  # kypärä ja muut jäykät varusteet harvennetaan erikseen, muuten ne katoaisivat vaatteiden alta
 const KALUSTO_KOLMIOITA := 3000
 const MIEHET := ["suuntaaja", "apusuuntaaja", "lataaja", "ammusmies", "johtaja"]
-const POIS := ["eyelashes", "eyebrow", "low-poly", "short"]
+const POIS := ["eyelashes", "eyebrow", "short"]
 
 var g: Node
 var _kuvat := {}
@@ -50,7 +52,8 @@ func _ready() -> void:
 			t += 0.05
 		var osat: Array = []
 		for r: String in MIEHET:
-			osat.append(_harvenna(_kokoa(g._people[r]), MIES_KOLMIOITA))
+			osat.append(_harvenna(_kokoa(g._people[r], 1), MIES_KOLMIOITA))
+			osat.append(_harvenna(_kokoa(g._people[r], 2), VARUSTE_KOLMIOITA))
 		if g._held != null:
 			osat.append(_kokoa(g._held))
 		_lisaa(lib, lib.get_item_list().size(), "miehet_%d" % i, _tiivista(osat, 0))
@@ -65,14 +68,18 @@ func _lisaa(lib: MeshLibrary, id: int, nimi: String, m: Mesh) -> void:
 	print(nimi, " kolmioita ", m.surface_get_array_index_len(0) / 3, " ", m.get_aabb())
 
 
-## Solmun näkyvät verkot maailman avaruudessa: [kärjet, normaalit, värit, indeksit]. Tekstuurin väri kärkiväriksi.
-func _kokoa(juuri: Node3D) -> Array:
-	var ulos := [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedInt32Array()]
+## Solmun näkyvät verkot maailman avaruudessa: [kärjet, normaalit, värit, UV, indeksit]. Tekstuurin väri tulee
+## kärkiväriksi, paitsi maastokuvio, joka jää tekstuuriksi (alfa 0, shaders/miehisto.gdshader).
+## osat: 0 = kaikki, 1 = luurangon mukana taipuvat, 2 = jäykät.
+func _kokoa(juuri: Node3D, osat := 0) -> Array:
+	var ulos := [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array(), PackedInt32Array()]
 	var solmut: Array = juuri.find_children("*", "MeshInstance3D", true, false)
 	if juuri is MeshInstance3D:
 		solmut.append(juuri)
 	for mi: MeshInstance3D in solmut:
 		if not mi.is_visible_in_tree() or mi.mesh == null or POIS.any(func(s: String) -> bool: return s in String(mi.name)):
+			continue
+		if osat == 1 and mi.skin == null or osat == 2 and mi.skin != null:
 			continue
 		for pinta in mi.mesh.get_surface_count():
 			_pinta(ulos, mi, pinta)
@@ -81,6 +88,9 @@ func _kokoa(juuri: Node3D) -> Array:
 
 func _pinta(ulos: Array, mi: MeshInstance3D, pinta: int) -> void:
 	var lepo: Array = mi.mesh.surface_get_arrays(pinta)
+	if lepo.is_empty() or lepo[Mesh.ARRAY_VERTEX] == null or lepo[Mesh.ARRAY_NORMAL] == null:
+		print("ohitettu: ", mi.get_path(), " ", mi.mesh, " ", lepo.size())
+		return
 	var vs: PackedVector3Array = lepo[Mesh.ARRAY_VERTEX]
 	var ns: PackedVector3Array = lepo[Mesh.ARRAY_NORMAL]
 	var vl := vs.duplicate()
@@ -90,6 +100,11 @@ func _pinta(ulos: Array, mi: MeshInstance3D, pinta: int) -> void:
 		xf = sk.global_transform
 		_nahka(mi, sk, lepo, vs, ns)
 	var cs := _varit(mi, pinta, lepo)
+	var mat := mi.get_active_material(pinta)
+	var uvt: Variant = lepo[Mesh.ARRAY_TEX_UV]
+	var skaala := Vector2(mat.uv1_scale.x, mat.uv1_scale.y) if mat is StandardMaterial3D else Vector2.ONE
+	# Kaksipuolisena piirretty kypärä on tehty sisäpinta ulospäin: käännetään, koska tämä verkko on yksipuolinen.
+	var nurin: bool = mat is StandardMaterial3D and mat.cull_mode == BaseMaterial3D.CULL_DISABLED
 	var nb := xf.basis.inverse().transposed()
 	var iho := mi.skin != null and mi.name == "Body"
 	var uusi := PackedInt32Array()
@@ -99,15 +114,18 @@ func _pinta(ulos: Array, mi: MeshInstance3D, pinta: int) -> void:
 	for t in range(0, ix.size(), 3):
 		if iho and range(3).any(func(q: int) -> bool: return vl[ix[t + q]].y < 1.44 and absf(vl[ix[t + q]].x) < 0.60):
 			continue  # vaatteiden alla
-		for q in 3:
+		for q: int in ([0, 2, 1] if nurin else [0, 1, 2]):
 			var k := ix[t + q]
 			if uusi[k] < 0:
 				uusi[k] = ulos[0].size()
-				var n := (nb * ns[k]).normalized()
+				var n := (nb * ns[k]).normalized() * (-1.0 if nurin else 1.0)
 				ulos[0].append(xf * vs[k])
 				ulos[1].append(n)
-				ulos[2].append(cs[k] * lerpf(0.62, 1.0, smoothstep(-0.9, 0.35, n.y)))  # alapinnat varjossa
-			ulos[3].append(uusi[k])
+				var v := cs[k] * lerpf(0.62, 1.0, smoothstep(-0.9, 0.35, n.y))  # alapinnat varjossa
+				v.a = cs[k].a
+				ulos[2].append(v)
+				ulos[3].append((uvt[k] as Vector2) * skaala if uvt != null else Vector2.ZERO)
+			ulos[4].append(uusi[k])
 
 
 func _varit(mi: MeshInstance3D, pinta: int, lepo: Array) -> PackedColorArray:
@@ -117,24 +135,29 @@ func _varit(mi: MeshInstance3D, pinta: int, lepo: Array) -> PackedColorArray:
 	cs.fill(Color.WHITE)
 	var mat := mi.get_active_material(pinta)
 	var vari := Color.WHITE
+	var valmis := false  # kärkiväri sellaisenaan
 	var tx: Texture2D = null
 	if mat is StandardMaterial3D:
 		vari = mat.albedo_color
 		tx = mat.albedo_texture
 		if mat.vertex_color_use_as_albedo and lepo[Mesh.ARRAY_COLOR] != null:
 			cs = (lepo[Mesh.ARRAY_COLOR] as PackedColorArray).duplicate()
+			valmis = true
 	elif mat is ShaderMaterial:
 		var c: Variant = mat.get_shader_parameter("color")
-		vari = c if c is Color else Color(0.25, 0.27, 0.2)
+		if c == null:
+			c = mat.get_shader_parameter("vari")  # liivi
+		vari = c if c is Color else Color(c.x, c.y, c.z).linear_to_srgb()
 		var x: Variant = mat.get_shader_parameter("tex")
 		tx = x if x is Texture2D else null
-	var kuva := _kuva(tx)
+	var kuvio := tx != null and tx.resource_path == Looks.CAMO_PNG
+	var kuva := _kuva(tx) if not kuvio else null
 	for k in n:
 		if kuva != null and lepo[Mesh.ARRAY_TEX_UV] != null:
 			var uv: Vector2 = lepo[Mesh.ARRAY_TEX_UV][k]
 			cs[k] *= kuva.get_pixel(int(fposmod(uv.x, 1.0) * (kuva.get_width() - 1)), int(fposmod(uv.y, 1.0) * (kuva.get_height() - 1)))
 		cs[k] *= vari
-		cs[k].a = 1.0
+		cs[k].a = 0.0 if kuvio else 1.0 if valmis else 0.75
 	return cs
 
 
@@ -142,7 +165,8 @@ func _kuva(tx: Texture2D) -> Image:
 	if tx == null:
 		return null
 	if not _kuvat.has(tx):
-		var k := tx.get_image()
+		var k: Image = tx.get_image() if tx.resource_path == "" else Image.load_from_file(tx.resource_path)  # --headless ei lue kuvaa tekstuurista
+		print("kuva ", tx.resource_path, " ", k)
 		if k.is_compressed():
 			k.decompress()
 		_kuvat[tx] = k
@@ -176,7 +200,8 @@ func _taulukot(o: Array) -> Array:
 	arr[Mesh.ARRAY_VERTEX] = o[0]
 	arr[Mesh.ARRAY_NORMAL] = o[1]
 	arr[Mesh.ARRAY_COLOR] = o[2]
-	arr[Mesh.ARRAY_INDEX] = o[3]
+	arr[Mesh.ARRAY_TEX_UV] = o[3]
+	arr[Mesh.ARRAY_INDEX] = o[4]
 	return arr
 
 
@@ -184,31 +209,31 @@ func _harvenna(o: Array, kolmioita: int) -> Array:
 	var im := ImporterMesh.new()
 	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, _taulukot(o))
 	im.generate_lods(60.0, 0.0, [])
-	var ix: PackedInt32Array = o[3]
+	var ix: PackedInt32Array = o[4]
 	for l in im.get_surface_lod_count(0):
 		var ehdokas := im.get_surface_lod_indices(0, l)
 		if ehdokas.size() / 3 >= kolmioita * 0.6:
 			ix = ehdokas
 	var uusi := {}
-	var ulos := [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedInt32Array()]
+	var ulos := [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array(), PackedInt32Array()]
 	for k in ix:
 		if not uusi.has(k):
 			uusi[k] = ulos[0].size()
-			for q in 3:
+			for q in 4:
 				ulos[q].append(o[q][k])
-		ulos[3].append(uusi[k])
+		ulos[4].append(uusi[k])
 	return ulos
 
 
 ## Palat yhdeksi verkoksi, jossa on valmiina kaukotasot (LOD).
 func _tiivista(palat: Array, kolmioita: int) -> Mesh:
-	var o := [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedInt32Array()]
+	var o := [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array(), PackedInt32Array()]
 	for p: Array in palat:
 		var alku: int = o[0].size()
-		for q in 3:
+		for q in 4:
 			o[q].append_array(p[q])
-		for k: int in p[3]:
-			o[3].append(k + alku)
+		for k: int in p[4]:
+			o[4].append(k + alku)
 	if kolmioita > 0:
 		o = _harvenna(o, kolmioita)
 	var im := ImporterMesh.new()

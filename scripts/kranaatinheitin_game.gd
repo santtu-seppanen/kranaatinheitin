@@ -29,6 +29,7 @@ const Asemaanajo := preload("res://scripts/asemaanajo.gd")
 const AsemaanajoRaskas := preload("res://scripts/asemaanajo_raskas.gd")
 const Raskas := preload("res://scripts/raskas.gd")
 const Laukaisunaru := preload("res://scripts/laukaisunaru.gd")
+const Komppania := preload("res://scripts/komppania.gd")
 const Liivi := preload("res://scripts/liivi.gd")
 const Suuntain := preload("res://scripts/suuntain.gd")
 const Maastopuku := preload("res://scripts/maastopuku.gd")
@@ -1181,6 +1182,15 @@ var _puut: Array = []:
 					"lev": luvut[k + 5], "osat": osat, "poikki": false})
 		return _puut
 var _lasketut_puut: Array = []
+
+
+## Puu pois tästä pelistä (ajoura, asemat): paistettu metsä ei muutu, vain sen esiintymä siirtyy maan alle.
+func poista_puu(puu: Dictionary) -> void:
+	puu.poikki = true  # kranaatti ei enää katkaise
+	for o: Array in puu.osat:
+		(_puu_mm[o[0]] as MultiMesh).set_instance_transform(o[1], Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(puu.p.x, -5.0, puu.p.z)))
+
+
 
 
 func _laske_metsa() -> Dictionary:
@@ -3884,6 +3894,15 @@ func _aseta_ase(iso: bool) -> void:
 			(_people[r] as Node3D).rotation.y = _paikat[r][1]
 	if _people.has("lataaja"):
 		_kneel.call_deferred(_people.lataaja)
+	if iso and _komppania == null:
+		_komppania = Komppania.new()
+		_stage.add_child(_komppania)
+		_komppania.rakenna(self)
+	if _komppania != null:
+		_komppania.visible = iso
+
+
+var _komppania: Node3D  # raskaalla muut kahdeksan heitintä asemissaan
 
 
 func _roolit() -> Array:
@@ -4063,7 +4082,7 @@ func _start_target() -> void:
 		val_p = 0
 		val_e = PERUSKORO
 		_narrate("Maali %d/3: %s. JOUKKUEENJOHTAJA: %s" % [target_i + 1, t.desc, _tm.kasky()], 99.0)
-	_set_cam("wide")
+	_set_cam("komppania" if raskas and target_i == 0 else "wide")  # raskaalla ensin koko komppania asemissaan
 	if laskija:  # taso aukeaa itsestään, kun tulenjohto aloittaa tulikomennon; Enter avaa sen heti
 		var tehtava := target_i
 		_after(TASO_AUKEAA, func() -> void:
@@ -7525,6 +7544,10 @@ func _set_cam(mode: String) -> void:
 	match mode:
 		"wide":  # koko heitinryhmä, maavalli ja ympäristöä; laskija tasonsa ääressä renkaan ulkopuolella kulmassa
 			_fit(Vector3(0.45, 0.8, 1.0), Vector3(-0.5, 0.5, 0.2), _crew_points() + _rengas_points(), 0.8, 48.0, true)
+		"komppania":  # raskaan kaikki kolme asemaa takaa yläviistosta, heittimillä numerot (_draw_komppania)
+			_cam_eye = Komppania.KUVA_SILMA
+			_cam_look = Komppania.KUVA_KATSE
+			_cam_fov = Komppania.KUVA_FOV
 		"johtaja":
 			_fit(Vector3(0.5, 0.75, 1.0), Vector3(-0.5, 0.7, -0.6), _heitin_points() + [Vector3(-1.5, 1.9, 1.4), Vector3(1.05, 0.0, 0.75)], 0.8, 50.0, true)
 		"suuntaaja":
@@ -7697,6 +7720,26 @@ func _draw_lento(s: Vector2, k: float) -> void:
 			var p: Vector3 = (fl[0] as Node3D).global_position
 			if not _cam.is_position_behind(p):
 				_lentoteksti(_cam.unproject_position(p) * mitta + Vector2(16, -8) * k, str(fl[8]), 16, HEITINVARIT[fl[8]], k)
+
+
+## Komppanian yleiskuvaan heittimien numerot ja joukkueiden nimet; oma heitin on merkitty.
+func _draw_komppania(s: Vector2, k: float) -> void:
+	var mitta := s / Vector2(_vp.size)
+	for nro: int in Komppania.ASEMAT:
+		var p: Vector3 = _komppania.asema(nro) + Vector3(0, 1.0, 0)
+		if _cam.is_position_behind(p):
+			continue
+		var q := _cam.unproject_position(p) * mitta
+		var vari := Komppania.vari(nro)
+		var n := q - Vector2(0, 46) * k
+		_view.draw_line(q - Vector2(0, 6) * k, n + Vector2(0, 14) * k, vari, 2.0 * k, true)
+		_view.draw_circle(n, 15.0 * k, Color(0.07, 0.08, 0.05, 0.85))
+		_view.draw_arc(n, 15.0 * k, 0.0, TAU, 32, vari, (4.0 if nro == OMA_RYHMA else 2.0) * k, true)
+		_lentoteksti(n + Vector2(0, 7) * k, str(nro), 20, vari, k)
+		if nro % 3 == 2:
+			_lentoteksti(q + Vector2(0, 34) * k, "%d. JOUKKUE" % Komppania.joukkue(nro), 16, vari, k)
+		if nro == OMA_RYHMA:
+			_lentoteksti(n - Vector2(0, 24) * k, "SINÄ", 15, vari, k)
 
 
 ## Heitinryhmien tunnusvärit lentonäkymässä.
@@ -7963,7 +8006,7 @@ func _update_cam(delta: float) -> void:
 	if _cam_mode == "lento" and not _flying.is_empty():
 		_lentokamera()
 		return
-	_ymparisto.fog_density = SUMU
+	_ymparisto.fog_density = SUMU * (0.25 if _cam_mode == "komppania" else 1.0)
 	var jolt := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * _shake * 0.03
 	_cam.fov = _cam_fov
 	_cam.look_at_from_position(_cam_eye + jolt, _cam_look)
@@ -8025,6 +8068,8 @@ func _draw_ui() -> void:
 		_draw_binoculars(s, k)
 	elif _cam_mode == "lento" and not _flying.is_empty():
 		_draw_lento(s, k)
+	elif _cam_mode == "komppania":
+		_draw_komppania(s, k)
 	_bubble_rects.clear()
 	if _note_t > 0.0 and _note != "":
 		var nr := _kerronta_rect(s, k)
@@ -8236,7 +8281,7 @@ func _wrap_lines(text: String, w: float, size: int) -> Array:
 ## Puhekupla puhujan pään yläpuolella. Ruudun ulkopuolinen puhuja: kupla yläreunaan.
 func _draw_bubble(r: String, text: String, s: Vector2, k: float) -> void:
 	var ch: Node3D = _people.get(r)
-	if ch == null and r != "ryhmat" or phase == "cutscene" or iskua_katsotaan() or ((_kiikari_hold or _cam_mode == "lento") and not phase in ["rike", "tulos"]):
+	if ch == null and r != "ryhmat" or phase == "cutscene" or iskua_katsotaan() or ((_kiikari_hold or _cam_mode in ["lento", "komppania"]) and not phase in ["rike", "tulos"]):
 		return
 	var head := Vector3.ZERO if ch == null else ch.to_global(ch.bone_position("Head")) + Vector3(0, 0.3, 0)
 	var tip := Vector2(s.x * (0.7 if ch == null else 0.5), s.y * 0.3)
