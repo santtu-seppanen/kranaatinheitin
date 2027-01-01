@@ -5721,6 +5721,7 @@ func _try_fire() -> void:
 	_series.clear()
 	_sarja_id += 1
 	_yhteis = 0
+	_putkessa = false
 	if _poydalla < _rounds:  # vain esteessä, kun kannellinen on ammuttu
 		_tayta_ammuspoyta()
 	_maalissa_nahty = false
@@ -5995,7 +5996,7 @@ func _lataa_kranaatti() -> void:
 	_ojennus_alku = alku
 	_ojennus_t = 0.0
 	_ote_irti = false
-	_putkessa = false
+	# _putkessa jää voimaan: edellisen kranaatin narulaukaus voi olla vielä tulossa samalla hetkellä (LATAUS_VALI).
 	if raskas:
 		_komppania.lataa(_muut().keys())
 		_after(PUDOTUS, _irti.bind(false, _sarja_id))

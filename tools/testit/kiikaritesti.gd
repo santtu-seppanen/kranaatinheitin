@@ -51,6 +51,7 @@ func _aja() -> void:
 	_korjaukset(peli)
 	_joukkue(peli)
 	_komppania(peli)
+	await _narulaukaus(peli)
 	_hajonta(peli)
 	_taulukko(peli)
 	_saa(peli)
@@ -338,6 +339,26 @@ func _komppanian_tuli(peli: Node) -> void:
 					p += (sr[0] - tp) / 3.0
 			var ero := Vector2(p.x, p.z).length()
 			_ok(ero > 15.0 and ero < 32.0, "maali %d: %d. joukkueen iskemät %.0f m maalista" % [ti + 1, j, ero])
+
+
+## Raskaan sarjassa seuraavan kranaatin lataus alkaa samalla hetkellä kuin edellinen laukaistaan narulla: jos lataus ehtii
+## ensin, edellisen on silti lähdettävä.
+func _narulaukaus(peli: Node) -> void:
+	peli.call("_aseta_ase", true)
+	peli.set("menetelma", "suora")
+	peli.set("phase", "ammunta")
+	peli.set("_putkessa", true)
+	var ennen := int(peli.get("_shots"))
+	peli.call("_veda_narusta", false, peli.get("_sarja_id"))
+	peli.call("_lataa_kranaatti")
+	await _odota(1.0)
+	_ok(int(peli.get("_shots")) == ennen + 1, "narulaukaus lähtee, vaikka seuraava lataus on jo alkanut")
+	peli.set("_sarja_id", int(peli.get("_sarja_id")) + 1)
+	peli.set("phase", "kasky")
+	peli.set("_flying", [])
+	peli.set("_series", [])
+	peli.set("_seq", [])
+	peli.call("_aseta_ase", false)
 
 
 func _kuvassa(cam: Camera3D, p: Vector3) -> bool:
