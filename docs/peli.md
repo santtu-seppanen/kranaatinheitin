@@ -229,7 +229,7 @@ heittimellä (120 KRH 92:n mukaan), jonka kuorma-auto vetää asemaan. Säännö
 
 - Asemaanajo on oma kohtauksensa (alla).
 - Heitin kuuluu kranaatinheitinkomppaniaan: kolme joukkuetta omissa asemissaan, kussakin kolme heitintä (1–3, 4–6 ja 7–9). Sinun heittimesi
-  on numero 2. Ensimmäisen tulitehtävän alussa näkyy yleiskuva, jossa heittimet on numeroitu, ja asemissa on numerokyltit.
+  on numero 2. Koordinaattimenetelmässä suunnittelet ensin joukkueiden paikat kartalla (alla). Ensimmäisen tulitehtävän alussa näkyy yleiskuva, jossa heittimet on numeroitu, ja asemissa on numerokyltit.
   Kuka ampuu, riippuu menetelmästä (ks. Heitinjoukkue ja komppania).
 - Kantamat panoksittain ovat 750, 840, 1 700, 2 900, 4 900 ja 7 300 m (koro 750). Panokset 0 ja 1 ovat samat kuin kevyellä,
   koska maalit ovat yhtä kaukana.
@@ -311,6 +311,18 @@ ryhmät 1 ja 3 tekevät. Kunkin ryhmän laukaus lähtee satunnaisella viiveellä
 ja siirtää hieman sivuun maalista (20 m taakse ja eteen, 12 m sivulle), jotta tuli leviää. Iskemien keskipiste pysyy käsketyssä
 pisteessä, joten TJ:n korjaukset toimivat samoin kuin joukkueella. Tilanneruutu näyttää joukkueiden arvot komennon jälkeen, ja sarjan
 viimeinen laukaus nähdään yleiskuvasta, jossa kaikki kolme asemaa ampuvat. Iskemät on numeroitu heittimen numerolla.
+
+#### Tuliasemien suunnittelu
+
+Raskaalla koordinaattimenetelmässä roolin valinnan jälkeen, ennen asemaanajoa, avautuu kartta. Siinä näkyvät maalialueet, tiet, järvet ja
+punaisina katkoviivoina tiet, joita maaliosastot voivat edetä kohti asemaa. 1. joukkue on paikallaan. Sijoitat ensin 2. ja sitten 3. joukkueen
+nuolilla (Shift nopeammin) tai napauttamalla karttaa; Enter siirtyy seuraavaan ja lopuksi asemaanajoon.
+
+- Joukkueiden väli on enintään 300 m. Verrokkina on Yhdysvaltain FM 7-90:n hajautettujen heitinjaosten etäisyys; lukua ei ole
+  tarkistettu lähteestä.
+- Väli on vähintään 70 m, eikä joukkue saa olla 1. joukkueen edessä maaleihin päin (pelin omat rajat).
+- Asemat rakentuvat valittuihin paikkoihin. Joukkue, jolta maali on liian kaukana tai lähellä käsketylle panokselle, ampuu omalla
+  panoksellaan, ja tilanneruutu kertoo sen.
 
 ### Este
 

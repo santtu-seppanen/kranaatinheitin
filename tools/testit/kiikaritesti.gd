@@ -291,6 +291,24 @@ func _komppania(peli: Node) -> void:
 	peli.set("menetelma", "suora")
 	_ok((peli.call("_muut") as Dictionary).is_empty(), "suorasuuntaus: vain oma heitin ampuu")
 	peli.set("menetelma", "koord")
+	var su: RefCounted = peli.get("_suunnittelu")
+	_ok(su.este(2, Vector2(-93, 28)) == "" and su.este(2, Vector2(-220, 28)) != "" and su.este(2, Vector2(30, 10)) != ""
+		and su.este(2, Vector2(-93, -10)) != "", "suunnittelu: väli enintään 300 m ja vähintään 70 m, ei 1. joukkueen eteen")
+	# Oletuspaikoilta ja hajallaan 300 m:n rajalla (kauemmas jäävä joukkue voi tarvita toisen panoksen).
+	for paikat: Dictionary in [su.paikat, {1: Vector2.ZERO, 2: Vector2(-150, 200), 3: Vector2(100, 260)}]:
+		su.paikat = paikat
+		var vanha: Node = peli.get("_komppania")
+		if vanha != null:
+			vanha.queue_free()
+			peli.set("_komppania", null)
+		_komppanian_tuli(peli)
+	peli.set("_flying", [])
+	peli.set("_series", [])
+	peli.set("_seq", [])
+	peli.call("_aseta_ase", false)
+
+
+func _komppanian_tuli(peli: Node) -> void:
 	for ti in G.TARGETS.size():
 		var m: Dictionary = G.TARGETS[ti]
 		peli.set("target_i", ti)
@@ -311,7 +329,7 @@ func _komppania(peli: Node) -> void:
 		_ok(sarja.size() == 9 and int(peli.call("_sarjan_iskemat")) == 9, "maali %d: yhdeksän heitintä ampuu" % (ti + 1))
 		var keski: Vector3 = (peli.call("_sarjan_keskipiste") as Vector3) - tp
 		_ok(Vector2(keski.x, keski.z).length() < 5.0, "maali %d: komppanian tulen keskipiste %.1f m maalista" % [ti + 1, Vector2(keski.x, keski.z).length()])
-		var arvot: Array = [1, 4, 7].map(func(n: int) -> Vector2: return peli.call("heittimen_arvot", n))
+		var arvot: Array = [1, 4, 7].map(func(n: int) -> Vector3: return peli.call("heittimen_arvot", n))
 		_ok(arvot[0] != arvot[1] and arvot[1] != arvot[2] and arvot[0] != arvot[2], "maali %d: joukkueilla omat arvot %s" % [ti + 1, arvot])
 		for j in [2, 3]:
 			var p := Vector3.ZERO
@@ -320,10 +338,6 @@ func _komppania(peli: Node) -> void:
 					p += (sr[0] - tp) / 3.0
 			var ero := Vector2(p.x, p.z).length()
 			_ok(ero > 15.0 and ero < 32.0, "maali %d: %d. joukkueen iskemät %.0f m maalista" % [ti + 1, j, ero])
-	peli.set("_flying", [])
-	peli.set("_series", [])
-	peli.set("_seq", [])
-	peli.call("_aseta_ase", false)
 
 
 func _kuvassa(cam: Camera3D, p: Vector3) -> bool:

@@ -100,6 +100,8 @@ func _aja() -> void:
 				if _lippu("myohassa"):
 					peli.set("hajonta", 0.0)  # mitataan myöhästymistä, ei satunnaishajontaa
 				peli.call("choose", rooli)
+			"suunnittelu":  # raskaan komppanian tuliasemat: 2. ja sitten 3. joukkue
+				peli.call("advance")
 			"kasky", "havainto":
 				if not peli.get("_wear_muffs"):
 					_vika("kuulosuojaimet eivät menneet päähän ammunnan alkaessa")

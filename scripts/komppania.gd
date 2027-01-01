@@ -12,9 +12,9 @@ const TIEDOSTO := "res://assets/characters/miehisto.res"
 ## Miehistön ruudut (s latauksen alusta): lepo, kranaatin luovutus, nosto, suulla, putkessa, HUOMIO, laukaus.
 const RUUDUT := [0.0, 1.0, 1.5, 2.2, 2.6, 2.95, 3.25]
 const LAUKAUS_KESTO := 0.5  # laukausruutu näkyy näin kauan (s)
-## numero -> asema (x, z) omasta heittimestä (m). Joukkueen keskimmäinen heitin on hieman edempänä.
-const ASEMAT := {1: Vector2(-26, 2), 2: Vector2(0, 0), 3: Vector2(27, 1), 4: Vector2(-116, 34), 5: Vector2(-93, 28), 6: Vector2(-70, 34),
-	7: Vector2(70, 34), 8: Vector2(93, 28), 9: Vector2(116, 34)}
+## numero -> paikka (x, z) joukkueen keskikohdasta (m). Joukkueen keskimmäinen heitin on hieman edempänä.
+const RYHMITYS := {1: Vector2(-26, 2), 2: Vector2(0, 0), 3: Vector2(27, 1), 4: Vector2(-23, 6), 5: Vector2(0, 0), 6: Vector2(23, 6),
+	7: Vector2(-23, 6), 8: Vector2(0, 0), 9: Vector2(23, 6)}
 ## joukkue -> tähtäyspisteen siirto käsketystä (m: oikealle, pitkäksi). Tuli leviää maalin molemmin puolin; siirrot kumoavat
 ## toisensa, joten iskemien keskipiste pysyy maalissa.
 const HAJAUTUS := {1: Vector2.ZERO, 2: Vector2(-12, 20), 3: Vector2(12, -20)}
@@ -22,14 +22,14 @@ const VARIT := [Color(1.0, 0.95, 0.8), Color(1.0, 0.72, 0.35), Color(0.55, 0.85,
 const RAIVAUS := 7.5  # aukko heittimen ympärillä (m)
 const AMPUMA_AUKKO := 32.0  # ja putken edessä
 const NAKOLINJA := 3.5  # oman joukkueen heittimien välissä aukko (puolikas leveys, m): naapurit näkyvät omalle heittimelle
-const KUVA_SILMA := Vector3(0, 66, 138)  # yleiskuva kaikista kolmesta asemasta
-const KUVA_KATSE := Vector3(0, 0, 18)
+const KUVA_SUUNTA := Vector3(0, 0.48, 0.88)  # yleiskuva kaikista kolmesta asemasta takaa yläviistosta
 const KUVA_FOV := 62.0
 const KYLTTI := Vector3(3.3, 0, -2.7)
 const ALUSTA := Vector3(-3.1, 0, 8.7)  # tyhjä kuljetusalusta heittimen takana
 const AUTO := Vector3(6.0, 0, 17.0)
 
 var peli: Node
+var paikat := {}  # numero -> (x, z) omasta heittimestä (m)
 var _miehet := {}  # numero -> MeshInstance3D
 var _verkot: Array = []
 var _alku := {}  # numero -> latauksen alku (kello)
@@ -51,7 +51,7 @@ func _maassa(x: float, z: float) -> Vector3:
 
 
 func asema(nro: int) -> Vector3:
-	return _maassa(ASEMAT[nro].x, ASEMAT[nro].y) if nro != 2 else Vector3.ZERO
+	return _maassa(paikat[nro].x, paikat[nro].y) if nro != 2 else Vector3.ZERO
 
 
 ## Joukkueen kolmen heittimen keskipiste: siitä lasketaan joukkueen ampuma-arvot.
@@ -67,8 +67,11 @@ func muut() -> Dictionary:
 	return ulos
 
 
-func rakenna(game: Node) -> void:
+## joukkueet: joukkue -> keskikohta (x, z), suunnittelu.gd:stä.
+func rakenna(game: Node, joukkueet: Dictionary) -> void:
 	peli = game
+	for nro: int in RYHMITYS:
+		paikat[nro] = (joukkueet[joukkue(nro)] as Vector2) + RYHMITYS[nro]
 	var lib: MeshLibrary = load(TIEDOSTO)
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/miehisto.gdshader")
@@ -81,7 +84,7 @@ func rakenna(game: Node) -> void:
 	var kyltit: Array[Transform3D] = []
 	var laatikot := Node3D.new()
 	add_child(laatikot)
-	for nro: int in ASEMAT:
+	for nro: int in paikat:
 		var p := asema(nro)
 		kyltit.append(Transform3D(Basis.IDENTITY, p + KYLTTI))
 		_numero(nro, p + KYLTTI)
@@ -147,16 +150,20 @@ func _numero(nro: int, p: Vector3) -> void:
 
 ## Puut pois asemista ja putkien edestä (paistettu metsä ei muutu, vain tämän pelin esiintymät).
 func _raivaa() -> void:
+	var ala := Rect2(paikat[2], Vector2.ZERO)
+	for nro: int in paikat:
+		ala = ala.expand(paikat[nro])
+	ala = ala.grow(AMPUMA_AUKKO + 2.0)
 	for puu: Dictionary in peli._puut:
-		if puu.poikki or absf(puu.p.x) > 160.0 or absf(puu.p.z) > 70.0:
+		if puu.poikki or not ala.has_point(Vector2(puu.p.x, puu.p.z)):
 			continue
 		if absf(puu.p.z - 1.0) < NAKOLINJA and absf(puu.p.x) < 27.0:
 			peli.poista_puu(puu)
 			continue
-		for nro: int in ASEMAT:
+		for nro: int in paikat:
 			if nro == 2:  # oma asema on jo auki
 				continue
-			var d := Vector2(puu.p.x, puu.p.z) - Vector2(ASEMAT[nro])
+			var d := Vector2(puu.p.x, puu.p.z) - Vector2(paikat[nro])
 			var edessa := d.y < 0.0 and d.y > -AMPUMA_AUKKO and absf(d.x) < 4.0 - d.y * 0.12
 			var takana := d.y > 0.0 and d.y < 11.0 and absf(d.x) < 5.0
 			var auto: bool = nro % 3 == 2 and d.distance_to(Vector2(AUTO.x, AUTO.z)) < 5.5

@@ -29,6 +29,7 @@ const Asemaanajo := preload("res://scripts/asemaanajo.gd")
 const AsemaanajoRaskas := preload("res://scripts/asemaanajo_raskas.gd")
 const Raskas := preload("res://scripts/raskas.gd")
 const Laukaisunaru := preload("res://scripts/laukaisunaru.gd")
+const Suunnittelu := preload("res://scripts/suunnittelu.gd")
 const Komppania := preload("res://scripts/komppania.gd")
 const Liivi := preload("res://scripts/liivi.gd")
 const Suuntain := preload("res://scripts/suuntain.gd")
@@ -3641,6 +3642,8 @@ func _read_input(delta: float) -> void:
 			_siirra_valinta(MENETELMAT.size())
 			if Input.is_action_just_pressed("interact"):
 				valitse_menetelma(MENETELMAT[_sel])
+		"suunnittelu":
+			_suunnittelu.syote(delta)
 		"rooli":
 			_siirra_valinta(_roolit().size())
 			if Input.is_action_just_pressed("interact"):
@@ -3683,7 +3686,7 @@ func _read_input(delta: float) -> void:
 ## laskijan tason vaiheet, johtajan pöytäkirjan solut ja suuntaajan ruuvivaiheet. Annettua komentoa ei voi perua.
 func voi_palata() -> bool:
 	match phase:
-		"menetelma", "rooli":
+		"menetelma", "rooli", "suunnittelu":
 			return true
 		"pystytys", "havainto_info":
 			return alone and target_i == 0 and _shots == 0
@@ -3714,9 +3717,11 @@ func palaa() -> void:
 		"rooli":
 			phase = "menetelma"
 			_sel = MENETELMAT.find(menetelma)
+		"suunnittelu":
+			_suunnittelu.palaa()
 		"pystytys", "havainto_info":  # ryhmä on jo asemassa: uusi harjoitus, joka alkaa roolin valinnasta (main.gd)
 			_done = true
-			finished.emit({"quit": true, "palaa": {"taso": taso, "menetelma": menetelma, "rooli": _oma()}})
+			finished.emit({"quit": true, "palaa": {"taso": taso, "menetelma": menetelma, "rooli": _oma(), "paikat": _suunnittelu.paikat}})
 			queue_free()
 		"kasky":
 			if _kirja_nakyvissa:
@@ -3743,6 +3748,7 @@ func aloita_roolista(v: Dictionary) -> void:
 	taso = v.taso
 	_aseta_ase(taso == "raskas")
 	menetelma = v.menetelma
+	_suunnittelu.paikat = v.get("paikat", _suunnittelu.paikat)
 	phase = "rooli"
 	_sel = maxi(0, _roolit().find(v.rooli))
 	_bubbles.clear()
@@ -3772,6 +3778,8 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 ## E pystytyksessä, havainnossa ja lopussa.
 func advance() -> void:
 	match phase:
+		"suunnittelu":
+			_suunnittelu.vahvista()
 		"pystytys":
 			_pystytys_valmis()  # asemaanajon ohitus
 		"havainto_info":
@@ -3800,6 +3808,7 @@ var _asema: Node  # asemaanajo pystytysvaiheessa (asemaanajo.gd)
 var menetelma := "suora"  # "suora" tai "koord"
 const MENETELMAT := ["suora", "koord"]
 var _sulku := Sulku.new(self)
+var _suunnittelu := Suunnittelu.new(self)  # raskaan komppanian tuliasemat
 var _tm := Tulimuodot.new(self)  # heittimenjohtajan merkit ja tulimuodot (pelaaja johtajana)
 
 
@@ -3894,15 +3903,20 @@ func _aseta_ase(iso: bool) -> void:
 			(_people[r] as Node3D).rotation.y = _paikat[r][1]
 	if _people.has("lataaja"):
 		_kneel.call_deferred(_people.lataaja)
-	if iso and _komppania == null:
-		_komppania = Komppania.new()
-		_stage.add_child(_komppania)
-		_komppania.rakenna(self)
 	if _komppania != null:
 		_komppania.visible = iso
 
 
 var _komppania: Node3D  # raskaalla muut kahdeksan heitintä asemissaan
+
+
+## Komppanian muut heittimet asemiinsa: kerran, kun paikat on päätetty (roolin valinnassa).
+func _pystyta_komppania() -> void:
+	if not raskas or _komppania != null:
+		return
+	_komppania = Komppania.new()
+	_stage.add_child(_komppania)
+	_komppania.rakenna(self, _suunnittelu.paikat)
 
 
 func _roolit() -> Array:
@@ -3931,6 +3945,12 @@ func valitse_menetelma(m: String) -> void:
 func choose(r: String) -> void:
 	if phase != "rooli":
 		return
+	if raskas and koord() and not _suunnittelu.valmis:  # ensin tuliasemat kartalla
+		_suunnittelu.rooli = r
+		_suunnittelu.valittu = 2
+		phase = "suunnittelu"
+		return
+	_pystyta_komppania()
 	laskija = r == "laskija"
 	if laskija:
 		r = "johtaja"  # laskija on johtajan paikalla; komennot tulevat tasolta
@@ -4549,6 +4569,9 @@ func _kortin_painallus(ev: InputEvent) -> void:
 func _input(ev: InputEvent) -> void:
 	if phase in ["taso", "menetelma", "rooli"]:
 		_kortin_painallus(ev)
+		return
+	if phase == "suunnittelu":
+		_suunnittelu.hiiri(ev)
 		return
 	if not kirja_auki() and _vierita_syotteella(ev):
 		get_viewport().set_input_as_handled()
@@ -5765,7 +5788,7 @@ func ohita_isku() -> void:
 		var arvot := heittimen_arvot(nro)
 		var ammuttu := _series.filter(func(sr: Array) -> bool: return sr[4] == nro).size()
 		for i in _rounds - ammuttu:
-			var r := range_of(arvot.y, ordered_p)
+			var r := range_of(arvot.y, int(arvot.z))
 			_series.append([_iskemapiste(arvot.x, r, paikka), _siirretty(ground_at(arvot.x + _suunnastus, r), paikka), false, false, nro])
 			if nro == OMA_RYHMA:
 				_shots += 1
@@ -5789,20 +5812,33 @@ const MUUT_RYHMAT := {1: Vector3(-20, 0, 0), 3: Vector3(20, 0, 0)}
 func _muut() -> Dictionary:
 	if not koord():
 		return {}
-	return _komppania.muut() if raskas else MUUT_RYHMAT
+	if raskas:
+		_pystyta_komppania()
+		return _komppania.muut()
+	return MUUT_RYHMAT
 
 
-## Heittimen ampuma-arvot (sivu, koro). Oma joukkue ampuu laskijan arvoilla. Raskaalla 2. ja 3. joukkueella on omansa: ne on
-## laskettu joukkueen asemasta hieman maalin sivuun (Komppania.HAJAUTUS), jotta tuli leviää maalialueelle.
-func heittimen_arvot(nro: int) -> Vector2:
+## Heittimen ampuma-arvot (x = sivu, y = koro, z = panos). Oma joukkue ampuu laskijan arvoilla. Raskaalla 2. ja 3. joukkueella
+## on omansa: ne on laskettu joukkueen asemasta hieman maalin sivuun (Komppania.HAJAUTUS), jotta tuli leviää maalialueelle.
+func heittimen_arvot(nro: int) -> Vector3:
 	var j := Komppania.joukkue(nro)
 	if not raskas or j == 1:
-		return Vector2(ordered_s, ordered_e)
+		return Vector3(ordered_s, ordered_e, ordered_p)
 	var kasky := _kasketty_paikka()
 	var eteen := Vector3(kasky.x, 0, kasky.z).normalized()
 	var h: Vector2 = Komppania.HAJAUTUS[j]
 	var d: Vector3 = kasky + eteen.cross(Vector3.UP) * h.x + eteen * h.y - _komppania.keskikohta(j)
-	return Vector2(roundf(BASE_S + atan2(d.x, -d.z) / MIL - _suunnastus), roundf(e_for(Vector2(d.x, d.z).length(), ordered_p)))
+	var r := Vector2(d.x, d.z).length()
+	var p := _panos_etaisyydelle(r)
+	return Vector3(roundf(BASE_S + atan2(d.x, -d.z) / MIL - _suunnastus), roundf(e_for(r, p)), p)
+
+
+## Kauempana oleva joukkue voi tarvita toisen panoksen: käsketty, jos se ylettyy matkalle r, muuten lähin ylettyvä.
+func _panos_etaisyydelle(r: float) -> int:
+	for p: int in [ordered_p, 1, 0, 2, 3]:
+		if r >= range_of(E_MIN, p) and r <= (E_MAX if p == 0 else float(_kantamat[p])):
+			return p
+	return ordered_p
 
 
 const RYHMAN_HEITTO := 0.9  # muun ryhmän laukaus enintään näin paljon (s) ennen tai jälkeen oman
@@ -5830,7 +5866,7 @@ func _ryhma_ampuu(nro: int, id: int) -> void:
 		return
 	var paikka: Vector3 = _muut()[nro]
 	var arvot := heittimen_arvot(nro)
-	var r := range_of(arvot.y, ordered_p)
+	var r := range_of(arvot.y, int(arvot.z))
 	# Kauempana olevan joukkueen laukaus kuuluu vaimeampana ja äänen matka-ajan päästä.
 	var vaimennus := -10.0 - maxf(0.0, paikka.length() - 30.0) * 0.07 - (6.0 if _wear_muffs else 0.0)
 	var korkeus := rng.randf_range(0.85, 0.95) * _aanen_korkeus()
@@ -5843,7 +5879,7 @@ func _ryhma_ampuu(nro: int, id: int) -> void:
 	_series.append([to, _siirretty(ground_at(arvot.x + _suunnastus, r), paikka), false, false, nro])
 	_lennata(_muzzle() + paikka, to, arvot.x, r, arvot.y, nro)
 	_diag("KRH ryhmä %d laukaus maali %d: suunta %.0f korotus %.0f panos %d -> paikka %s" % [nro, target_i + 1, arvot.x,
-		arvot.y, ordered_p, to.snapped(Vector3.ONE * 0.1)])
+		arvot.y, int(arvot.z), to.snapped(Vector3.ONE * 0.1)])
 
 
 ## Maaston piste siirrettynä heitinryhmän paikan verran.
@@ -7585,9 +7621,14 @@ func _set_cam(mode: String) -> void:
 		"wide":  # koko heitinryhmä, maavalli ja ympäristöä; laskija tasonsa ääressä renkaan ulkopuolella kulmassa
 			_fit(Vector3(0.45, 0.8, 1.0), Vector3(-0.5, 0.5, 0.2), _crew_points() + _rengas_points(), 0.8, 48.0, true)
 		"komppania":  # raskaan kaikki kolme asemaa takaa yläviistosta, heittimillä numerot (_draw_komppania)
-			_cam_eye = Komppania.KUVA_SILMA
-			_cam_look = Komppania.KUVA_KATSE
-			_cam_fov = Komppania.KUVA_FOV
+			_pystyta_komppania()
+			var pisteet: Array = []
+			var ala := AABB(_komppania.asema(2), Vector3.ZERO)
+			for nro: int in _komppania.paikat:
+				var p: Vector3 = _komppania.asema(nro) + Vector3(0, 3.0, 0)
+				pisteet.append(p)
+				ala = ala.expand(p)
+			_fit(Komppania.KUVA_SUUNTA, ala.get_center(), pisteet, 0.78, Komppania.KUVA_FOV, true, 135.0, 900.0)
 		"johtaja":
 			_fit(Vector3(0.5, 0.75, 1.0), Vector3(-0.5, 0.7, -0.6), _heitin_points() + [Vector3(-1.5, 1.9, 1.4), Vector3(1.05, 0.0, 0.75)], 0.8, 50.0, true)
 		"suuntaaja":
@@ -7779,7 +7820,7 @@ func _draw_komppania(s: Vector2, k: float, numerot := true) -> void:
 				_view.draw_arc(q, 8.0 * k, 0.0, TAU, 24, Komppania.VARIT[j - 1], 2.0 * k, true)
 				_lentoteksti(q + Vector2(0, 26) * k, "%d. JOUKKUE" % j, 15, Komppania.VARIT[j - 1], k)
 		return
-	for nro: int in Komppania.ASEMAT:
+	for nro: int in _komppania.paikat:
 		var p: Vector3 = _komppania.asema(nro) + Vector3(0, 1.0, 0)
 		if _cam.is_position_behind(p):
 			continue
@@ -8082,6 +8123,9 @@ func _update_hint() -> void:
 			t = "%s valitse   %s vahvista menetelmä   %s takaisin   %s" % [Settings.pair("left", "right"), Settings.cap("interact"), Settings.cap("takaisin"), quit]
 		"rooli":
 			t = "%s valitse   %s vahvista rooli   %s takaisin   %s" % [Settings.pair("left", "right"), Settings.cap("interact"), Settings.cap("takaisin"), quit]
+		"suunnittelu":
+			t = "←→↑↓ siirrä   %s nopea   %s %s   %s takaisin   %s" % [Settings.cap("sprint"), Settings.cap("interact"),
+				"seuraava" if _suunnittelu.valittu == 2 else "valmis", Settings.cap("takaisin"), quit]
 		"pystytys":
 			t = "%s %s   %s%s" % [Settings.cap("interact"), "ohita", _takaisin_ohje("roolin valintaan"), quit]
 		"havainto_info":
@@ -8136,6 +8180,8 @@ func _draw_ui() -> void:
 		_draw_menetelmat(s, k)
 	if phase == "rooli":
 		_draw_roles(s, k)
+	if phase == "suunnittelu":
+		_suunnittelu.piirra(_view, s, k)
 	if role != "" and phase in ["havainto_info", "kasky", "ammunta", "havainto", "suuntaus"]:
 		_draw_status(s, k)
 		if _sight_view():
@@ -8506,7 +8552,8 @@ func _draw_status(s: Vector2, k: float) -> void:
 		if raskas:  # joukkueiden omat ampuma-arvot, kun komento on annettu
 			for j in [2, 3]:
 				var a := heittimen_arvot(j * 3)
-				rows.append("%d. joukkue: %s" % [j, "%s, koro %d" % [suunta_text(a.x), int(a.y)] if _annettu or _valmis or phase == "ammunta" else "odottaa"])
+				var teksti := "%s, koro %d" % [suunta_text(a.x), int(a.y)] + (", panos %d" % int(a.z) if int(a.z) != ordered_p else "")
+				rows.append("%d. joukkue: %s" % [j, teksti if _annettu or _valmis or phase == "ammunta" else "odottaa"])
 	if sulku():
 		rows[2] = "Vihollinen: %d m   Kaatui: %d" % [int(_sulku.etaisyys()), _sulku.kaatuneita()]
 		rows.append(_sulku.tilanne() if phase in ["kasky", "suuntaus", "ammunta"] else "Kranaatteja: %d" % kranaatteja_jaljella())

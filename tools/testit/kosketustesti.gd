@@ -142,6 +142,49 @@ func _vieritys(peli: Node) -> void:
 
 
 ## Palautetta ei ohiteta napautuksella eikä edellisessä vaiheessa alkaneella painalluksella, vaan pitämällä Enter pohjassa.
+## Raskaan komppanian tuliasemat kartalla: nuolet, kartan napautus, Enter-nappi ja TAKAISIN.
+func _suunnittelu(peli: Node) -> void:
+	var menetelma: String = peli.menetelma
+	peli.menetelma = "koord"
+	peli.call("choose", "laskija")
+	for i in 4:
+		await get_tree().process_frame
+	var su: RefCounted = peli.get("_suunnittelu")
+	_ok(String(peli.phase) == "suunnittelu" and su.valittu == 2, "raskas koordinaattimenetelmä avaa ensin tuliasemakartan")
+	var peitossa := 0
+	for n: Array in main.get("_kosketus").get("_napit"):
+		peitossa += int((su.get("_kartta") as Rect2).intersects(n[1]))
+	_ok(peitossa == 0, "napit eivät peitä karttaa")
+	var x: float = su.paikat[2].x
+	await _napauta("left")
+	_ok(su.paikat[2].x < x, "←-nappi siirtää 2. joukkuetta")
+	await get_tree().create_timer(0.5).timeout
+	_klikkaa(peli, su.ruudulle(Vector2(-150, 120)))
+	_ok(su.paikat[2].distance_to(Vector2(-150, 120)) < 3.0, "napautus kartalla sijoittaa joukkueen: %s" % su.paikat[2])
+	_klikkaa(peli, su.ruudulle(Vector2(-400, 120)))
+	_ok(su.paikat[2].distance_to(Vector2(-150, 120)) < 3.0 and su.virhe != "", "yli 300 m:n paikka hylätään: %s" % su.virhe)
+	_klikkaa(peli, su.ruudulle(su.paikat[3]))
+	_ok(su.valittu == 3, "joukkueen merkin napautus valitsee sen")
+	await _napauta("takaisin")
+	_ok(String(peli.phase) == "suunnittelu" and su.valittu == 2, "TAKAISIN palaa 2. joukkueeseen")
+	await _napauta("interact")
+	_ok(su.valittu == 3, "Enter siirtyy 3. joukkueeseen")
+	await _napauta("takaisin")
+	await _napauta("takaisin")
+	_ok(String(peli.phase) == "rooli", "TAKAISIN palaa roolin valintaan")
+	peli.menetelma = menetelma
+
+
+## Hiiren painallus ja irrotus kohdassa p (kosketus tuottaa samat tapahtumat).
+func _klikkaa(peli: Node, p: Vector2) -> void:
+	for alas in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.position = p
+		e.pressed = alas
+		peli.call("_input", e)
+
+
 func _pito(peli: Node) -> void:
 	await _enter_alas(true)  # painallus jää pohjaan jo ennen tulosruutua
 	peli.call("_show_result")
@@ -217,6 +260,8 @@ func _aja() -> void:
 		await get_tree().process_frame
 	_ok(is_instance_valid(main.game) and main.game != peli and String(main.game.phase) == "rooli" and main.game.get("raskas"),
 		"asemaanajosta takaisin roolin valintaan samoilla valinnoilla")
+	await get_tree().create_timer(0.5).timeout
+	await _suunnittelu(main.game)
 	await _pystyasento()
 	await _kortit_vapaat(main.game)
 	await _tauko_tilanneruudun_alla(main.game)

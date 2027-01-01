@@ -83,7 +83,7 @@ func _asettele() -> void:
 	_napit.append(["esc", Rect2(18 * k, y * k, 64 * k, 64 * k)])
 	var e := Vector2(s.x - 100 * k, s.y - 100 * k)
 	_napit.append(["interact", Rect2(e - Vector2(75, 75) * k, Vector2(150, 150) * k)])
-	if tauko or phase in ["taso", "menetelma", "rooli"] or komento or ruuvit:
+	if tauko or phase in ["taso", "menetelma", "suunnittelu", "rooli"] or komento or ruuvit:
 		var c := Vector2(150 * k, s.y - 150 * k)  # nuoliristi: palojen kärjet kohti keskustaa
 		var n := 92 * k
 		for p: Array in [["forward", Vector2(0, -1)], ["back", Vector2(0, 1)], ["left", Vector2(-1, 0)], ["right", Vector2(1, 0)]]:
