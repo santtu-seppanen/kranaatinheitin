@@ -50,6 +50,7 @@ func _aja() -> void:
 	_perussuunnat(peli)
 	_korjaukset(peli)
 	_joukkue(peli)
+	_komppania(peli)
 	_hajonta(peli)
 	_taulukko(peli)
 	_saa(peli)
@@ -281,6 +282,48 @@ func _joukkue(peli: Node) -> void:
 		_ok(a.position.x >= 0.0 and b.end.x <= 1280.0, "%d korttia mahtuu ruudulle" % n)
 	peli.set("_flying", [])
 	peli.set("_seq", [])
+
+
+## Raskas komppania: suorasuuntauksessa ampuu vain oma heitin, koordinaattimenetelmässä kaikki yhdeksän. Joukkueilla on omat,
+## hieman eri arvot: tuli leviää, mutta sen keskipiste on maalissa.
+func _komppania(peli: Node) -> void:
+	peli.call("_aseta_ase", true)
+	peli.set("menetelma", "suora")
+	_ok((peli.call("_muut") as Dictionary).is_empty(), "suorasuuntaus: vain oma heitin ampuu")
+	peli.set("menetelma", "koord")
+	for ti in G.TARGETS.size():
+		var m: Dictionary = G.TARGETS[ti]
+		peli.set("target_i", ti)
+		peli.call("_start_target")
+		peli.set("_tuuli", Vector3.ZERO)
+		peli.set("_rounds", 1)
+		peli.set("_teho", false)
+		peli.set("ordered_p", int(m.p))
+		peli.set("ordered_s", float(m.s) - float(peli.get("_suunnastus")))
+		peli.set("ordered_e", G.e_for(m.r, m.p))
+		peli.set("phase", "ammunta")
+		(peli.get("_series") as Array).clear()
+		var tp := G.ground_at(m.s, m.r)
+		for nro: int in peli.call("_muut"):
+			peli.call("_ryhma_ampuu", nro, peli.get("_sarja_id"))
+		_ammu(peli, Vector2(peli.get("ordered_s"), peli.get("ordered_e")))
+		var sarja: Array = peli.get("_series")
+		_ok(sarja.size() == 9 and int(peli.call("_sarjan_iskemat")) == 9, "maali %d: yhdeksän heitintä ampuu" % (ti + 1))
+		var keski: Vector3 = (peli.call("_sarjan_keskipiste") as Vector3) - tp
+		_ok(Vector2(keski.x, keski.z).length() < 5.0, "maali %d: komppanian tulen keskipiste %.1f m maalista" % [ti + 1, Vector2(keski.x, keski.z).length()])
+		var arvot: Array = [1, 4, 7].map(func(n: int) -> Vector2: return peli.call("heittimen_arvot", n))
+		_ok(arvot[0] != arvot[1] and arvot[1] != arvot[2] and arvot[0] != arvot[2], "maali %d: joukkueilla omat arvot %s" % [ti + 1, arvot])
+		for j in [2, 3]:
+			var p := Vector3.ZERO
+			for sr: Array in sarja:
+				if (int(sr[4]) - 1) / 3 + 1 == j:
+					p += (sr[0] - tp) / 3.0
+			var ero := Vector2(p.x, p.z).length()
+			_ok(ero > 15.0 and ero < 32.0, "maali %d: %d. joukkueen iskemät %.0f m maalista" % [ti + 1, j, ero])
+	peli.set("_flying", [])
+	peli.set("_series", [])
+	peli.set("_seq", [])
+	peli.call("_aseta_ase", false)
 
 
 func _kuvassa(cam: Camera3D, p: Vector3) -> bool:

@@ -221,7 +221,7 @@ func _jatka() -> void:
 func _muut_ampuvat(heitto: float) -> void:
 	if not peli.koord():
 		return
-	for nro: int in peli.MUUT_RYHMAT:
+	for nro: int in peli._muut():
 		peli._after(peli.laukaisuviive() + peli.rng.randf_range(-heitto, heitto), peli._ryhma_ampuu.bind(nro, _id))
 
 

@@ -15,9 +15,9 @@ const LAUKAUS_KESTO := 0.5  # laukausruutu näkyy näin kauan (s)
 ## numero -> asema (x, z) omasta heittimestä (m). Joukkueen keskimmäinen heitin on hieman edempänä.
 const ASEMAT := {1: Vector2(-26, 2), 2: Vector2(0, 0), 3: Vector2(27, 1), 4: Vector2(-116, 34), 5: Vector2(-93, 28), 6: Vector2(-70, 34),
 	7: Vector2(70, 34), 8: Vector2(93, 28), 9: Vector2(116, 34)}
-## numero -> iskemän paikka maalista (m): joukkueet suuntaavat samaan maaliin, ja iskemät peittävät sen kolmena rivinä.
-const ISKEMAT := {1: Vector3(-20, 0, 0), 2: Vector3.ZERO, 3: Vector3(20, 0, 0), 4: Vector3(-13, 0, -18), 5: Vector3(7, 0, -18), 6: Vector3(27, 0, -18),
-	7: Vector3(-27, 0, 18), 8: Vector3(-7, 0, 18), 9: Vector3(13, 0, 18)}
+## joukkue -> tähtäyspisteen siirto käsketystä (m: oikealle, pitkäksi). Tuli leviää maalin molemmin puolin; siirrot kumoavat
+## toisensa, joten iskemien keskipiste pysyy maalissa.
+const HAJAUTUS := {1: Vector2.ZERO, 2: Vector2(-12, 20), 3: Vector2(12, -20)}
 const VARIT := [Color(1.0, 0.95, 0.8), Color(1.0, 0.72, 0.35), Color(0.55, 0.85, 1.0)]  # joukkueittain
 const RAIVAUS := 7.5  # aukko heittimen ympärillä (m)
 const AMPUMA_AUKKO := 32.0  # ja putken edessä
@@ -33,6 +33,7 @@ var peli: Node
 var _miehet := {}  # numero -> MeshInstance3D
 var _verkot: Array = []
 var _alku := {}  # numero -> latauksen alku (kello)
+var _iso_savu: QuadMesh
 var _ampui := {}  # numero -> laukauksen hetki (kello)
 var _kello := 0.0
 
@@ -51,6 +52,19 @@ func _maassa(x: float, z: float) -> Vector3:
 
 func asema(nro: int) -> Vector3:
 	return _maassa(ASEMAT[nro].x, ASEMAT[nro].y) if nro != 2 else Vector3.ZERO
+
+
+## Joukkueen kolmen heittimen keskipiste: siitä lasketaan joukkueen ampuma-arvot.
+func keskikohta(j: int) -> Vector3:
+	return (asema(j * 3 - 2) + asema(j * 3 - 1) + asema(j * 3)) / 3.0
+
+
+## Muiden heittimien numerot ja paikat (m omasta heittimestä).
+func muut() -> Dictionary:
+	var ulos := {}
+	for nro: int in _miehet:
+		ulos[nro] = asema(nro)
+	return ulos
 
 
 func rakenna(game: Node) -> void:
@@ -162,18 +176,40 @@ func lataa(numerot: Array) -> void:
 
 func laukaus(nro: int) -> void:
 	_ampui[nro] = _kello
+	savu(nro)
+
+
+## Suuliekki ja savu. Savun materiaali ohittaa solmun skaalan (billboard), joten koko annetaan neliöllä: yleiskuvassa isompi,
+## jotta laukaus erottuu noin 150 m:n päästä.
+func savu(nro: int) -> void:
 	var d: Vector3 = peli._tube_dir()
 	var m := suu(nro)
-	peli._puff(m + d * 0.3, Color(1.0, 0.78, 0.35), 0.12, 0.16, 0.3, d * 2.0, true)
+	var yleiskuva: bool = peli._cam_mode == "komppania"
+	var k := 4.0 if yleiskuva else 1.0
+	peli._puff(m + d * 0.3 * k, Color(1.0, 0.78, 0.35), 1.0, 0.25, 0.0, d * 2.0, true)
 	for i in 3:
-		peli._puff(m + d * (0.4 + i * 0.3), Color(0.78, 0.78, 0.75), 0.25, 1.8 + i * 0.3, 0.9, d * 2.4 + Vector3(0, 0.3, 0))
+		peli._puff(m + d * (0.4 + i * 0.7) * k, Color(0.82, 0.82, 0.79), 1.0, 2.2 + i * 0.3, 0.0, d * 2.4 + Vector3(0, 0.3, 0))
+	if yleiskuva:
+		if _iso_savu == null:
+			_iso_savu = QuadMesh.new()
+			_iso_savu.size = Vector2(9, 9)
+		for pf: Array in peli._puffs.slice(-4):
+			(pf[0] as MeshInstance3D).mesh = _iso_savu
+
+
+## Yleiskuvaan siirryttäessä: juuri ampuneiden heittimien savu on vielä ilmassa.
+func yleiskuvan_savut() -> void:
+	savu(peli.OMA_RYHMA)
+	for nro: int in _ampui:
+		if _kello - float(_ampui[nro]) < 1.5:
+			savu(nro)
 
 
 func suu(nro: int) -> Vector3:
 	return asema(nro) + peli._muzzle()
 
 
-func askel(delta: float) -> void:
+func _process(delta: float) -> void:
 	_kello += delta
 	if not visible:
 		return

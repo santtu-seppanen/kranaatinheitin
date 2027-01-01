@@ -555,8 +555,8 @@ func _tarkista_iskemat(peli: Node) -> void:
 	var iskemia := 0
 	for e: Dictionary in peli.get("_series_log"):
 		iskemia += int(e.rounds)
-	var odotettu := laukauksia * (3 if peli.call("koord") else 1)
-	var putkia := 3 if peli.call("koord") else 1
+	var putkia := (9 if peli.get("raskas") else 3) if peli.call("koord") else 1  # raskaalla koko komppania
+	var odotettu := laukauksia * putkia
 	var iskuja := (peli.get("_series_log") as Array).filter(func(e: Dictionary) -> bool: return e.isku and int(e.rounds) % putkia == 0).size()
 	var iskuja_pitaa := _muodot().count("isku")
 	if iskuja_pitaa > 0:

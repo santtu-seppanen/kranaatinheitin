@@ -230,7 +230,7 @@ heittimellä (120 KRH 92:n mukaan), jonka kuorma-auto vetää asemaan. Säännö
 - Asemaanajo on oma kohtauksensa (alla).
 - Heitin kuuluu kranaatinheitinkomppaniaan: kolme joukkuetta omissa asemissaan, kussakin kolme heitintä (1–3, 4–6 ja 7–9). Sinun heittimesi
   on numero 2. Ensimmäisen tulitehtävän alussa näkyy yleiskuva, jossa heittimet on numeroitu, ja asemissa on numerokyltit.
-  Muut joukkueet eivät vielä ammu mukana.
+  Kuka ampuu, riippuu menetelmästä (ks. Heitinjoukkue ja komppania).
 - Kantamat panoksittain ovat 750, 840, 1 700, 2 900, 4 900 ja 7 300 m (koro 750). Panokset 0 ja 1 ovat samat kuin kevyellä,
   koska maalit ovat yhtä kaukana.
 - Lataaja nostaa kranaatin seisaaltaan suulle ja pudottaa sen heti putkeen. Kranaatti ei lähde itsestään: **johtaja laukaisee
@@ -294,7 +294,9 @@ pöytäkirjaan (väärin kirjattu arvo on komentovirhe). Ampumiskomennon ja tuli
 harjoituksen johtaja (vänrikki Kyllönen), joten niitä et päätä itse. Annat komennon ryhmälle ja näytät merkit; muissa rooleissa johtaja on NPC. Laskijalla on kiikarin tilalla TJ-nappi,
 josta näkee, mitä tulenjohto näkee.
 
-### Heitinjoukkue
+### Heitinjoukkue ja komppania
+
+Suorasuuntauksessa ampuu aina vain oma heitin, myös tehoammunnassa ja raskaalla.
 
 Koordinaattimenetelmässä laskijan arvoilla ampuu joukkue, kolme heitinryhmää. Pelaajan ryhmä on 2. ryhmä keskellä; 1. ja 3. ryhmä ovat tietokoneen ohjaamia, 20 m vasemmalla ja
 oikealla kuvan ulkopuolella. Ne ampuvat jokaisella komennolla yhtä monta kranaattia samalla panoksella, sivulla ja
@@ -304,10 +306,16 @@ Lentonäkymään on merkitty kaikki kolme heitintä ja kunkin kranaatin viereen 
 korjaa iskemien keskipisteestä, ja tehoammuntaan siirrytään, kun keskipiste on alle 15 m maalista. Tilanneruutu kertoo, mitä
 ryhmät 1 ja 3 tekevät. Kunkin ryhmän laukaus lähtee satunnaisella viiveellä, joten iskemien järjestys ja välit vaihtelevat.
 
+**Raskaalla** koordinaattimenetelmässä ampuu koko komppania: jokainen yhdeksästä heittimestä ampuu jokaisen tulikomennon.
+1. joukkue (heittimet 1–3) ampuu laskijan arvoilla. 2. ja 3. joukkueella on omat sivunsa ja koronsa, jotka peli laskee niiden asemista
+ja siirtää hieman sivuun maalista (20 m taakse ja eteen, 12 m sivulle), jotta tuli leviää. Iskemien keskipiste pysyy käsketyssä
+pisteessä, joten TJ:n korjaukset toimivat samoin kuin joukkueella. Tilanneruutu näyttää joukkueiden arvot komennon jälkeen, ja sarjan
+viimeinen laukaus nähdään yleiskuvasta, jossa kaikki kolme asemaa ampuvat. Iskemät on numeroitu heittimen numerolla.
+
 ### Este
 
 Este on koordinaattimenetelmän tulimuoto (ks. Tulimuodot). Vihollisryhmä (12 hahmoa) nousee juoksuhaudoista ja juoksee syöksyin kohti heitintä (`scripts/sulku.gd`). Komennot kulkevat
-kuten muissakin koordinaattimenetelmän tehtävissä, ja kaikki kolme ryhmää ampuvat esteen. Ero on ajassa:
+kuten muissakin koordinaattimenetelmän tehtävissä, ja kaikki kolme ryhmää (raskaalla koko komppania) ampuvat esteen. Ero on ajassa:
 
 - **Ennakko.** TJ johtaa tulen reitin pisteeseen, johon ryhmä ehtii ennakkoajan kuluttua (laskijalla 49 s, vaikealla 42 s;
   heittimenjohtajalla 52 ja 45 s, suuntaajalla 70 ja 62 s). Ensin tulevat esteen koordinaatit, sitten korjaukset (TUKOM) edellisen esteen iskemistä
