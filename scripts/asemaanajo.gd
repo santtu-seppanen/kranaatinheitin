@@ -64,6 +64,15 @@ const ISKUT := [10.1, 10.8]  # vastimen lyönnit paikalleen
 ## Osoittaminen vastimen paikkaan: rooli -> [alkaa, päättyy]
 const OSOITUS := {"johtaja": [2.9, 5.5]}
 
+## Taulukot, joita _process lukee: raskaan heittimen asemaanajo (asemaanajo_raskas.gd) vaihtaa ne omikseen.
+var reittitaulu: Dictionary = REITIT
+var asennot: Dictionary = ASENNOT
+var polvi_kohdalla: Array = POLVI
+var polville: Dictionary = POLVILLE
+var kannettavat: Dictionary = OSAT
+var iskut: Array = ISKUT
+var osoitus: Dictionary = OSOITUS
+var seivas_viive := 0.0  # johtajan seiväsmatka alkaa näin paljon taulukoita myöhemmin
 var peli: Node
 var t := 0.0
 var _heitin: Node3D
@@ -84,49 +93,63 @@ func aloita(game: Node) -> void:
 	peli = game
 	_heitin = peli.get("_heitin")
 	var osat: Dictionary = peli.get("_parts")
-	for osa: String in OSAT:
+	for osa: String in kannettavat:
 		var n: Node3D = osat[osa]
 		_lahto[osa] = [n.transform, _keskikohta(n)]
 		n.visible = false
 	_laatta = peli.get("_laatta")
 	_kiinnityspiste = peli.call("koord")
-	_kesto = KESTO_KOORD if _kiinnityspiste else KESTO_SUORA
+	_kesto = _laske_kesto()
 	_laatta.visible = _kiinnityspiste
 	_viive = PUTKI_VIIVE if _kiinnityspiste else 0.0
 	(_laatta.get_node("levy") as Node3D).visible = false  # laatta ja apukeppi vasta tulitehtävän alkaessa
-	for r: String in REITIT:
+	for r: String in reittitaulu:
 		(peli.get("_people")[r] as Node3D).visible = true
 		# Valikon taustalla miehistö on jo heittimellä: selkä ja niska käännettyinä ja kädet kranaatissa. Kaikki irti,
 		# muuten ne jäisivät juoksuun.
 		peli.get("_people")[r].call("clear_overrides")
 		_vapauta(r, peli.get("_people")[r])
-		var reitti: Array = (REITIT[r] as Array).duplicate(true)
+		var reitti: Array = (reittitaulu[r] as Array).duplicate(true)
 		_reitit[r] = reitti.map(_ajoita)
 	_reitit.johtaja += _johtajan_reitit().map(_ajoita)
-	var kerro := func(teksti: String) -> void: peli.call("_narrate", teksti, 3.0)
-	var aani := func(nimi: String, db: float, korkeus: float) -> void: Sfx.play(nimi, db, korkeus)
-	_tapahtumat = [
-		[0.3, kerro.bind("Johtaja ja panostaja menevät asemaan.")],
-		[3.1, kerro.bind("Johtaja osoittaa vastimen paikan panostajalle.")],
-		[4.7, kerro.bind("Panostaja polvistuu vastimen kohdalle rintama perussuuntaan.")],
-		[6.6, kerro.bind("Apusuuntaaja tuo vastimen, ja panostaja väistyy.")],
-		[9.6, aani.bind("as_maa", -5.0, 1.0)],
-		[ISKUT[0], _iske], [ISKUT[1], _iske],
-		[12.9, kerro.bind("Suuntaaja tuo tuen.")],
-		[16.8, aani.bind("as_tumps", -7.0, 0.85)],
-		[16.9, aani.bind("as_salpa", -14.0, 0.85)],
-		[17.0, kerro.bind("Apusuuntaaja pitää tukea, lataaja tuo putken.")],
-		[20.4 + _viive, aani.bind("as_putki", -6.0, 1.0)],
-		[20.7 + _viive, aani.bind("as_salpa", -12.0, 1.15)],
-		[20.6 + _viive, kerro.bind("Putki kiinnitetään tukeen.")],
-	]
+	_tapahtumat = _tee_tapahtumat()
 	if _kiinnityspiste:
-		_tapahtumat += [
-			[13.0, kerro.bind("Johtaja siirtyy seiväs kädessä sivuttain kiinnityspisteen kohdalle.")],
-			[SEIVASISKUT[0], _iske_seivas], [SEIVASISKUT[1], _iske_seivas], [SEIVASISKUT[2], _iske_seivas],
-		]
+		_tapahtumat.append(_seivas_kerronta())
+		for isku: float in SEIVASISKUT:
+			_tapahtumat.append([isku + seivas_viive, _iske_seivas])
 	_tapahtumat.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	_aseta(INF)
+
+
+## [aika, Callable]: kertojan repliikit ja äänet (seipään iskut lisätään erikseen).
+func _tee_tapahtumat() -> Array:
+	return [
+		[0.3, _kerro.bind("Johtaja ja panostaja menevät asemaan.")],
+		[3.1, _kerro.bind("Johtaja osoittaa vastimen paikan panostajalle.")],
+		[4.7, _kerro.bind("Panostaja polvistuu vastimen kohdalle rintama perussuuntaan.")],
+		[6.6, _kerro.bind("Apusuuntaaja tuo vastimen, ja panostaja väistyy.")],
+		[9.6, _aani.bind("as_maa", -5.0, 1.0)],
+		[iskut[0], _iske], [iskut[1], _iske],
+		[12.9, _kerro.bind("Suuntaaja tuo tuen.")],
+		[16.8, _aani.bind("as_tumps", -7.0, 0.85)],
+		[16.9, _aani.bind("as_salpa", -14.0, 0.85)],
+		[17.0, _kerro.bind("Apusuuntaaja pitää tukea, lataaja tuo putken.")],
+		[20.4 + _viive, _aani.bind("as_putki", -6.0, 1.0)],
+		[20.7 + _viive, _aani.bind("as_salpa", -12.0, 1.15)],
+		[20.6 + _viive, _kerro.bind("Putki kiinnitetään tukeen.")],
+	]
+
+
+func _seivas_kerronta() -> Array:
+	return [13.0, _kerro.bind("Johtaja siirtyy seiväs kädessä sivuttain kiinnityspisteen kohdalle.")]
+
+
+func _kerro(teksti: String) -> void:
+	peli.call("_narrate", teksti, 3.0)
+
+
+func _aani(nimi: String, db: float, korkeus: float) -> void:
+	Sfx.play(nimi, db, korkeus)
 
 
 ## Johtajan jatko vastimen paikan osoittamisesta: etumaastoon seipään kohdalle ja takaisin, tai suoraan paikalleen.
@@ -136,9 +159,9 @@ func _johtajan_reitit() -> Array:
 	if not _kiinnityspiste:
 		return [[5.8, [tasta, [0.9, paikka]]]]
 	var kohta := _seipaan_takana()
-	return [[5.8, [tasta, [1.8, Vector3(-1.5, 0, -1.0)], [3.2, Vector3(-0.9, 0, -5.0)], [3.5, kohta + Vector3(SIVUUN * 0.5, 0, 5.0)],
+	return [[5.8 + seivas_viive, [tasta, [1.8, Vector3(-1.5, 0, -1.0)], [3.2, Vector3(-0.9, 0, -5.0)], [3.5, kohta + Vector3(SIVUUN * 0.5, 0, 5.0)],
 			[2.6, kohta + Vector3(SIVUUN, 0, 0)]]],
-		[19.7, [kohta, [2.4, kohta + Vector3(-0.9, 0, 2.5)], [3.5, Vector3(-1.3, 0, -4.5)], [2.2, Vector3(-1.75, 0, -0.6)], [1.3, paikka]]]]
+		[19.7 + seivas_viive, [kohta, [2.4, kohta + Vector3(-0.9, 0, 2.5)], [3.5, Vector3(-1.3, 0, -4.5)], [2.2, Vector3(-1.75, 0, -0.6)], [1.3, paikka]]]]
 
 
 ## Johtajan paikka seivästä iskettäessä: seipään takana kasvot heittimeen.
@@ -206,7 +229,7 @@ func _iske() -> void:
 
 
 func _iske_seivas() -> void:
-	var n := SEIVASISKUT.filter(func(isku: float) -> bool: return isku <= t).size() - 1  # joka isku matalampi ja vaimeampi
+	var n := SEIVASISKUT.filter(func(isku: float) -> bool: return isku + seivas_viive <= t).size() - 1  # joka isku matalampi ja vaimeampi
 	Sfx.play("as_seivas", -6.0 - 2.0 * n, 1.05 - 0.09 * n)
 
 
@@ -224,16 +247,24 @@ func _process(delta: float) -> void:
 
 ## Hahmot, osat, seiväs ja kamera hetken t mukaisiin paikkoihin. delta = INF: kääntyminen heti.
 func _aseta(delta: float) -> void:
-	for r: String in REITIT:
+	for r: String in reittitaulu:
 		_aseta_hahmo(r, delta)
 	_aseta_osat()
 	_aseta_johtaja()
+	_kamera()
+
+
+func _kamera() -> void:
 	# Alussa etuviistosta läheltä: johtaja osoittaa paikan. Sitten takaa, koordinaattimenetelmässä etumaasto kuvassa.
 	var alku := t < 6.2
 	peli.set("_cam_mode", "asema")
 	peli.set("_cam_eye", Vector3(2.5, 1.9, -2.7) if alku else Vector3(5.5, 5.5, 8.0) if _kiinnityspiste else Vector3(4.0, 3.3, 5.2))
 	peli.set("_cam_look", Vector3(-0.1, 0.75, 0.9) if alku else Vector3(0, 0.2, -8.0) if _kiinnityspiste else Vector3(-0.1, 0.45, -0.1))
 	peli.set("_cam_fov", 52.0)
+
+
+func _laske_kesto() -> float:
+	return KESTO_KOORD if _kiinnityspiste else KESTO_SUORA
 
 
 func kesto() -> float:
@@ -244,6 +275,7 @@ func _aseta_hahmo(r: String, delta: float) -> void:
 	var ch: Node3D = peli.get("_people")[r]
 	var paikka := _paikka(r, t)
 	var vauhti := (_paikka(r, t + 0.05) - _paikka(r, t - 0.05)) / 0.1
+	vauhti.y = 0.0
 	var v := vauhti.length() * TEMPO
 	ch.position = paikka
 	if delta != INF:
@@ -256,11 +288,14 @@ func _aseta_hahmo(r: String, delta: float) -> void:
 		if r == PANOSTAJA and t < float(_reitit[r][-1][0][0]):
 			tavoite = 0.0  # perussuuntaan
 		if t >= float((_reitit[r][-1][0] as Array)[-1]) - 0.3:
-			tavoite = peli.SPOTS[r][1]
+			tavoite = peli._paikat[r][1]
+	var oma := _katse(r)
+	if not is_nan(oma):
+		tavoite = oma
 	ch.rotation.y = tavoite if delta == INF else lerp_angle(ch.rotation.y, tavoite, 1.0 - exp(-KAANTO * delta))
-	var polvi: bool = r == PANOSTAJA and t >= float(POLVI[0]) and t < float(POLVI[1]) or t >= float(POLVILLE.get(r, INF))
+	var polvi: bool = r == PANOSTAJA and t >= float(polvi_kohdalla[0]) and t < float(polvi_kohdalla[1]) or t >= float(polville.get(r, INF))
 	# Panostaja juoksee paikalleen asti ja polvistuu suoraan juoksusta; muut kävelevät viimeiset askeleet.
-	var juoksee := v > (0.7 if r == PANOSTAJA and t < float(POLVI[0]) else JUOKSUUN)
+	var juoksee := v > (0.7 if r == PANOSTAJA and t < float(polvi_kohdalla[0]) else JUOKSUUN)
 	ch.call("liiku", v if juoksee else 0.0, polvi, delta == INF)
 	if juoksee:
 		ch.call("play", "Jog_Fwd", 0.2)  # vain sormet (kevyt nyrkki): muun asennon laskee juoksu.gd
@@ -268,12 +303,17 @@ func _aseta_hahmo(r: String, delta: float) -> void:
 		ch.call("play", "Idle", 0.2)
 	elif v > 0.2:
 		ch.call("play", "Walk", 0.2, clampf(v / KAVELY, 0.5, 1.9))
-	elif not (r == APU and t >= ISKUT[0] and t < 11.4):  # lyönnit saavat soida rauhassa
+	elif not (r == APU and t >= float(iskut[0]) and t < float(iskut[1]) + 0.6):  # lyönnit saavat soida rauhassa
 		var asento := "Idle"
-		for a: Array in ASENNOT[r]:
+		for a: Array in asennot[r]:
 			if t >= float(a[0]) + (_viive if r == "lataaja" else 0.0):
 				asento = a[1]
 		ch.call("play", asento, 0.35)
+
+
+## Hahmon suunta (rotation.y), kun se ei ole menosuunta eikä heitin; NAN = ei määrätty. Raskaan asemaanajo käyttää.
+func _katse(_r: String) -> float:
+	return NAN
 
 
 ## Askel aina jalan osuessa maahan (juostessa juoksu.gd:n vaiheesta, kävellessä matkasta) ja juostessa joka toisella
@@ -298,8 +338,8 @@ func _askeleet(r: String, ch: Node3D, v: float, delta: float) -> void:
 func _aseta_osat() -> void:
 	var people: Dictionary = peli.get("_people")
 	var osat: Dictionary = peli.get("_parts")
-	for osa: String in OSAT:
-		var o: Array = OSAT[osa]
+	for osa: String in kannettavat:
+		var o: Array = kannettavat[osa]
 		var n: Node3D = osat[osa]
 		n.visible = t >= float(o[1])
 		var loppu: Transform3D = _lahto[osa][0]
@@ -316,7 +356,7 @@ func _aseta_osat() -> void:
 		var k := smoothstep(float(o[2]) + myoha, float(o[3]) + myoha, t)
 		n.transform = kannossa.interpolate_with(loppu, k) if k < 1.0 else loppu
 		if osa == "vastin":  # lyönnit painavat vastinta
-			for isku: float in ISKUT:
+			for isku: float in iskut:
 				if t >= isku and t < isku + 0.2:
 					n.position.y -= 0.025 * sin((t - isku) / 0.2 * PI)
 
@@ -326,9 +366,31 @@ func kadet() -> void:
 	if _valmis:
 		return
 	var people: Dictionary = peli.get("_people")
-	var nyt := {}  # rooli -> [kämmenten keskikohta, puoliväli akselia pitkin (maailmassa)]
-	for osa: String in OSAT:
-		var o: Array = OSAT[osa]
+	var nyt := _otekohdat()
+	for r: String in reittitaulu:
+		var ch: Node3D = people[r]
+		if nyt.has(r):
+			var kahdella: bool = r != "johtaja" or _seivas_eteen() > 0.6
+			for lr: String in (["_r", "_l"] if kahdella else ["_l"]):  # juostessa seiväs on vain vasemmassa kädessä
+				var sivu: Vector3 = nyt[r][1] * (1.0 if lr == "_r" else -1.0)
+				peli.call("_hand", ch, lr, (nyt[r][0] as Vector3) + sivu, -sivu.normalized() if (nyt[r] as Array).size() < 3 else nyt[r][2], 1.0 if lr == "_r" else -1.0,
+					-ch.global_basis.z, peli.PALM_GAP, 1.0, Vector3.ZERO, r == "johtaja")  # iskuissa kiinteä ote
+			_otteet[r] = true
+		elif _otteet.get(r, false) and not osoitus.has(r):
+			_vapauta(r, ch)
+		elif _otteet.get(r, false) and t > float(osoitus[r][1]) + 0.5:
+			_vapauta(r, ch)
+		if osoitus.has(r):
+			_osoita(r, ch)
+
+
+## Rooli -> [kämmenten keskikohta, puoliväli akselia pitkin (maailmassa), kämmenestä pintaan]. Ilman viimeistä kämmenet
+## ovat vastakkain kantamuksen päissä.
+func _otekohdat() -> Dictionary:
+	var people: Dictionary = peli.get("_people")
+	var nyt := {}
+	for osa: String in kannettavat:
+		var o: Array = kannettavat[osa]
 		if t < float(o[1]) or t >= float(o[3]) + (_viive if osa == "putki" else 0.0):
 			continue
 		var n: Node3D = (peli.get("_parts") as Dictionary)[osa]
@@ -337,34 +399,20 @@ func kadet() -> void:
 		var ch: Node3D = people[o[0]]
 		var puoli: float = {"vastin": 0.27, "tuki": 0.1, "putki": 0.24}[osa]
 		nyt[o[0]] = [keski, ch.global_basis.x.normalized() * puoli]
-	if t >= float(OSAT.tuki[3]) and t < 20.9 + _viive:  # apusuuntaaja pitää tukea, kunnes putki on kiinni
+	if kannettavat.has("tuki") and t >= float(kannettavat.tuki[3]) and t < 20.9 + _viive:  # apusuuntaaja pitää tukea, kunnes putki on kiinni
 		var loppu: Transform3D = _lahto.putki[0]
 		var kaulus := _heitin.to_global(loppu * Vector3(0, 0.62, 0))
 		nyt[APU] = [kaulus, (people[APU] as Node3D).global_basis.x.normalized() * 0.09]
-	var seivas_kasissa := _kiinnityspiste and t < 19.5
+	var seivas_kasissa := _kiinnityspiste and t < 19.5 + seivas_viive
 	if seivas_kasissa:
 		var seivas := _laatta.get_node("seivas") as Node3D
 		nyt["johtaja"] = [seivas.to_global(Vector3(0, 0.88, SEIVAS_Z)), (people.johtaja as Node3D).global_basis.x.normalized() * 0.05]
-	for r: String in REITIT:
-		var ch: Node3D = people[r]
-		if nyt.has(r):
-			var kahdella: bool = r != "johtaja" or _seivas_eteen() > 0.6
-			for lr: String in (["_r", "_l"] if kahdella else ["_l"]):  # juostessa seiväs on vain vasemmassa kädessä
-				var sivu: Vector3 = nyt[r][1] * (1.0 if lr == "_r" else -1.0)
-				peli.call("_hand", ch, lr, (nyt[r][0] as Vector3) + sivu, -sivu.normalized(), 1.0 if lr == "_r" else -1.0,
-					-ch.global_basis.z, peli.PALM_GAP, 1.0, Vector3.ZERO, r == "johtaja")  # iskuissa kiinteä ote
-			_otteet[r] = true
-		elif _otteet.get(r, false) and not OSOITUS.has(r):
-			_vapauta(r, ch)
-		elif _otteet.get(r, false) and t > float(OSOITUS[r][1]) + 0.5:
-			_vapauta(r, ch)
-		if OSOITUS.has(r):
-			_osoita(r, ch)
+	return nyt
 
 
 ## Oikea käsi suorana ja etusormi kohti vastimen paikkaa.
 func _osoita(r: String, ch: Node3D) -> void:
-	var w := smoothstep(float(OSOITUS[r][0]), float(OSOITUS[r][0]) + 0.5, t) * (1.0 - smoothstep(float(OSOITUS[r][1]), float(OSOITUS[r][1]) + 0.45, t))
+	var w := smoothstep(float(osoitus[r][0]), float(osoitus[r][0]) + 0.5, t) * (1.0 - smoothstep(float(osoitus[r][1]), float(osoitus[r][1]) + 0.45, t))
 	if w <= 0.0:
 		if _lepo.get(r + "_osoittaa", false):
 			ch.call("clear_ik_chain", "arm_r")
@@ -398,6 +446,7 @@ func _vapauta(r: String, ch: Node3D) -> void:
 ## Johtajan sivupoikkeama kohdasta (m, + oikealle) hetkellä u.
 func _sivussa(u: float) -> float:
 	var x := SIVUUN
+	u -= seivas_viive
 	for p: Array in SIIRROT:
 		if u >= float(p[0]):
 			x = lerpf(p[2], p[3], smoothstep(float(p[0]), float(p[1]), u))
@@ -408,7 +457,7 @@ func _sivussa(u: float) -> float:
 func _seivas_korkeus() -> float:
 	var h := SEIVAS_IRTI
 	for isku: float in SEIVASISKUT:
-		var k := clampf((t - isku + 0.25) / 0.25, 0.0, 1.0)  # nosto ja lyönti alas
+		var k := clampf((t - seivas_viive - isku + 0.25) / 0.25, 0.0, 1.0)  # nosto ja lyönti alas
 		h -= SEIVAS_IRTI / SEIVASISKUT.size() * k
 		if k > 0.0 and k < 1.0:
 			h += 0.25 * sin(k * PI)
@@ -417,7 +466,7 @@ func _seivas_korkeus() -> float:
 
 ## Seiväs siirtyy juoksun jälkeen vasemmasta kädestä kahden käden otteeseen johtajan eteen (0..1).
 func _seivas_eteen() -> float:
-	return smoothstep(12.2, 13.0, t)
+	return smoothstep(12.2, 13.0, t - seivas_viive)
 
 
 ## Johtajan kiikari, seiväs ja iskujen nojaus.
@@ -429,14 +478,14 @@ func _aseta_johtaja() -> void:
 	if not _kiinnityspiste:
 		return
 	var seivas: Node3D = _laatta.get_node("seivas")
-	if t < SEIVASISKUT[2]:  # johtajan käsissä, kunnes se on isketty maahan
+	if t < SEIVASISKUT[2] + seivas_viive:  # johtajan käsissä, kunnes se on isketty maahan
 		var kadessa := jo.to_global(SEIVAS_SIVULLA.lerp(Vector3(0, 0, -SEIVAS_EDESSA), _seivas_eteen()))
 		seivas.global_position = kadessa - _laatta.global_basis * Vector3(0, 0, SEIVAS_Z) + Vector3(0, _seivas_korkeus(), 0)
 	else:
 		seivas.position = Vector3.ZERO
 	var nojaus := 0.0
 	for isku: float in SEIVASISKUT:
-		nojaus = maxf(nojaus, smoothstep(isku - 0.12, isku, t) * (1.0 - smoothstep(isku + 0.05, isku + 0.35, t)))
+		nojaus = maxf(nojaus, smoothstep(isku - 0.12, isku, t - seivas_viive) * (1.0 - smoothstep(isku + 0.05, isku + 0.35, t - seivas_viive)))
 	jo.rotation.x = -0.16 * nojaus
 
 
@@ -449,9 +498,9 @@ func valmis() -> void:
 	_aseta(INF)
 	(_laatta.get_node("levy") as Node3D).position = Vector3.ZERO
 	var people: Dictionary = peli.get("_people")
-	for r: String in REITIT:
+	for r: String in reittitaulu:
 		_vapauta(r, people[r])
-		people[r].call("liiku", 0.0, POLVILLE.has(r), true)
+		people[r].call("liiku", 0.0, polville.has(r), true)
 	peli.call("_set_cam", "wide")
 	_valmis = true
 

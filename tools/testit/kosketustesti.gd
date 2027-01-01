@@ -184,7 +184,9 @@ func _aja() -> void:
 	_ok(await _napauta("takaisin") and String(peli.phase) == "taso" and int(peli.get("_sel")) == 1, "TAKAISIN palaa vaikeustasoon, vanha valinta korostettuna")
 	await get_tree().process_frame
 	_ok(_nappi("takaisin").size == Vector2.ZERO, "ensimmäisessä valinnassa ei TAKAISIN-nappia")
-	await _napauta("interact")
+	_kortti(peli, 2)
+	_ok(String(peli.phase) == "menetelma" and peli.call("vaikea") and peli.get("raskas"), "kolmas kortti valitsee raskaan heittimen")
+	await get_tree().create_timer(0.5).timeout
 	await _napauta("interact")
 	await get_tree().process_frame
 	var sel: int = peli.get("_sel")
@@ -199,7 +201,7 @@ func _aja() -> void:
 	_ok(await _napauta("takaisin"), "TAKAISIN näkyy asemaanajossa")
 	for i in 5:
 		await get_tree().process_frame
-	_ok(is_instance_valid(main.game) and main.game != peli and String(main.game.phase) == "rooli" and main.game.call("vaikea"),
+	_ok(is_instance_valid(main.game) and main.game != peli and String(main.game.phase) == "rooli" and main.game.get("raskas"),
 		"asemaanajosta takaisin roolin valintaan samoilla valinnoilla")
 	await _pystyasento()
 	await _kortit_vapaat(main.game)

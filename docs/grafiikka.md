@@ -189,6 +189,23 @@ Putki on ontto (`_avoin_lierio`, `_putken_sisus`): suun reuna, sisäpinta tummuu
   mukana (`_paikka`), joten kädet yltävät koko ampumasektorissa.
 - Apusuuntaaja pitää tuen vasemmasta jalasta suuntaimen näkölinjan alapuolelta.
 
+## Raskas heitin
+
+Mallina on 120 KRH 92 ja vetoautona Sisu A2045. Mitat on arvioitu [Wikimedia Commonsin kuvista](https://commons.wikimedia.org/wiki/Category:120_Krh_92):
+kahdeksankulmainen vastin ripalevyineen ja syvine kuulakuoppineen, suuntausviivat putkessa, pitkät iskunvaimentimet, kaksipyöräinen alusta,
+jonka vetoaisa haarautuu vastimen kannatinvarsiin, sekä vihreä pressulavainen auto.
+
+- `scripts/raskas.gd`: mitat, miehistön paikat, vastin, putken osat, alusta ja auto. Auton ohjaamo ja pressu ovat särmiöitä
+  sivuprofiilista (`_sarma`) yhdessä verteksivärisessä verkossa, muut palat yhdistetään (`B.merge`). Vain pyörät ovat omia solmujaan.
+- **Sama koodi suuntaa kummankin.** `_aseta_ase` vaihtaa mitat (`_putki_l`, `_jalkapaikat`, `_paikat`…) ja rakentaa heittimen uudelleen;
+  kaulus, tuki ja ruuvit syntyvät samassa `_apply_heitin`-funktiossa, paksuus kertoimella `_paksuus`. Raskaan sivupyörä on suuntaimen vieressä
+  vasemmalla, koska suuntaaja ei yletä paksun putken yli.
+- **Asemaanajo** (`scripts/asemaanajo_raskas.gd`) perii kevyen: hahmojen kulku, askeleet, osoittaminen ja seiväs ovat samat. Auton ja alustan kulku
+  lasketaan aloitettaessa taulukoksi: etuakseli ja vetosilmukka seuraavat käyrää, ja takimmainen akseli seuraa vakioetäisyydellä, joten alusta oikoo mutkissa.
+  Pyörät pyörivät kuljetun matkan mukaan. Kuljetuksen ajan heittimen paikka ja putken ja tuen asento tulevat sanakirjasta `_ajossa`; tyhjä = asemassa.
+- Ajouran puut piilotetaan vain käynnissä olevasta pelistä (`_raivaa_ura`), joten paistettu metsä ei muutu.
+- Seisova lataaja: `RASKAS_LATAAJA`. Pyrstö on suulla tavallista syvemmällä (`Raskas.PITO`), jotta hän ylettyy runkoon myös putken ollessa pystyssä.
+
 ## Räjähdys ja viholliset
 
 - Räjähdys (`_explosion`): tulipallo, musta savu, kipinät ja pölyrengas ovat Normipäivä-pelin lennokintorjunnasta

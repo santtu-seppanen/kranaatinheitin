@@ -45,6 +45,7 @@
 - muut as_*.wav (varusteiden kahina ja osien lasku): "Different steps on wood, stone, leaves, gravel
   and mud" (https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) ja "100 CC0 metal and
   wood SFX", CC0, sekä cloth.ogg; matalat tömähdykset ja putken soinnahdus syntetisoitu. `tools/aanet/rakenna_asema.py`.
+- as_moottori.wav (kuorma-auton dieselmoottori, silmukka): syntetisoitu tätä peliä varten (`tools/aanet/syntetisoi_moottori.py`), CC0.
 - komennot/**/*.ogg (heittimenjohtajan komento-osat, harjoituksen johtajan käskyt, laskijan ampuma-arvot ja tulenjohdon ilmoitukset): VoxCPM2-puhemalli (Apache 2.0, OpenBMB). Ääntäminen tulee malliäänestä, jonka on
   sanonut Piperin fi_FI-harri (opetusaineisto CC0, Finnish Single Speaker Speech Dataset); malliääni
   `tools/aanet/puhujat/`.

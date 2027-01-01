@@ -48,6 +48,11 @@ else  # pisimmät ensin, jottei pitkä ajo jää yksin loppuun
 	ajot="--lapipeli=laskija --iskut --korjaa --katso
 --lapipeli=johtaja
 --lapipeli=johtaja --vaikea
+--lapipeli=johtaja --raskas
+--lapipeli=johtaja --raskas --kauas
+--lapipeli=laskija --raskas --iskut
+--lapipeli=suuntaaja --raskas --koord
+--lapipeli=apusuuntaaja --raskas
 --lapipeli=johtaja --kauas
 --lapipeli=johtaja --rike
 --lapipeli=johtaja --kiikari

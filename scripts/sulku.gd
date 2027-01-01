@@ -68,7 +68,7 @@ func _maali() -> Dictionary:
 
 
 func matka(t: float) -> float:
-	var s: float = SYOKSY[peli.taso]
+	var s: float = SYOKSY[peli.vaikeusluokka()]
 	return JUOKSU * (floorf(t / JAKSO) * s + minf(fmod(t, JAKSO), s))
 
 
@@ -210,7 +210,7 @@ func _kierra(w: Vector3) -> Vector3:
 
 ## Ajoneuvot ajavat tasaista vauhtia tietä pitkin jalkaväen tahdissa ja kiertävät palavat hylyt tien laitaa.
 func _aja_vaunut(delta: float) -> void:
-	var s: float = SYOKSY[peli.taso]
+	var s: float = SYOKSY[peli.vaikeusluokka()]
 	var edetty := JUOKSU * s / JAKSO * maxf(0.0, kello)
 	var alku := (_tie[0] as Vector2).distance_to(_tie[1]) + (_tie[1] as Vector2).distance_to(_tie[2])  # ryhmän lähtöpaikan kohta
 	for v: Array in _vaunut:
@@ -285,7 +285,7 @@ func _sijoita_tj() -> void:
 
 ## Seuraavan sulun kellonaika täydellä ennakolla.
 func _ennakkohetki() -> float:
-	var t: float = kello + ENNAKKO["laskija" if peli.laskija else "johtaja" if peli._tm.hj() else "suuntaaja"][peli.taso] + _lento(kello) + _lisa  # ennakko + lentoaika
+	var t: float = kello + ENNAKKO["laskija" if peli.laskija else "johtaja" if peli._tm.hj() else "suuntaaja"][peli.vaikeusluokka()] + _lento(kello) + _lisa  # ennakko + lentoaika
 	if kasketty and peli.vaikea():  # korjaus: ennakko lyhenee sitä enemmän, mitä pienempi siirto uuteen sulkuun on
 		var siirto := Vector2(absf(paikka(t).x - peli._suunnastus - peli.tube_s), 0.0)
 		t -= maxf(0.0, KORJAUKSEN_LYHENNYS - peli.siirtolisa(siirto))
@@ -394,7 +394,7 @@ func askel(delta: float) -> void:
 	elif kay:
 		kello += delta
 	if kello > 0.0:
-		_liikuta(delta * (5.0 if kelaa else 1.0), kay and fmod(kello, JAKSO) < float(SYOKSY[peli.taso]))
+		_liikuta(delta * (5.0 if kelaa else 1.0), kay and fmod(kello, JAKSO) < float(SYOKSY[peli.vaikeusluokka()]))
 	if not (peli.phase in ["kasky", "suuntaus"] or peli._tm.odottaa()):
 		return
 	if etaisyys() <= RAJA:

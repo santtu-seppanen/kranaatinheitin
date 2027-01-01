@@ -4,7 +4,7 @@
 
 1. **Varustus.** Ryhmä on alusta asti M05-maastopuvussa ja kypärässä, suojaimet kaulalla. Kun ensimmäinen tulitehtävä alkaa, vänrikki
    komentaa "Kovapanosammunta alkaa, suojatkaa kuulonne!" ja suojaimet menevät päähän.
-2. **Vaikeustaso, menetelmä ja rooli.** Ensin vaikeustaso (tutustuminen tai vaikea), sitten suorasuuntaus
+2. **Vaikeustaso, menetelmä ja rooli.** Ensin vaikeustaso (tutustuminen, vaikea kevyt tai vaikea raskas), sitten suorasuuntaus
    tai koordinaattimenetelmä ja lopuksi heittimenjohtaja, suuntaaja, apusuuntaaja tai (koordinaattimenetelmässä)
    laskija.
    Valinta tehdään ←/→ ja vahvistetaan Enterillä, tai napautetaan (klikataan) korttia. Muut roolit hoitaa NPC-miehistö, joka toimii oikein:
@@ -17,7 +17,7 @@
    lataaja tuo putken vastimeen ja tukeen. Laatta ja apukeppi (vain koordinaattimenetelmä) tulevat näkyviin
    tulitehtävän alkaessa ja suuntain ensimmäisessä suuntauksessa. Ryhmä tietää tehtävänsä: asemaanajossa ei puhuta
    alun käskyn jälkeen, ja vaiheet kerrotaan vain tekstinä. Suuntaaja lähtee vasta, kun vastin on lyöty paikalleen. Kestää 18 s, koordinaattimenetelmässä 23 s; Enter
-   ohittaa.
+   ohittaa. Raskaalla heittimellä asemaanajo on toinen, ks. [Raskaan heittimen asemaanajo](#raskaan-heittimen-asemaanajo).
 4. **Kolme tulitehtävää:** haarukointi puupinon luona, toinen suunta tynnyreillä ja kiireellinen tehtävä
    pressutaululla. Jokaisen sarjan jälkeen nähdään osumat maalissa ja kaatuneet hahmomaalit.
    Suorasuuntauksessa aloitetaan aina peruslukemista (ks. Suorasuuntauksen aloitus). Koordinaattimenetelmässä kartta-arvio
@@ -213,7 +213,7 @@ Kiikari toimii lomakkeen päällä. Lomakkeessa ei ole aputekstejä.
 Myös laskijan komennot kirjataan pöytäkirjaan. Painikkeella Pöytäkirja (P, puhelimella KIRJA) tehtävän annetut komennot
 saa näkyviin: laskijalla koko tehtävän ajan, johtajalla komennon antamisen jälkeen. Enter tai sama painike sulkee.
 
-### Vaikeustaso: tutustuminen tai vaikea
+### Vaikeustaso: tutustuminen, vaikea kevyt tai vaikea raskas
 
 **Tutustuminen** on opastettu: pöytäkirjassa näkyy korjaus metreinä, sarjan iskemät näytetään välinäytöksessä
 tilastoineen ja suuntaajalle näytetään kollimaattorikuvan mitatut välit ja tarkkuusprosentti. Tehoammunnassa
@@ -223,6 +223,25 @@ vanhoilla arvoilla heitintä ei suunnata uudestaan: suuntaaja ilmoittaa suoraan 
 oikealle) tai **VAPO** (sivua vähennetty, vasemmalle), tarkkuuslukema ja sarjan tilasto ovat poissa, ja heitin
 suunnataan joka laukaukselle. Tasausruuvi kiertää heitintä hieman myös sivussa, joten suuntaus ja tasaus toistetaan
 vuorotellen, kunnes kumpikin on kohdallaan.
+
+**Vaikea kevyt** ammutaan samalla 81 mm:n heittimellä kuin tutustuminen. **Vaikea raskas** on sama vaikea harjoitus 120 mm:n
+heittimellä (120 KRH 92:n mukaan), jonka kuorma-auto vetää asemaan. Säännöt, komennot ja maalit ovat samat; näissä on eroa:
+
+- Asemaanajo on oma kohtauksensa (alla).
+- Kantamat panoksittain ovat 750, 840, 1 700, 2 900, 4 900 ja 7 300 m (koro 750). Panokset 0 ja 1 ovat samat kuin kevyellä,
+  koska maalit ovat yhtä kaukana.
+- Lataaja seisoo ja nostaa kranaatin pään korkeudella olevalle suulle; laukaukseen hän polvistuu.
+- Hahmomaalit kaatuvat 12 m:n säteellä iskemästä (kevyellä 8 m). Räjähdys on isompi, katkaisee puita laajemmalta ja kuuluu
+  matalampana.
+
+#### Raskaan heittimen asemaanajo
+
+`scripts/asemaanajo_raskas.gd`. Kuorma-auto ajaa soratietä aseman taakse heitin kuljetusalustalla perässään ja pysähtyy, ja ryhmä hyppää
+lavalta. Johtaja osoittaa vastimen paikan ja panostaja polvistuu sen kohdalle kuten kevyellä. Suuntaaja irrottaa
+alustan koukusta, ja auto ajaa pois. Suuntaaja ja lataaja työntävät heittimen vastin edellä poteroon. He nostavat vetoaisan
+ylös, jolloin vastin laskeutuu maahan, ja apusuuntaaja lyö sen paikalleen. Apusuuntaaja ja panostaja nostavat putken pystyyn ja
+kallistavat sen eteen, kun tuen jalat kääntyvät maahan. Lopuksi alusta vedetään poteron taakse, johon se jää harjoituksen ajaksi.
+Koordinaattimenetelmässä johtaja lähtee viemään seivästä, kun heitintä työnnetään, ja iskee sen maahan putken noston jälkeen. Kestää 30 s, koordinaattimenetelmässä 33 s; Enter ohittaa.
 
 **Piirukiikari tai sormimitta** (F, puhelimella napissa on seuraava mittatapa) vaihtuu milloin tahansa tähystäessä, ja
 valinta pysyy. Järjestys on kiikari, yksi sormi (30 piirua) ja kolme sormea (100 piirua). Maalin etäisyys näkyy
@@ -448,12 +467,13 @@ tools/testit/tarkista.sh                                        # skriptit, tauk
 tools/testit/tarkista.sh --sulku                                # esteläpipelit, kun estettä muutetaan
 godot ./ -- --lapipeli=johtaja --kuvat=/tmp/vaiheet             # koko harjoitus läpi, kuva jokaisesta vaiheesta
 godot ./ -- --lapipeli=johtaja --vaikea                         # läpipeli vaikealla tasolla
+godot ./ -- --lapipeli=johtaja --raskas                         # läpipeli raskaalla heittimellä (vaikea taso)
 godot --headless ./ -- --lapipeli=suuntaaja --nopeus=3          # suuntaajana, kolminkertaisella nopeudella; muut muunnelmat (--kiikari, --huti, --katso, --rike, --uusi) lapipeli.gd:ssä
 godot --headless ./ -- --tuhotesti                              # ajoneuvot vaurioituvat ja puut katkeavat
 godot --headless ./ -- --kiikaritesti                           # kiikarin kääntö, vaikean tason lukemat ja vihje, hajonta
 godot ./ -- --taukotesti                                        # taukovalikko
 godot ./ -- --kosketustesti                                     # puhelimen kosketusnapit
-godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta (--vaikea: vaikea taso, --sormet[=1–3]: sormimitta, --kirja: pöytäkirja/taso auki, --koord: koordinaattimenetelmä, --sulku: este, --tj: TJ/kiikari)
+godot ./ -- --shot=kuva.png --rooli=johtaja --etene --odota=30   # kuva annetusta kohdasta (--vaikea: vaikea kevyt, --raskas: vaikea raskas, --sormet[=1–3]: sormimitta, --kirja: pöytäkirja/taso auki, --koord: koordinaattimenetelmä, --sulku: este, --tj: TJ/kiikari)
 godot ./ -- --shot=kuva.png --rooli=johtaja --etene --rajahdys    # kuva iskemästä (iskemän hetkeä ei voi ajoittaa --odota-sekunneilla)
 godot ./ -- --mittaa=5                                          # ruutuaika, piirtokutsut, hahmojen asennonlaskenta
 ```
@@ -512,3 +532,7 @@ ampumataulukoita:
   [maanpuolustus.net, Kranaatinheittimistö](https://maanpuolustus.net/threads/kranaatinheittimist%C3%B6.3673/page-109)
   (kesto minuutti, viimeinen yhteislaukauksena). Pelin isku on lyhyempi (4 kranaattia putkea kohti), eikä sillä ole aikarajaa.
 - 81 KRH 71: kantama noin 100–5 800 m ([Wikipedia](https://en.wikipedia.org/wiki/81_KRH_71_Y)).
+- 120 KRH: noin 500 kg, 12–15 ls/min ja 0,25–7,5 km Puolustusvoimien esittelykyltissä
+  ([kuva Wikimedia Commonsissa](https://commons.wikimedia.org/wiki/Category:120_Krh_92)). Panosten kantamat ovat pelin omia.
+  Raskaan asemaanajon työnjaosta ei löytynyt julkista ohjetta: kuka tekee mitäkin, on pelin oma. Se, että vastin on alustan
+  perässä ja laskeutuu aisaa nostettaessa, on päätelty kuvien rakenteesta.

@@ -26,6 +26,9 @@
 - Maalialueen vihollissotilaan asu ja varustus on mallinnettu Säkylän talvi- ja jatkosotamuseon mallinuken 10168
   ("Talvisodan venäläinen sotilas") julkisen kuvauksen mukaan: https://sakylantalvijajatkosotamuseo.fi/kuva/mallinuket/
   Hahmo on pelin oma tyylitelty malli, ei kopio.
+- Raskas heitin, sen kuljetusalusta ja vetoauto (`scripts/raskas.gd`) on mallinnettu Wikimedia Commonsin valokuvien mukaan
+  ([120 Krh 92](https://commons.wikimedia.org/wiki/Category:120_Krh_92), kuvaaja MKFI, CC BY-SA 4.0). Kuvia käytettiin vain
+  katselumallina: niitä tai niistä tehtyjä tekstuureja ei ole pelissä.
 
 Maaston, puiden, kankaan ja taivaan tekstuurit (`assets/maasto/`) on tehty pelin omalla ohjelmalla
 (`tools/tekstuurit/tee_tekstuurit.py`), eikä niissä ole kolmannen osapuolen aineistoa.

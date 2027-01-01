@@ -70,7 +70,7 @@ func _tauko_valinta(mita: String) -> void:
 
 
 ## Testikuva: `godot ./ -- --shot=kuva.png --odota=3` ajaa harjoitusta annetut sekunnit ja tallentaa ruudun.
-## --rooli=johtaja|suuntaaja valitsee roolin, --vaihe ohittaa varustuksen.
+## --rooli=johtaja|suuntaaja valitsee roolin, --vaihe ohittaa varustuksen, --vaikea ja --raskas vaikeustason.
 ## --rajahdys räjäyttää kranaatin maalissa ja kuvaa iskemän (tulipallo, multapatsas ja savupylväs): efektin
 ## säätämiseen, koska iskemän hetkeä ei voi ajoittaa --odota-sekunneilla.
 func _shot_mode() -> void:
@@ -107,6 +107,8 @@ func _shot_mode() -> void:
 				game.set("tulimuoto_pakotus", [muoto, muoto, muoto])
 		if "--vaikea" in OS.get_cmdline_user_args():
 			game.set("taso", "vaikea")
+		if "--raskas" in OS.get_cmdline_user_args():  # vaikea raskaalla heittimellä
+			game.set("taso", "raskas")
 		game.call("valitse_menetelma", m)  # --koord: koordinaattimenetelmä (laskijana aina)
 		game.call("choose", role)
 	if etene:  # painaa toimintonäppäintä, jotta harjoitus etenee vaiheesta toiseen

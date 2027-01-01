@@ -7,6 +7,7 @@ extends Node
 ## `--sulku` pakottaa kaikki tulitehtävät suluiksi (`--huti`: kukaan ei ammu ja vihollinen pääsee läpi,
 ## `--myohassa`: ensimmäinen sulku 20 s myöhässä), `--sekoitus` pelaa sulun, iskun ja normaalin peräkkäin,
 ## `--vajaa` aloittaa iskutehtävät niin, että iskuun jää 2 kranaattia ja seuraavassa iskussa 1,
+## `--vaikea` ja `--raskas` valitsevat vaikeustason (kevyt tai raskas heitin),
 ## `--kauas` ampuu suurimmalla panoksella kilometrien päähän,
 ## `--nopeus=3` nopeuttaa peliaikaa (ilman ikkunaa nopein on Godotin oma `--fixed-fps 20`, ks. tarkista.sh),
 ## `--rike` komentaa turvakulman ulkopuolelle (odotettu lopputulos on rike) ja `--uusi` pelaa heti perään toisen harjoituksen.
@@ -90,7 +91,7 @@ func _aja() -> void:
 			continue
 		match vaihe:
 			"taso":
-				peli.call("valitse_taso", "vaikea" if "--vaikea" in OS.get_cmdline_user_args() else "tutustuminen")
+				peli.call("valitse_taso", "raskas" if _lippu("raskas") else "vaikea" if _lippu("vaikea") else "tutustuminen")
 			"menetelma":
 				peli.call("valitse_menetelma", "koord" if rooli == "laskija" or _lippu("sulku") or _lippu("sekoitus") or _lippu("koord") else "suora")
 			"rooli":

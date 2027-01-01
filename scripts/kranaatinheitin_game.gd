@@ -26,6 +26,8 @@ const B := preload("res://scripts/build.gd")
 const Korpi := preload("res://scripts/korpi.gd")
 const Rajahdys := preload("res://scripts/rajahdys.gd")
 const Asemaanajo := preload("res://scripts/asemaanajo.gd")
+const AsemaanajoRaskas := preload("res://scripts/asemaanajo_raskas.gd")
+const Raskas := preload("res://scripts/raskas.gd")
 const Liivi := preload("res://scripts/liivi.gd")
 const Suuntain := preload("res://scripts/suuntain.gd")
 const Maastopuku := preload("res://scripts/maastopuku.gd")
@@ -82,6 +84,27 @@ const APU_KORO_LIIKE := 4.0  # apusuuntaajan lähikuvassa korkokammen liike näk
 const APU_KALLISTUS := 0.012  # ja sivukuplan virhe kallistuksena (rad yksikköä kohti)
 const APU_SILMA := Vector3(-0.6, 1.12, -1.25)  # apusuuntaajan silmät polvillaan tuen edessä (heittimen avaruus) ja katseen kohde
 const APU_KATSE := Vector3(-0.33, 0.4, -0.4)
+## Käytössä olevan heittimen mitat ja miehistön paikat (_aseta_ase): kevyt yllä olevista vakioista, raskas raskas.gd:stä.
+var raskas := false
+var _nivel := PIVOT
+var _putki_l := TUBE_L
+var _putki_r := TUBE_R
+var _putken_pohja := PUTKEN_POHJA
+var _kaulus := COLLAR_AT
+var _jalkanivel := HUB
+var _jalkapaikat: Array = FEET
+var _paksuus := 1.0  # tuen putkien ja ruuvien paksuus kevyeen verrattuna
+var _kr := 1.0  # kranaatin koko kevyeen verrattuna
+var _pyrsto := HELD_IN  # suulla pidetyn kranaatin pyrstö putken sisällä (m)
+var _tahtayssilma := TAHTAYSSILMA
+var _apu_silma := APU_SILMA
+var _apu_katse := APU_KATSE
+var _luovutus := LUOVUTUS
+var _paikat: Dictionary = SPOTS
+## Asemaanajo kuljettaa raskasta heitintä alustalla: {"xf": heittimen paikka, "d": putken suunta, "hub": tuen nivel, "jalat": [..]}
+## (putken suunta ja tuki heittimen avaruudessa). Tyhjä = heitin on asemassa.
+var _ajossa := {}
+var _kuljetusalusta: Node3D  # jää poteron taakse asemaanajon jälkeen
 ## Maalit: suunta ja etäisyys (oikeat), arviot kartalta (havainto johtajalle), aikaraja (s) ja suuntauksen aikaraja.
 ## toiminta = suorasuuntauksen johtajan aika komennon alusta TULTA-merkkiin (s).
 ## p = panos (0–4, NPC-johtajan käsky), teho = tehoammunnan sarjan koko (NPC-johtaja). Maalina vihollisryhmä:
@@ -102,6 +125,7 @@ const MAAMERKKI_ETEEN := 60.0
 ## 100–5 800 m (julkiset lähteet); panostaulukkoa ei ole julkisesti, luvut ovat pelin omia.
 const PANOS_K := [750.0, 840.0, 1500.0, 2200.0, 4000.0, 5800.0]
 const PANOS_MAX := 5
+static var _kantamat: Array = PANOS_K  # käytössä olevan heittimen (_aseta_ase)
 ## Vihollisryhmän kokohahmomaalit maalin ympärillä (maalin avaruus: +Z kohti heitintä, +X sivulle) ja kaatosäde (m).
 # Lähtöpaikat juoksuhaudoissa (korpi.gd MAALIN_HAUDAT).
 const JOKOT := [Vector3(-10.0, 0, 1.76), Vector3(-4.0, 0, 1.0), Vector3(4.0, 0, 0.5), Vector3(10.0, 0, 1.67), Vector3(-6.0, 0, -4.4), Vector3(6.0, 0, -5.1)]
@@ -388,6 +412,7 @@ func _ready() -> void:
 	_aika("alku")
 	_build_world()
 	_aika("maailma")
+	_kantamat = PANOS_K
 	_build_heitin()
 	_build_laatta()
 	_aika("heitin ja laatta")
@@ -573,7 +598,7 @@ static func range_of(e: float, p := 1) -> float:
 	if p <= 0:  # panoksella 0 koro on sama kuin ampumaetäisyys metreinä
 		return clampf(e, 0.0, E_MAX)
 	var kulma := (1500.0 - clampf(e, 0.0, 750.0)) * MIL
-	return PANOS_K[clampi(p, 0, PANOS_MAX)] * sin(2.0 * kulma)
+	return float(_kantamat[clampi(p, 0, PANOS_MAX)]) * sin(2.0 * kulma)
 
 
 ## Lentoradan lakikorkeus (m): paraabeli, joka lähtee putken kulmassa, on matkalla r korkeimmillaan r × tan(kulma) / 4.
@@ -598,7 +623,7 @@ static func lentoaika(r: float, koro: float) -> float:
 static func e_for(r: float, p := 1) -> float:
 	if p <= 0:
 		return clampf(r, 0.0, E_MAX)
-	var suhde := clampf(r / PANOS_K[clampi(p, 0, PANOS_MAX)], 0.0, 1.0)
+	var suhde := clampf(r / float(_kantamat[clampi(p, 0, PANOS_MAX)]), 0.0, 1.0)
 	var kulma := PI * 0.5 - asin(suhde) * 0.5
 	return 1500.0 - kulma / MIL
 
@@ -2046,11 +2071,11 @@ func _avoin_lierio(sade: float, ala: float, yla: float, vari: Color) -> void:
 ## Ontto putki: suun reuna (seinämän paksuus) ja sisäpinta, joka tummuu mustaksi alaspäin. Kranaatti mahtuu sisään ja katoaa
 ## pimeään. Valaisematon, koska varjokartta ei erottele 8 cm:n putkea.
 func _putken_sisus() -> void:
-	var sade := 0.0425  # kranaatin runko 0,0412
+	var sade := 0.0425 * _kr  # kranaatin runko 0,0412
 	var reuna := OLIVE.darkened(0.45)
-	var kehat := [[TUBE_R + 0.008, TUBE_L, reuna], [sade, TUBE_L, reuna], [sade, TUBE_L, Color(0.1, 0.105, 0.09)],
-		[sade, TUBE_L - 0.1, Color(0.035, 0.037, 0.033)], [sade, TUBE_L - 0.3, Color(0.004, 0.004, 0.004)],
-		[sade, PUTKEN_POHJA, Color.BLACK], [0.0, PUTKEN_POHJA, Color.BLACK]]
+	var kehat := [[_putki_r + 0.008 * _paksuus, _putki_l, reuna], [sade, _putki_l, reuna], [sade, _putki_l, Color(0.1, 0.105, 0.09)],
+		[sade, _putki_l - 0.1, Color(0.035, 0.037, 0.033)], [sade, _putki_l - 0.3, Color(0.004, 0.004, 0.004)],
+		[sade, _putken_pohja, Color.BLACK], [0.0, _putken_pohja, Color.BLACK]]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in kehat.size() - 1:
@@ -2077,36 +2102,44 @@ func _putken_sisus() -> void:
 func _build_heitin() -> void:
 	_heitin = Node3D.new()
 	_stage.add_child(_heitin)
-	# Vastin: matala teräsvati, leveä reunus, keskellä kuulakuppi, kantokahvan aukko ja tyyppikilpi.
+	# Vastin. Kevyt: matala teräsvati, leveä reunus, keskellä kuulakuppi, kantokahvan aukko ja tyyppikilpi.
 	var base := Node3D.new()
 	_heitin.add_child(base)
-	B.mesh(base, B.cyl(0.29, 0.24, 0.035, 32), Vector3(0, 0.018, 0), MUSTA)
-	var reunus := TorusMesh.new()
-	reunus.inner_radius = 0.19
-	reunus.outer_radius = 0.31
-	var r := B.mesh(base, reunus, Vector3(0, 0.035, 0), MUSTA.lightened(0.06))
-	r.scale.y = 0.35
-	var huuli := TorusMesh.new()
-	huuli.inner_radius = 0.292
-	huuli.outer_radius = 0.315
-	B.mesh(base, huuli, Vector3(0, 0.046, 0), MUSTA.lightened(0.12))
-	B.mesh(base, B.cyl(0.09, 0.13, 0.03, 24), Vector3(0, 0.048, 0), MUSTA.lightened(0.03))
-	B.mesh(base, B.cyl(0.065, 0.08, 0.025, 20), Vector3(0, 0.065, 0), MUSTA.lightened(0.1))
-	B.mesh(base, B.boxm(Vector3(0.11, 0.006, 0.03)), Vector3(0.17, 0.058, -0.19), Color.BLACK, Vector3(0, 40, 0))
-	B.mesh(base, B.boxm(Vector3(0.07, 0.006, 0.028)), Vector3(-0.1, 0.058, -0.23), Color(0.62, 0.5, 0.2), Vector3(0, -22, 0))
-	B.merge(base)
+	if raskas:
+		Raskas.vastin(base)
+	else:
+		B.mesh(base, B.cyl(0.29, 0.24, 0.035, 32), Vector3(0, 0.018, 0), MUSTA)
+		var reunus := TorusMesh.new()
+		reunus.inner_radius = 0.19
+		reunus.outer_radius = 0.31
+		var r := B.mesh(base, reunus, Vector3(0, 0.035, 0), MUSTA.lightened(0.06))
+		r.scale.y = 0.35
+		var huuli := TorusMesh.new()
+		huuli.inner_radius = 0.292
+		huuli.outer_radius = 0.315
+		B.mesh(base, huuli, Vector3(0, 0.046, 0), MUSTA.lightened(0.12))
+		B.mesh(base, B.cyl(0.09, 0.13, 0.03, 24), Vector3(0, 0.048, 0), MUSTA.lightened(0.03))
+		B.mesh(base, B.cyl(0.065, 0.08, 0.025, 20), Vector3(0, 0.065, 0), MUSTA.lightened(0.1))
+		B.mesh(base, B.boxm(Vector3(0.11, 0.006, 0.03)), Vector3(0.17, 0.058, -0.19), Color.BLACK, Vector3(0, 40, 0))
+		B.mesh(base, B.boxm(Vector3(0.07, 0.006, 0.028)), Vector3(-0.1, 0.058, -0.23), Color(0.62, 0.5, 0.2), Vector3(0, -22, 0))
+		B.merge(base)
 	_parts["vastin"] = base
 	# Putki: oma solmu nivelessä, paikallinen +Y putken suuntaan. Peräkappale, sileä putki ja suun vahvike.
 	_tube = Node3D.new()
-	_tube.position = PIVOT
+	_tube.position = _nivel
 	_heitin.add_child(_tube)
-	B.mesh(_tube, B.sphere(0.055, 14), Vector3.ZERO, MUSTA)
-	B.mesh(_tube, B.cyl(TUBE_R + 0.004, 0.05, 0.13, 18), Vector3(0, 0.07, 0), MUSTA)
-	B.mesh(_tube, B.cyl(TUBE_R + 0.012, TUBE_R + 0.012, 0.045, 20), Vector3(0, 0.14, 0), MUSTA.lightened(0.08))
-	_avoin_lierio(TUBE_R, 0.12, TUBE_L, MUSTA)
-	_avoin_lierio(TUBE_R + 0.008, TUBE_L - 0.11, TUBE_L, MUSTA.lightened(0.05))
+	if raskas:
+		Raskas.putki(_tube)
+		_avoin_lierio(_putki_r, 0.12, _putki_l, MUSTA)
+		_avoin_lierio(_putki_r + 0.012, _putki_l - 0.045, _putki_l, MUSTA.lightened(0.07))
+	else:
+		B.mesh(_tube, B.sphere(0.055, 14), Vector3.ZERO, MUSTA)
+		B.mesh(_tube, B.cyl(TUBE_R + 0.004, 0.05, 0.13, 18), Vector3(0, 0.07, 0), MUSTA)
+		B.mesh(_tube, B.cyl(TUBE_R + 0.012, TUBE_R + 0.012, 0.045, 20), Vector3(0, 0.14, 0), MUSTA.lightened(0.08))
+		_avoin_lierio(TUBE_R, 0.12, TUBE_L, MUSTA)
+		_avoin_lierio(TUBE_R + 0.008, TUBE_L - 0.11, TUBE_L, MUSTA.lightened(0.05))
+		B.mesh(_tube, B.boxm(Vector3(0.16, 0.03, 0.025)), Vector3(0, 0.55, TUBE_R + 0.01), Color(0.9, 0.88, 0.75))  # valkoinen suuntausviiva
 	_putken_sisus()
-	B.mesh(_tube, B.boxm(Vector3(0.16, 0.03, 0.025)), Vector3(0, 0.55, TUBE_R + 0.01), Color(0.9, 0.88, 0.75))  # valkoinen suuntausviiva
 	_parts["putki"] = _tube
 	# Tuki: kaulus, poikittainen suuntakoneisto, korotuskoneiston putki ja kaksi jalkaa. Rakennetaan _apply_heitin:ssä.
 	var tuki := Node3D.new()
@@ -2123,7 +2156,7 @@ func _build_heitin() -> void:
 ## puna-valkoinen seiväs heittimen ja laatan välissä. Kollimaattorin silmä _scope_eye on suuntaimessa (hieman edempänä,
 ## jotta heittimen osat ja kädet eivät ole kuvassa). Laatan suunta silmästä on LAATTA_YAW (kameran rotation.y).
 func _build_laatta() -> void:
-	_scope_eye = _heitin.to_global(TAHTAYSSILMA)
+	_scope_eye = _heitin.to_global(_tahtayssilma)
 	var root := Node3D.new()
 	_stage.add_child(root)
 	_parts["laatta"] = root
@@ -2242,11 +2275,15 @@ func _apply_heitin() -> void:
 	var vuorossa := _vuorossa_kampi()
 	var key := "%.2f/%.2f/%.2f/%.2f/%.2f/%.2f/%.2f/%.2f/%.3f/%.0f/%s" % [tube_s, tube_e, tilt, sight_e, _crank_a.x, _kampi_nakyva.x, _kampi_nakyva.y,
 		_jalat_s, _jalkaote, _suunnastus, lahikuva] + "/%.0f/%.0f/%s" % [dial_s, dial_e, vuorossa]
+	if not _ajossa.is_empty():  # kuljetuksessa heitin liikkuu alustan mukana
+		_heitin.transform = _ajossa.xf
+		key += "%s%s%s" % [_ajossa.d, _ajossa.hub, _ajossa.jalat]
 	if key == _built_key:
 		return
 	_built_key = key
-	_heitin.rotation.y = -(tube_s + _suunnastus - BASE_S) * MIL
-	var d := _tube_dir()
+	if _ajossa.is_empty():
+		_heitin.transform = Transform3D(Basis(Vector3.UP, -(tube_s + _suunnastus - BASE_S) * MIL), Vector3.ZERO)
+	var d: Vector3 = _tube_dir() if _ajossa.is_empty() else _ajossa.d
 	var kallistus := Basis.IDENTITY
 	if lahikuva:
 		d = d.rotated(Vector3.RIGHT, -clampf((tube_e - _apu_ankkuri) * APU_KORO_LIIKE, -80.0, 80.0) * MIL)
@@ -2257,55 +2294,65 @@ func _apply_heitin() -> void:
 	for c in tuki.get_children():
 		if c.name != "jalusta":
 			c.free()
-	var collar := PIVOT + d * COLLAR_AT
+	var p := _paksuus
+	var collar := _nivel + d * _kaulus
 	var trav := collar + Vector3(0, 0, -0.092)  # poikkiputki putken etupuolella
+	if raskas:  # kohtisuoraan putkesta: asento on sama myös kuljetuksessa, kun putki osoittaa taakse
+		trav = collar + (Vector3.FORWARD - d * Vector3.FORWARD.dot(d)).normalized() * 0.14
 	var vaaka := kallistus * Vector3.RIGHT
-	# Kaulus ja sen alla kaksi iskunvaimenninta putken suuntaisina.
-	var cm := B.mesh(tuki, B.cyl(TUBE_R + 0.02, TUBE_R + 0.02, 0.09, 18), collar, HOPEA)
+	# Kaulus ja sen alla kaksi iskunvaimenninta putken suuntaisina (raskaassa pitkät).
+	var cm := B.mesh(tuki, B.cyl(_putki_r + 0.02, _putki_r + 0.02, 0.09 * p, 18), collar, MUSTA.lightened(0.07) if raskas else HOPEA)
 	cm.basis = _tube.basis
-	B.mesh(tuki, B.boxm(Vector3(0.1, 0.07, 0.07)), collar.lerp(trav, 0.6), HOPEA.darkened(0.1)).basis = _tube.basis
-	for sx: float in [-0.034, 0.034]:
+	B.mesh(tuki, B.boxm(Vector3(0.1, 0.07, 0.07) * p), collar.lerp(trav, 0.6), MUSTA.lightened(0.03) if raskas else HOPEA.darkened(0.1)).basis = _tube.basis
+	var vaimennin := 2.4 if raskas else 1.0
+	for sx: float in [-0.034 * p, 0.034 * p]:
 		var yla := trav + vaaka * sx + Vector3(0, -0.02, 0)
-		B.tube(tuki, yla, yla - d * 0.13, 0.021, HOPEA)
-		B.tube(tuki, yla - d * 0.085, yla - d * 0.105, 0.023, MUSTA)
-		B.tube(tuki, yla - d * 0.13, yla - d * 0.17, 0.017, HOPEA.darkened(0.2))
-	# Poikkiputki (suuntakoneisto): oikeassa päässä suuntaajan sivupyörä, vasemmassa suuntain.
-	B.tube(tuki, trav - vaaka * 0.21, trav + vaaka * 0.23, 0.026, MUSTA)
-	for sx: float in [-0.075, 0.075]:
-		B.tube(tuki, trav + vaaka * (sx - 0.028), trav + vaaka * (sx + 0.028), 0.022 if sx > 0.0 else 0.029, HOPEA)
-	var pyora := trav + vaaka * 0.255
+		B.tube(tuki, yla, yla - d * 0.13 * vaimennin, 0.021 * p, MUSTA.lightened(0.02) if raskas else HOPEA)
+		B.tube(tuki, yla - d * 0.085 * vaimennin, yla - d * 0.105 * vaimennin, 0.023 * p, MUSTA)
+		B.tube(tuki, yla - d * 0.13 * vaimennin, yla - d * 0.17 * vaimennin, 0.017 * p, HOPEA.darkened(0.2))
+	# Poikkiputki (suuntakoneisto): oikeassa päässä suuntaajan sivupyörä, vasemmassa suuntain. Raskaassa suuntaaja ei yletä
+	# putken yli, joten pyörä on suuntaimen vieressä.
+	B.tube(tuki, trav - vaaka * 0.21 * p, trav + vaaka * 0.23 * p, 0.026 * p, MUSTA)
+	for sx: float in [-0.075 * p, 0.075 * p]:
+		B.tube(tuki, trav + vaaka * (sx - 0.028 * p), trav + vaaka * (sx + 0.028 * p), (0.022 if sx > 0.0 else 0.029) * p, HOPEA)
+	var pyora := trav + vaaka * (-0.335 if raskas else 0.255)
+	if raskas:
+		B.tube(tuki, trav - vaaka * 0.29, trav - vaaka * 0.42, 0.016, HOPEA)
 	_sivupyora(tuki, pyora, _crank_a.x, kallistus)
 	# Jalat pysyvät maassa, kun putki kääntyy suuntaruuvilla; ne kääntyvät vasta siirrettäessä (_siirra_jalkoja).
 	var jalkakulma := (tube_s - _jalat_s) * MIL
 	var nosto := Vector3(0, JALKA_NOSTO * smoothstep(0.7, 1.0, _jalkaote), 0)
-	var hub := HUB.rotated(Vector3.UP, jalkakulma) + nosto
+	var hub := _jalkanivel.rotated(Vector3.UP, jalkakulma) + nosto
 	var jalat: Array[Vector3] = []
-	for f: Vector3 in FEET:
+	for f: Vector3 in _jalkapaikat:
 		jalat.append(f.rotated(Vector3.UP, jalkakulma) + nosto)
+	if not _ajossa.is_empty():
+		hub = _ajossa.hub
+		jalat.assign(_ajossa.jalat)
 	_heitin.set_meta("jalat", [hub, jalat[0], jalat[1]])
 	_heitin.set_meta("poikkiputki", trav)
 	_jalusta(tuki, hub, jalat)
 	# Korotuspylväs: kirkas sisäputki poikkiputkesta mustaan ulkoputkeen, joka jatkuu nivelen läpi alas.
 	var u := (hub - trav).normalized()
-	var ala := hub + u * 0.21
-	B.tube(tuki, trav, trav.lerp(hub, 0.55), 0.022, HOPEA)
-	B.tube(tuki, trav.lerp(hub, 0.55), ala, 0.031, MUSTA)
-	B.tube(tuki, trav.lerp(hub, 0.55), trav.lerp(hub, 0.6), 0.034, Color(0.45, 0.33, 0.18))
+	var ala := hub + u * 0.21 * p
+	B.tube(tuki, trav, trav.lerp(hub, 0.55), 0.022 * p, HOPEA)
+	B.tube(tuki, trav.lerp(hub, 0.55), ala, 0.031 * p, MUSTA)
+	B.tube(tuki, trav.lerp(hub, 0.55), trav.lerp(hub, 0.6), 0.034 * p, Color(0.45, 0.33, 0.18))
 	# Korotusvaihde ja apusuuntaajan korkokampi.
-	var vaihde := hub + u * 0.085
-	B.tube(tuki, vaihde - u * 0.038, vaihde + u * 0.038, 0.047, MUSTA.lightened(0.05))
-	B.mesh(tuki, B.boxm(Vector3(0.045, 0.012, 0.004)), vaihde + Vector3(0, 0, -0.047), Color(0.75, 0.6, 0.2))
-	_kahvakampi(tuki, vaihde + Vector3(-0.062, 0, -0.012), _kampi_nakyva.x, "korotusruuvi", vuorossa)
+	var vaihde := hub + u * 0.085 * p
+	B.tube(tuki, vaihde - u * 0.038 * p, vaihde + u * 0.038 * p, 0.047 * p, MUSTA.lightened(0.05))
+	B.mesh(tuki, B.boxm(Vector3(0.045, 0.012, 0.004)), vaihde + Vector3(0, 0, -0.047 * p), Color(0.75, 0.6, 0.2))
+	_kahvakampi(tuki, vaihde + Vector3(-0.062, 0, -0.012) * p, _kampi_nakyva.x, "korotusruuvi", vuorossa)
 	# Sivukuplan säätötanko pylvään alapäästä vasempaan jalkaan, kampi jalan ulkopuolella.
-	var liitos := ala - u * 0.035
+	var liitos := ala - u * 0.035 * p
 	var jalalla := hub.lerp(jalat[0], (hub.y - liitos.y) / (hub.y - jalat[0].y))
 	var suunta := (jalalla - liitos).normalized()
-	var paa := jalalla + suunta * 0.11
-	B.tube(tuki, liitos, liitos.lerp(paa, 0.42), 0.015, HOPEA)
-	B.tube(tuki, liitos.lerp(paa, 0.42), paa, 0.023, MUSTA)
-	B.tube(tuki, jalalla - suunta * 0.022, jalalla + suunta * 0.022, 0.031, MUSTA.lightened(0.08))
-	B.tube(tuki, liitos - suunta * 0.03, liitos + suunta * 0.045, 0.027, MUSTA.lightened(0.08))
-	_kahvakampi(tuki, paa + suunta * 0.012, _kampi_nakyva.y, "sivuruuvi", vuorossa)
+	var paa := jalalla + suunta * 0.11 * p
+	B.tube(tuki, liitos, liitos.lerp(paa, 0.42), 0.015 * p, HOPEA)
+	B.tube(tuki, liitos.lerp(paa, 0.42), paa, 0.023 * p, MUSTA)
+	B.tube(tuki, jalalla - suunta * 0.022 * p, jalalla + suunta * 0.022 * p, 0.031 * p, MUSTA.lightened(0.08))
+	B.tube(tuki, liitos - suunta * 0.03 * p, liitos + suunta * 0.045 * p, 0.027 * p, MUSTA.lightened(0.08))
+	_kahvakampi(tuki, paa + suunta * 0.012 * p, _kampi_nakyva.y, "sivuruuvi", vuorossa)
 	# Suuntain (suuntain.gd) poikkiputken vasemmassa päässä.
 	var sn: Node3D = _parts["suuntain"]
 	for c in sn.get_children():
@@ -2317,7 +2364,7 @@ func _apply_heitin() -> void:
 		laite = Suuntain.tee()
 		laite.name = "laite"
 		sn.add_child(laite)
-	laite.position = trav + Vector3(-0.3, 0, 0)
+	laite.position = trav + Vector3(-0.44 if raskas else -0.3, 0, 0)
 	Suuntain.aseta(laite, dial_s, dial_e)
 	_heitin.set_meta("tahtain", sn.transform * (laite.position + Vector3(0, 0.03, 0)))
 
@@ -2334,16 +2381,22 @@ func _jalusta(tuki: Node3D, hub: Vector3, jalat: Array[Vector3]) -> void:
 	n.name = "jalusta"
 	n.set_meta("avain", avain)
 	tuki.add_child(n)
+	var p := _paksuus
+	# Kuljetuksessa jalat ovat putken vieressä: jalkalevy kääntyy jalan suuntaan. Asemassa se on maata vasten.
+	var ylos := Vector3.UP
+	if not _ajossa.is_empty():
+		ylos = ((hub - jalat[0]).normalized()).lerp(Vector3.UP, clampf(1.0 - jalat[0].y * 4.0, 0.0, 1.0)).normalized()
+	var kanta := Basis(Quaternion(Vector3.UP, ylos))
 	var vaaka := (jalat[1] - jalat[0]).normalized()
-	B.tube(n, hub - vaaka * 0.062, hub + vaaka * 0.062, 0.034, MUSTA.lightened(0.05))
-	var tappi := B.mesh(n, B.cyl(0.028, 0.028, 0.085, 16), hub, MUSTA.lightened(0.12))
+	B.tube(n, hub - vaaka * 0.062 * p, hub + vaaka * 0.062 * p, 0.034 * p, MUSTA.lightened(0.05))
+	var tappi := B.mesh(n, B.cyl(0.028 * p, 0.028 * p, 0.085 * p, 16), hub, MUSTA.lightened(0.12))
 	tappi.rotation.x = PI / 2.0
-	B.mesh(n, B.cyl(0.012, 0.012, 0.09, 10), hub, Color.BLACK, Vector3(90, 0, 0))
+	B.mesh(n, B.cyl(0.012 * p, 0.012 * p, 0.09 * p, 10), hub, Color.BLACK, Vector3(90, 0, 0))
 	for i in 2:
-		var alku := hub + vaaka * (0.05 if i == 1 else -0.05)
-		B.tube(n, alku, jalat[i] + Vector3(0, 0.03, 0), 0.019, MUSTA)
-		B.mesh(n, B.cyl(0.062, 0.068, 0.014, 18), jalat[i] + Vector3(0, 0.007, 0), MUSTA.lightened(0.08))
-		B.mesh(n, B.cyl(0.026, 0.04, 0.025, 12), jalat[i] + Vector3(0, 0.026, 0), MUSTA)
+		var alku := hub + vaaka * (0.05 if i == 1 else -0.05) * p
+		B.tube(n, alku, jalat[i] + ylos * 0.03, 0.019 * p, MUSTA)
+		B.mesh(n, B.cyl(0.062 * p, 0.068 * p, 0.014, 18), jalat[i] + ylos * 0.007, MUSTA.lightened(0.08)).basis = kanta
+		B.mesh(n, B.cyl(0.026 * p, 0.04 * p, 0.025, 12), jalat[i] + ylos * 0.026, MUSTA).basis = kanta
 	if _lenkki == null:
 		_lenkki = TorusMesh.new()
 		_lenkki.inner_radius = 0.008
@@ -2428,13 +2481,13 @@ func _round() -> Node3D:
 		var a: Array = ROUND_PROF[i]
 		var b2: Array = ROUND_PROF[i + 1]
 		var h: float = b2[1] - a[1]
-		B.mesh(n, B.cyl(b2[0], a[0], h, 18), Vector3(0, a[1] + h * 0.5, 0), col.lightened(0.08) if i % 2 == 0 else col)
+		B.mesh(n, B.cyl(b2[0] * _kr, a[0] * _kr, h * _kr, 18), Vector3(0, a[1] + h * 0.5, 0) * _kr, col.lightened(0.08) if i % 2 == 0 else col)
 	for i in 6:  # pyrstösiivekkeet
-		var f := B.mesh(n, B.boxm(Vector3(0.004, 0.06, 0.03)), Vector3.ZERO, Color(0.35, 0.35, 0.32))
+		var f := B.mesh(n, B.boxm(Vector3(0.004, 0.06, 0.03) * _kr), Vector3.ZERO, Color(0.35, 0.35, 0.32))
 		f.rotation.y = i * TAU / 6.0
-		f.position = Vector3(sin(i * TAU / 6.0), 0, cos(i * TAU / 6.0)) * 0.026 + Vector3(0, 0.04, 0)
+		f.position = Vector3(sin(i * TAU / 6.0), 0, cos(i * TAU / 6.0)) * 0.026 * _kr + Vector3(0, 0.04, 0) * _kr
 	# Valkoinen merkintärengas runkoon (harjoitus).
-	var band := B.mesh(n, B.cyl(0.0412, 0.0412, 0.012, 18), Vector3(0, 0.285, 0), Color(0.95, 0.95, 0.92))
+	var band := B.mesh(n, B.cyl(0.0412 * _kr, 0.0412 * _kr, 0.012 * _kr, 18), Vector3(0, 0.285, 0) * _kr, Color(0.95, 0.95, 0.92))
 	band.set_meta("round_band", true)
 	return n
 
@@ -2473,15 +2526,20 @@ func _rakenna_ammuspoyta() -> void:
 	_stage.add_child(t)
 	t.position = AMMUSLAATIKKO
 	t.rotation.y = 0.1
+	_ammuspoyta = t
 	for i in MAX_SHOTS:
 		var k := _round()
 		t.add_child(k)
 		k.rotation.x = PI / 2.0  # kyljellään laatikon kannella, kärki poispäin heittimestä
 		# Pino: neljä vierekkäin ja kaksi niiden väleissä päällä. Viimeinen (ensin otettava) on päällä lähimpänä panostajaa.
 		k.position = Vector3(0.123 - i * 0.082, 0.041, -0.215) if i < 4 else Vector3(-(i - 4) * 0.082, 0.112, -0.215)
+		if raskas:  # isommat eivät mahdu neljää vierekkäin: kolme, kaksi ja yksi
+			var rivi := 0 if i < 3 else 1 if i < 5 else 2
+			k.position = Vector3(0.124 - (i - [0, 3, 5][rivi]) * 0.124 - rivi * 0.062, 0.062 + rivi * 0.107, -0.3)
 		_poydan_kranaatit.append(k)
 
 
+var _ammuspoyta: Node3D
 var _poydalla := 0  # kranaatteja laatikon kannella
 
 
@@ -2569,7 +2627,7 @@ func _spawn(r: String) -> void:
 	ch.set_meta("rooli", r)
 	for lr in ["_l", "_r"]:
 		hand_goal.erase(r + lr)
-	var sp: Array = SPOTS[r]
+	var sp: Array = _paikat[r]
 	ch.position = sp[0]
 	ch.rotation.y = sp[1]
 	_people[r] = ch
@@ -2580,9 +2638,10 @@ func _spawn(r: String) -> void:
 		ch.play.call_deferred(_idle_anim(r), 0.0)
 
 
-## Lataaja polvillaan: Fixing_Kneeling pysäytettynä kohtaan, jossa toinen polvi on maassa ja yläkroppa pystyimmillään (pää
-## korkeimmalla, ei kumarassa putken päällä); kohta haetaan animaatiosta näytteistämällä (_kneel_t, kerran). Malli nostetaan
-## KNEEL_LIFT verran, jotta polvi ja varpaat ovat maan pinnalla eivätkä sen sisällä. Kädet kranaatissa IK:lla.
+## Lataajan lepoasento: raskaalla seisoo, kevyellä on polvillaan. Polviasento on Fixing_Kneeling pysäytettynä kohtaan,
+## jossa toinen polvi on maassa ja yläkroppa pystyimmillään (pää korkeimmalla, ei kumarassa putken päällä); kohta haetaan
+## animaatiosta näytteistämällä (_kneel_t, kerran). Malli nostetaan KNEEL_LIFT verran, jotta polvi ja varpaat ovat maan
+## pinnalla eivätkä sen sisällä. Kädet kranaatissa IK:lla.
 static var _kneel_t := -1.0
 const KNEEL_LIFT := 0.05
 const HELD_IN := 0.14  # lataajan pitämän kranaatin pyrstö putken suun sisällä (m): polvillaan oleva lataaja ylettyy runkoon
@@ -2603,10 +2662,15 @@ func _kneel(ch: Node3D) -> void:
 				best = score
 				_kneel_t = i * 0.05
 		_diag("KRH lataajan polviasento: Fixing_Kneeling %.2f s" % _kneel_t)
+	_lataajan_kadet.clear()
+	if raskas:  # raskaan putken suu on pään korkeudella: hän lataa seisaaltaan
+		ch.play("Idle", 0.0)
+		ch.position.y = 0.0
+		_lataajan_asento = "seisoo"
+		return
 	ch.anim.seek(_kneel_t, true)
 	ch.position.y = KNEEL_LIFT
 	_lataajan_asento = "polvi"
-	_lataajan_kadet.clear()
 
 
 func _idle_anim(r: String) -> String:
@@ -2775,13 +2839,16 @@ const SUUSSA := 2.25  # pyrstö suun sisällä
 const PAASTO := 2.8
 const LUOVUTUS := Vector3(0.68, 0.9, 0.4)  # kranaatin rungon keskikohta luovutuksessa: panostajan ja lataajan välissä
 const SUUN_YLLA := 0.13  # kranaatti tuodaan suulle näin paljon ylempää: pyrstö mahtuu reunan yli
-const PANOSTAJA_OJENTAA := 0.15  # panostajan suunta luovutuksessa (rotation.y, kohti lataajaa); laatikolla SPOTS.ammusmies
+const PANOSTAJA_OJENTAA := 0.15  # panostajan suunta luovutuksessa (rotation.y, kohti lataajaa); laatikolla _paikat.ammusmies
 const PANOSTAJAN_SELKA := -0.5  # kyykyssä selkä suorana (_kumarra)
 const PANOSTAJAN_KURKOTUS := -0.15  # kumarrus laatikolle: suorana kädet eivät ylety kranaattiin
 const PANOSTAJAN_ASKEL := Vector3(-0.03, 0, -0.18)  # panostaja astuu lataajaa kohti
 const LATAAJA_SUULLA := 0.44  # lataaja on suulle vietäessä polvillaan näin paljon putken oikealla puolella (m)
 const LATAAJA_LAUKAUKSESSA := 0.8  # laukauksessa kumartuneena tukeen nojaten: kypärä mahtuu putken viereen
 const LATAAJA_EDESSA := -0.38  # ei tätä edemmäs (z heittimen avaruudessa): tuen oikea jalka on siinä
+## Raskaan heittimen lataaja seisoo: paikka suulla ja laukauksessa (m putkesta oikealle), eturaja ja kumarrus polvillaan suun alla.
+const RASKAS_LATAAJA := {"suulla": 0.31, "laukaus": 0.74, "edessa": -0.74, "kumarrus": 0.2}
+const RASKAS_NOJA := {"suuntaaja": 0.1, "apusuuntaaja": 0.75}  # polvillaan: suuntain ja kammet ovat korkeammalla kuin kevyessä
 ## Kumarrus (rad), jolla kypärä jää laukauksessa selvästi suun alapuolelle myös matalimmalla putkella (suu 0,92 m).
 const SUOJA_KUMARRUS := {"lataaja": 0.7, "johtaja": 0.65, "suuntaaja": 0.28, "apusuuntaaja": 0.28, "ammusmies": 0.28}
 const LATAAJA_KUMARRUS_YLHAALLA := 0.5  # lataajalle riittää vähempi, kun putki on pystymmässä (suu 1,1 m)
@@ -2798,6 +2865,7 @@ var _ote_irti := false  # kranaatti päästetty valumaan
 var _laukaus_t := INF  # s edellisestä laukauksesta
 var _suoja := 0.0  # 1 = miehistö on kumartunut suun alapuolelle
 var _lataajan_kumarrus := 0.0
+var _hartiat := 0.0  # raskaan lataajan hartioiden nosto (rad)
 ## Johtajan käsimerkki: "" = kiikari, "sivu" = LATAA, "ylos" = HUOMIO (kranaatti on suulla), "alas" = TULTA.
 var _merkki := ""
 var _johtajan_kumarrus := 0.0
@@ -2806,7 +2874,7 @@ var _johtajan_polvi_t := -1.0  # s polvistumisesta; alle 0 = seisoo
 var _kiikari_t := INF  # s siitä, kun johtaja alkoi nostaa kiikaria silmille
 var _kiikari_lepo := {}  # johtajan ranteet hahmon avaruudessa kiikarin noston alkaessa
 const KIIKARI_RINNALLA := Vector3(0, -0.05, -0.2)  # roikkuvan kiikarin paikka ylimmästä nikamasta
-var _lataajan_asento := "polvi"  # "polvi" tai "kyykky" (siirtää jalkoja); lataaja ei seiso heittimellä koskaan
+var _lataajan_asento := "polvi"  # "polvi" tai "kyykky" (siirtää jalkoja), raskaalla "seisoo" ja laukauksessa "polvi"
 var _lataajan_asento_t := 0.0
 var _lataajan_kadet := {}  # käsi -> "polvi", "kranaatti", "tuki" (vakauttaa heitintä) tai "jalka" (siirtää jalkoja)
 var _lataajan_kadet_t := {}  # käsi -> s otteen vaihtumisesta
@@ -2826,7 +2894,7 @@ func _seuraava_kranaatti() -> Transform3D:
 ## Kranaatti putken suulla, pyrstö ylos metriä pudotuskohdan yläpuolella.
 func _suulla(ylos: float) -> Transform3D:
 	var d := _heitin.global_basis * _tube_dir()
-	return Transform3D(Basis(_perp(d), d, _perp(d).cross(d)).orthonormalized(), _muzzle() + d * (ylos - HELD_IN))
+	return Transform3D(Basis(_perp(d), d, _perp(d).cross(d)).orthonormalized(), _muzzle() + d * (ylos - _pyrsto))
 
 
 ## Kranaatti matkalla a:sta b:hen hahmon paikan r ympäri samaa tahtia kuin hän kääntyy, jolloin se pysyy hänen edessään
@@ -2834,19 +2902,19 @@ func _suulla(ylos: float) -> Transform3D:
 func _hahmon_edessa(r: String, a: Transform3D, b: Transform3D, k: float) -> Transform3D:
 	var xf := a.interpolate_with(b, k)
 	var keski: Vector3 = (_people[r] as Node3D).position
-	var pa := a * Vector3(0, 0.27, 0) - keski  # rungon keskikohta
-	var pb := b * Vector3(0, 0.27, 0) - keski
+	var pa := a * Vector3(0, 0.27 * _kr, 0) - keski  # rungon keskikohta
+	var pb := b * Vector3(0, 0.27 * _kr, 0) - keski
 	var ka := atan2(-pa.x, -pa.z)
 	var kulma := ka + wrapf(atan2(-pb.x, -pb.z) - ka, -PI, PI) * k
 	var sade := lerpf(Vector2(pa.x, pa.z).length(), Vector2(pb.x, pb.z).length(), k)
-	xf.origin = keski + _yaw_dir(kulma) * sade + Vector3(0, lerpf(pa.y, pb.y, k), 0) - xf.basis.y * 0.27
+	xf.origin = keski + _yaw_dir(kulma) * sade + Vector3(0, lerpf(pa.y, pb.y, k), 0) - xf.basis.y * 0.27 * _kr
 	return xf
 
 
 ## Kranaatin asento, jossa panostaja antaa sen lataajalle.
 func _luovutuskohta() -> Transform3D:
 	var d := (_heitin.global_basis * _tube_dir() + Vector3(0, 0.6, 0)).normalized()
-	return Transform3D(Basis(_perp(d), d, _perp(d).cross(d)).orthonormalized(), LUOVUTUS - d * 0.27)
+	return Transform3D(Basis(_perp(d), d, _perp(d).cross(d)).orthonormalized(), _luovutus - d * 0.27 * _kr)
 
 
 func _ojenna_kranaatti(delta: float) -> void:
@@ -2860,9 +2928,9 @@ func _ojenna_kranaatti(delta: float) -> void:
 		var xf := _hahmon_edessa("ammusmies", _ojennus_alku, luovutus, n)
 		if _ojennus_t > PANOSTAJA_IRTI:
 			var k := smoothstep(PANOSTAJA_IRTI, SUULLA, _ojennus_t)
-			xf = _hahmon_edessa("lataaja", luovutus, _suulla(SUUN_YLLA), k)
+			xf = _hahmon_edessa("lataaja", luovutus, _suulla(SUUN_YLLA * _kr), k)
 		if _ojennus_t > SUULLA:
-			xf = _suulla(SUUN_YLLA * (1.0 - smoothstep(SUULLA, SUUSSA, _ojennus_t)))
+			xf = _suulla(SUUN_YLLA * _kr * (1.0 - smoothstep(SUULLA, SUUSSA, _ojennus_t)))
 		_held.global_transform = xf
 	_lataaja_toimii(delta, _held.global_transform if ilmassa else Transform3D(), ilmassa)
 	# Panostaja: kädet seuraavassa kranaatissa, kunnes se ojennetaan.
@@ -2870,8 +2938,8 @@ func _ojenna_kranaatti(delta: float) -> void:
 	var pn: Node3D = _people.ammusmies
 	# Hän kääntyy lataajaan päin kyykyssä: kukaan ei nouse seisomaan heittimellä.
 	var ojennus := smoothstep(0.0, OJENNETTU, _ojennus_t) * (1.0 - smoothstep(PANOSTAJA_IRTI, SUULLA, _ojennus_t))
-	pn.rotation.y = lerpf(SPOTS.ammusmies[1], PANOSTAJA_OJENTAA, ojennus)
-	pn.position = SPOTS.ammusmies[0] + PANOSTAJAN_ASKEL * ojennus
+	pn.rotation.y = lerpf(_paikat.ammusmies[1], PANOSTAJA_OJENTAA, ojennus)
+	pn.position = _paikat.ammusmies[0] + PANOSTAJAN_ASKEL * ojennus
 	pn.play(_idle_anim("ammusmies"), 0.4)
 	# Kumartuu kurottamaan laatikolle, ojentaessaan selkä suorana ja katse lataajassa; muuten kumartuu vain laukaukseen.
 	var suoja := smoothstep(0.0, 1.0, _suoja)
@@ -2903,7 +2971,7 @@ func _kranaattiote(r: String, kiinni: bool, kohta: Transform3D, nopeus: float) -
 			ch.clear_grip(lr)
 		_kranaattiotteet.erase(r)
 		return 0.0
-	_kammenet_kranaatilla(ch, o.kohta, 0.28, smoothstep(0.0, 1.0, o.w), o.lepo)
+	_kammenet_kranaatilla(ch, o.kohta, 0.28 * _kr, smoothstep(0.0, 1.0, o.w), o.lepo)
 	return o.w
 
 
@@ -2928,7 +2996,7 @@ func _kammenet_kranaatilla(ch: Node3D, xf: Transform3D, kohta: float, paino: flo
 		var sd := 1.0 if lr == "_r" else -1.0
 		var meta := "kranaattiote" + lr
 		if not ch.has_meta(meta):
-			ch.set_meta(meta, Ote.solve(ch, lr, KRANAATTI_R, KRANAATTI_OTE, Ote.fit(ch, lr, KRANAATTI_R, KRANAATTI_OTE)))
+			ch.set_meta(meta, Ote.solve(ch, lr, KRANAATTI_R * _kr, KRANAATTI_OTE, Ote.fit(ch, lr, KRANAATTI_R * _kr, KRANAATTI_OTE)))
 		var g: Dictionary = ch.get_meta(meta)
 		if g.is_empty():
 			continue
@@ -2951,7 +3019,7 @@ func _kammenet_kranaatilla(ch: Node3D, xf: Transform3D, kohta: float, paino: flo
 
 ## Hahmon paikka heittimellä: suuntaaja, apusuuntaaja ja lataaja kiertävät tuen jalkojen mukana.
 func _paikka(r: String) -> Vector3:
-	return (SPOTS[r][0] as Vector3).rotated(Vector3.UP, _jalkojen_kulma())
+	return (_paikat[r][0] as Vector3).rotated(Vector3.UP, _jalkojen_kulma())
 
 
 func _jalkojen_kulma() -> float:
@@ -2964,7 +3032,7 @@ func _miehisto_heittimella() -> void:
 	for r: String in ["suuntaaja", "apusuuntaaja"]:
 		var ch: Node3D = _people[r]
 		ch.position = _paikka(r)
-		ch.rotation.y = SPOTS[r][1] + _jalkojen_kulma()
+		ch.rotation.y = _paikat[r][1] + _jalkojen_kulma()
 	if _sight_view() and not apu:  # suuntaimelta katsottaessa apusuuntaaja näkyy vasemmalla eikä suuntaimen alla
 		_people.apusuuntaaja.position = APU_VASEMMALLA.rotated(Vector3.UP, _jalkojen_kulma())
 
@@ -2996,30 +3064,37 @@ func _jalan_kohta(i: int, u: float) -> Vector3:
 	return _heitin.to_global((j[0] as Vector3).lerp(j[1 + i], u))
 
 
-## Lataaja on heittimellä koko ajan polvillaan. Hän ottaa kranaatin panostajalta ja pitää sitä suulla molemmin käsin.
+## Lataaja on kevyellä heittimellä koko ajan polvillaan, raskaalla hän seisoo ja polvistuu laukaukseen. Hän ottaa kranaatin panostajalta ja pitää sitä suulla molemmin käsin.
 ## HUOMIO (siihen asti molemmat kädet kranaatissa): vasen käsi laskeutuu kranaatilta tuelle. TULTA: oikea päästää kranaatin ja laskeutuu myös tuelle, ja hän
 ## vakauttaa heitintä laukauksen ajan kumartuneena suun alapuolelle, kasvot yhä heittimeen. Panostajaan päin hän kääntyy
 ## vasta seuraavaa kranaattia ottaessaan. Jalkoja siirrettäessä hän kyykistyy oikealle jalalle.
 func _lataaja_toimii(delta: float, kranaatti: Transform3D, ilmassa: bool) -> void:
 	var ch: Node3D = _people.lataaja
 	var jalka := _jalkaote > 0.0 and not ilmassa
-	_lataaja_asentoon("kyykky" if jalka and _jalat_siirtyy else "polvi", delta)
+	if raskas:
+		_lataaja_asentoon("kyykky" if jalka and _jalat_siirtyy else "polvi" if suojassa() else "seisoo", delta)
+	else:
+		_lataaja_asentoon("kyykky" if jalka and _jalat_siirtyy else "polvi", delta)
 	var paikka := _paikka("lataaja")
-	var suunta: float = SPOTS.lataaja[1] + _jalkojen_kulma()
+	var suunta: float = _paikat.lataaja[1] + _jalkojen_kulma()
 	var kumarrus := 0.0
 	var heittimella := suojassa() or (ilmassa and _ojennus_t > PANOSTAJA_IRTI)
 	if heittimella:
-		var suu := _suulla(0.0) * Vector3(0, 0.27, 0)
+		var suu := _suulla(0.0) * Vector3(0, 0.27 * _kr, 0)
 		var p := _heitin.to_local(suu)
 		paikka = _heitin.to_global(Vector3(LATAAJA_LAUKAUKSESSA if suojassa() else LATAAJA_SUULLA, 0, maxf(p.z + 0.12, LATAAJA_EDESSA)))
-		var kohti := _heitin.to_global(_heitin.get_meta("poikkiputki")) if suojassa() else kranaatti * Vector3(0, 0.27, 0)  # kranaatti pysyy hänen edessään koko käännöksen
+		if raskas:
+			paikka = _heitin.to_global(Vector3(RASKAS_LATAAJA.laukaus if suojassa() else RASKAS_LATAAJA.suulla, 0, maxf(p.z + 0.05, RASKAS_LATAAJA.edessa)))
+		var kohti := _heitin.to_global(_heitin.get_meta("poikkiputki")) if suojassa() else kranaatti * Vector3(0, 0.27 * _kr, 0)  # kranaatti pysyy hänen edessään koko käännöksen
 		suunta = atan2(ch.position.x - kohti.x, ch.position.z - kohti.z)
 		kumarrus = lerpf(SUOJA_KUMARRUS.lataaja, LATAAJA_KUMARRUS_YLHAALLA, clampf(inverse_lerp(0.92, 1.1, _muzzle().y), 0.0, 1.0)) if suojassa() \
 			else clampf((Vector2(paikka.x - suu.x, paikka.z - suu.z).length() - 0.5) * 2.0 - 0.45, -0.45, 0.3)  # selkä pystyssä, jotta pää ei ole käsivarsien tiellä
+		if raskas:
+			kumarrus = RASKAS_LATAAJA.kumarrus if suojassa() else 0.0
 	elif ilmassa:  # panostajaan päin ottamaan kranaatti
-		paikka = Vector3(LUOVUTUS.x - 0.06, 0, LUOVUTUS.z - 0.55)
-		suunta = atan2(paikka.x - LUOVUTUS.x, paikka.z - LUOVUTUS.z)
-		kumarrus = LATAAJA_SELKA_SUORANA
+		paikka = Vector3(_luovutus.x - 0.06, 0, _luovutus.z - (0.42 if raskas else 0.55))
+		suunta = atan2(paikka.x - _luovutus.x, paikka.z - _luovutus.z)
+		kumarrus = 0.1 if raskas else LATAAJA_SELKA_SUORANA
 	var ero := wrapf(suunta - ch.rotation.y, -PI, PI)
 	ch.rotation.y += ero * (1.0 - exp(-(18.0 if heittimella else 9.0) * delta))
 	ch.rotation.x = 0.0
@@ -3029,6 +3104,10 @@ func _lataaja_toimii(delta: float, kranaatti: Transform3D, ilmassa: bool) -> voi
 	ch.position.y = move_toward(ch.position.y, KNEEL_LIFT if _lataajan_asento == "polvi" else 0.0, delta * 0.15)
 	_lataajan_kumarrus = lerpf(_lataajan_kumarrus, kumarrus, 1.0 - exp(-11.0 * delta))
 	_kumarra(ch, _lataajan_kumarrus)
+	if raskas:  # suulle kurkottaessa hartiat nousevat
+		_hartiat = lerpf(_hartiat, 0.45 if heittimella and not suojassa() else 0.0, 1.0 - exp(-9.0 * delta))
+		ch.set_override("clavicle_r", Vector3.BACK, _hartiat)
+		ch.set_override("clavicle_l", Vector3.BACK, -_hartiat)
 	ch.lapimenot = false
 	for lr: String in ["_l", "_r"]:
 		_lataajan_kasi(ch, lr, _lataajan_ote(lr, ilmassa, jalka and _jalat_siirtyy), kranaatti, delta)
@@ -3060,17 +3139,22 @@ func _lataajan_kasi(ch: Node3D, lr: String, ote: String, kranaatti: Transform3D,
 	var sd := 1.0 if lr == "_r" else -1.0
 	match ote:
 		"kranaatti":  # ennen luovutusta kädet odottavat siinä, mihin panostaja kranaatin ojentaa
-			_kammenet_kranaatilla(ch, kranaatti if _ojennus_t > OJENNETTU else _luovutuskohta(), 0.29, paino, _lataajan_lepo, [lr])
+			_kammenet_kranaatilla(ch, kranaatti if _ojennus_t > OJENNETTU else _luovutuskohta(), Raskas.OTE if raskas else 0.29, paino, _lataajan_lepo, [lr])
 		"tuki":
 			if lr == "_l":  # poikkiputken oikea pää, kämmen päällä
 				var putki: Vector3 = _heitin.get_meta("poikkiputki")
-				_hand(ch, lr, _heitin.to_global(putki + Vector3(0.15, 0.024, 0)), Vector3.DOWN, sd, -ch.global_basis.z, PALM_GAP,
+				_hand(ch, lr, _heitin.to_global(putki + Vector3(0.15, 0.024, 0) * _paksuus), Vector3.DOWN, sd, -ch.global_basis.z, PALM_GAP,
 					paino, _lataajan_lepo[lr], true)
 				ch.set_open_hand(lr, 0.5 * paino)
 			else:
 				_kasi_jalalla(ch, 1, lr, 0.4, paino, _lataajan_lepo[lr])
 		"jalka":
 			_kasi_jalalla(ch, 1, lr, JALKA_ETUKASI if lr == "_r" else JALKA_TAKAKASI, paino, _lataajan_lepo[lr])
+		_ when raskas:  # seisoo: kädet alhaalla reisien vieressä
+			var reisi: Vector3 = ch.bone_position("thigh" + lr)
+			_hand(ch, lr, ch.to_global(reisi + Vector3(sd * 0.13, -0.12, -0.07)), ch.global_basis.x * -sd, sd, Vector3.DOWN, PALM_GAP, paino,
+				_lataajan_lepo[lr], true)
+			ch.set_open_hand(lr, 0.4 * paino)
 		_:
 			var etu := "_l" if ch.bone_position("calf_l").y > ch.bone_position("calf_r").y else "_r"
 			var polvi: Vector3 = ch.to_global(ch.bone_position("calf" + etu))
@@ -3091,7 +3175,7 @@ func _lataaja_asentoon(a: String, delta: float) -> void:
 			ch.play("Fixing_Kneeling", 0.25, 1.0)
 			ch.anim.seek(_kneel_t)
 		else:
-			ch.play("Crouch_Idle", 0.35)
+			ch.play("Idle" if a == "seisoo" else "Crouch_Idle", 0.2 if raskas else 0.35)
 	elif a == "polvi":  # vaihto etenee vain animaation kulkiessa: pidetään se silti polviasennon kohdassa
 		if _lataajan_asento_t > 0.3:
 			ch.play("Fixing_Kneeling", 0.0, 0.0)
@@ -3145,8 +3229,8 @@ func _suojautuminen(delta: float) -> void:
 	var alas := suojassa() or (_ojennus_t > SUUSSA and _ojennus_t < PAASTO and not _odottaa_lupaa())
 	_suoja = move_toward(_suoja, 1.0 if alas else 0.0, delta / 0.4)
 	for r: String in ["suuntaaja", "apusuuntaaja"]:
-		var noja: float = APU_VASEMMALLA_NOJA if r == "apusuuntaaja" and _sight_view() and not apu else POLVI_NOJA[r]
-		if r == "suuntaaja":  # matalalla putkella sivupyörä on alempana ja edempänä, pystyssä suuntain nousee lähelle olkapäätä
+		var noja: float = APU_VASEMMALLA_NOJA if r == "apusuuntaaja" and _sight_view() and not apu else RASKAS_NOJA[r] if raskas else POLVI_NOJA[r]
+		if r == "suuntaaja" and not raskas:  # matalalla putkella sivupyörä on alempana ja edempänä, pystyssä suuntain nousee lähelle olkapäätä
 			noja += 0.5 * clampf((tube_e - 500.0) / 200.0, 0.0, 1.25) - 0.4 * clampf((480.0 - tube_e) / 200.0, 0.0, 1.2)
 		_noja[r] = move_toward(_noja.get(r, 0.0), noja, 2.0 * delta)  # ei nykäystä asemaanajon päättyessä
 		noja = _noja[r]
@@ -3559,6 +3643,7 @@ func palaa() -> void:
 ## Harjoitus suoraan roolin valintaan aiemmilla valinnoilla (palaa).
 func aloita_roolista(v: Dictionary) -> void:
 	taso = v.taso
+	_aseta_ase(taso == "raskas")
 	menetelma = v.menetelma
 	phase = "rooli"
 	_sel = maxi(0, _roolit().find(v.rooli))
@@ -3653,8 +3738,9 @@ func _panos_matkalle(r: float) -> int:
 ## korjaukset, iskemien näyttö välinäytöksessä, suuntauksen tarkkuusprosentti ja vaiheiden neuvot. Vaikealla ne ovat
 ## pois — iskemät nähdään vain kiikarista (koordinaattimenetelmässä TJ:n ilmoituksesta), suuntauksen symmetria
 ## arvioidaan silmällä kollimaattorikuvasta, ja suuntaus ja tasaus toistetaan, kunnes heitin on suunnattu.
-var taso := "tutustuminen"  # "tutustuminen" tai "vaikea"
-const TASOT := ["tutustuminen", "vaikea"]
+## Vaikeassa valitaan samalla heitin: "vaikea" on kevyt (81 mm) ja "raskas" perässä vedettävä raskas (120 mm). Säännöt ovat samat.
+var taso := "tutustuminen"  # TASOT
+const TASOT := ["tutustuminen", "vaikea", "raskas"]
 
 
 func maalialue_piilossa() -> bool:
@@ -3662,7 +3748,54 @@ func maalialue_piilossa() -> bool:
 
 
 func vaikea() -> bool:
-	return taso == "vaikea"
+	return taso != "tutustuminen"
+
+
+## Avain tasokohtaisiin lukuihin (sulku.gd, tulimuodot.gd): raskaalla samat kuin muutenkin vaikealla.
+func vaikeusluokka() -> String:
+	return "vaikea" if vaikea() else "tutustuminen"
+
+
+func _heittimen_nimi() -> String:
+	return "120 KRH 92" if raskas else "81 KRH 71"
+
+
+## Heitin vaihtuu vaikeustason mukana: mitat, miehistön paikat ja kantamat, sitten heitin ja kranaatit rakennetaan uudelleen.
+## Kiinnityspiste mitataan suuntaajan silmästä, joten laatta ja apukeppi siirtyvät myös.
+func _aseta_ase(iso: bool) -> void:
+	if raskas == iso:
+		return
+	raskas = iso
+	_kantamat = Raskas.KANTAMAT if iso else PANOS_K
+	_nivel = Raskas.NIVEL if iso else PIVOT
+	_putki_l = Raskas.PUTKI_L if iso else TUBE_L
+	_putki_r = Raskas.PUTKI_R if iso else TUBE_R
+	_putken_pohja = Raskas.PUTKEN_POHJA if iso else PUTKEN_POHJA
+	_kaulus = Raskas.KAULUS if iso else COLLAR_AT
+	_jalkanivel = Raskas.JALKANIVEL if iso else HUB
+	_jalkapaikat = Raskas.JALAT if iso else FEET
+	_paksuus = Raskas.PAKSUUS if iso else 1.0
+	_kr = Raskas.KRANAATTI if iso else 1.0
+	_pyrsto = Raskas.PITO if iso else HELD_IN
+	_tahtayssilma = Raskas.TAHTAYSSILMA if iso else TAHTAYSSILMA
+	_apu_silma = Raskas.APU_SILMA if iso else APU_SILMA
+	_apu_katse = Raskas.APU_KATSE if iso else APU_KATSE
+	_luovutus = Raskas.LUOVUTUS if iso else LUOVUTUS
+	_paikat = SPOTS.merged(Raskas.PAIKAT, true) if iso else SPOTS
+	_heitin.queue_free()
+	(_parts["laatta"] as Node3D).queue_free()
+	_ammuspoyta.queue_free()
+	_poydan_kranaatit.clear()
+	_built_key = ""
+	_build_heitin()
+	_build_laatta()
+	_rakenna_ammuspoyta()
+	for r: String in _paikat:
+		if _people.has(r):
+			(_people[r] as Node3D).position = _paikat[r][0]
+			(_people[r] as Node3D).rotation.y = _paikat[r][1]
+	if _people.has("lataaja"):
+		_kneel.call_deferred(_people.lataaja)
 
 
 func _roolit() -> Array:
@@ -3673,6 +3806,7 @@ func valitse_taso(v: String) -> void:
 	if phase != "taso":
 		return
 	taso = v
+	_aseta_ase(v == "raskas")
 	phase = "menetelma"
 	_sel = 0
 
@@ -3710,7 +3844,7 @@ func choose(r: String) -> void:
 	_spawn(_pelihahmo())  # pelaajan hahmo maastopuvussa NPC:n paikalle
 	_give_binoculars()
 	phase = "pystytys"
-	_asema = Asemaanajo.new()
+	_asema = AsemaanajoRaskas.new() if raskas else Asemaanajo.new()
 	add_child(_asema)
 	_asema.aloita(self)
 	_say("valvoja", Komennot.ASEMAAN, 4.0)
@@ -3739,12 +3873,12 @@ func _start_target() -> void:
 		_kneel(_people.lataaja)
 		for r: String in ["suuntaaja", "apusuuntaaja", "ammusmies"]:
 			_people[r].play(_idle_anim(r), 0.2)
-			_people[r].position = SPOTS[r][0]
-			_people[r].rotation.y = SPOTS[r][1]
-		_people.lataaja.position = Vector3(SPOTS.lataaja[0].x, KNEEL_LIFT, SPOTS.lataaja[0].z)
-		_people.lataaja.rotation.y = SPOTS.lataaja[1]
-		_people.johtaja.position = SPOTS.johtaja[0]
-		_people.johtaja.rotation.y = SPOTS.johtaja[1]
+			_people[r].position = _paikat[r][0]
+			_people[r].rotation.y = _paikat[r][1]
+		_people.lataaja.position = Vector3(_paikat.lataaja[0].x, 0.0 if raskas else KNEEL_LIFT, _paikat.lataaja[0].z)
+		_people.lataaja.rotation.y = _paikat.lataaja[1]
+		_people.johtaja.position = _paikat.johtaja[0]
+		_people.johtaja.rotation.y = _paikat.johtaja[1]
 		_people.johtaja.play("Idle", 0.2)
 		_johtajan_polvi_t = -1.0
 	(_laatta.get_node("levy") as Node3D).visible = true  # kiinnityspisteen laatta ja apukeppi tulitehtävän alkaessa
@@ -5560,7 +5694,7 @@ func _ryhma_ampuu(nro: int, id: int) -> void:
 	if _done or phase != "ammunta" or id != _sarja_id:
 		return
 	var paikka: Vector3 = MUUT_RYHMAT[nro]
-	Sfx.play("krh_lahto", -10.0 if not _wear_muffs else -16.0, rng.randf_range(0.85, 0.95))
+	Sfx.play("krh_lahto", -10.0 if not _wear_muffs else -16.0, rng.randf_range(0.85, 0.95) * _aanen_korkeus())
 	var to := _iskemapiste(ordered_s, range_of(ordered_e, ordered_p), paikka)
 	_series.append([to, _siirretty(_kasketty_paikka(), paikka), false, false, nro])
 	_lennata(_muzzle() + paikka, to, ordered_s, range_of(ordered_e, ordered_p), ordered_e, nro)
@@ -5696,7 +5830,7 @@ func _irti(viimeinen: bool, id: int) -> void:
 		_held.global_transform = _suulla(0.0)
 		var d := _heitin.global_basis * _tube_dir()
 		var tw := _held.create_tween()
-		tw.tween_property(_held, "global_position", _held.global_position - d * (TUBE_L - HELD_IN - PUTKEN_POHJA), VALUU).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		tw.tween_property(_held, "global_position", _held.global_position - d * (_putki_l - _pyrsto - _putken_pohja), VALUU).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	# Seuraavan lataus alkaa samalla hetkellä: poistetaan juuri tämä kranaatti, ei jo suulle nostettavaa uutta.
 	var tama := _held
 	_after(VALUU, func() -> void:
@@ -5715,8 +5849,13 @@ func _anna_merkki(merkki: String, sana: String, id: int) -> void:
 	_say("johtaja", sana, 1.6)
 
 
+## Raskaan laukaus ja iskemä kuuluvat matalampina.
+func _aanen_korkeus() -> float:
+	return Raskas.AANI if raskas else 1.0
+
+
 func _muzzle() -> Vector3:
-	return _heitin.to_global(PIVOT + _tube_dir() * (TUBE_L + 0.005))
+	return _heitin.to_global(_nivel + _tube_dir() * (_putki_l + 0.005))
 
 
 const SUULIEKKI := 1.6  # valon voima: kirkkaampi värjäsi suuntaajan ja apusuuntaajan välähtäen keltaisiksi
@@ -5729,7 +5868,7 @@ func _shoot(viimeinen := true) -> void:
 	_laukaus_t = 0.0
 	var d := _heitin.global_basis * _tube_dir()
 	var m := _muzzle()
-	Sfx.play("krh_lahto", 0.0 if not _wear_muffs else -8.0, rng.randf_range(0.95, 1.05))  # kranaatin lähtö putkesta
+	Sfx.play("krh_lahto", 0.0 if not _wear_muffs else -8.0, rng.randf_range(0.95, 1.05) * _aanen_korkeus())  # kranaatin lähtö putkesta
 	if not iskua_katsotaan():  # maalialueen kuva ei tärähdä laukauksista
 		_shake = 1.0
 	if _flash == null:
@@ -5789,7 +5928,7 @@ func _impact(at: Vector3) -> void:
 		_explosion(at, isku())
 		if katsotaan and not _kiikari_hold:  # kamera maalialueella: pamaus heti eikä kaukaisena jyrähdyksenä
 			_shake = 0.5
-			Sfx.play("krh_rajahdys", -4.0, rng.randf_range(0.92, 1.05))
+			Sfx.play("krh_rajahdys", -4.0, rng.randf_range(0.92, 1.05) * _aanen_korkeus())
 		else:
 			_rajahdys_kaukaa(at)
 		_kaada_lahella(at)
@@ -5831,7 +5970,7 @@ func _impact(at: Vector3) -> void:
 ## Iskemän jyrähdys heittimelle: ääni kulkee n. 340 m/s, joten se kuuluu viiveellä ja vaimeana; kuulosuojaimet
 ## vaimentavat lisää.
 func _rajahdys_kaukaa(at: Vector3) -> void:
-	var korkeus := rng.randf_range(0.9, 1.08)
+	var korkeus := rng.randf_range(0.9, 1.08) * _aanen_korkeus()
 	var vaimennus := -3.0 if not _wear_muffs else -9.0
 	_after(Vector2(at.x, at.z).length() / 340.0, func() -> void: Sfx.play("krh_kaukaa", vaimennus, korkeus))
 
@@ -6660,12 +6799,13 @@ func _palojalki(at: Vector3, leveys: float) -> void:
 func _explosion(at: Vector3, kevyt := false) -> void:
 	var osa := 0.3 if kevyt else 1.0  # iskussa 27 räjähdystä peräkkäin: kustakin vain osa hiukkasista
 	_viholliset_pakenevat.call_deferred(at)  # kaatuneet ensin (_impact), sitten eloonjääneet pakenevat
-	_rajahdyksen_valo(at, 1.0)
+	var koko := Raskas.ISKEMA if raskas else 1.0
+	_rajahdyksen_valo(at, koko)
 	var wind := _savutuuli
 	# (1) Välähdys
 	_fx(at + Vector3(0, 0.8, 0), Color(1.0, 0.97, 0.85), Color(1.0, 0.8, 0.4), 2.6, 0.09, 4.0, Vector3.ZERO, true)
 	# (2) Tulipallo, musta savu, kipinät ja pölyrengas
-	Rajahdys.rajayta(_stage, at, 1.0, osa, wind)
+	Rajahdys.rajayta(_stage, at, koko, osa, wind)
 	# (3) Multapatsas: tumma maa nousee kapeana, lähes pystysuorana patsaana (ei leveänä kartiona) ja vaalenee
 	# noustessaan. Iskemän tuntomerkki on kapea korkea patsas, ei matala pölypilvi.
 	for k in int(24 * osa):
@@ -6674,7 +6814,7 @@ func _explosion(at: Vector3, kevyt := false) -> void:
 		var dir := Vector3(cos(a) * lean, 1.0, sin(a) * lean).normalized()
 		var tone := rng.randf_range(0.09, 0.19)
 		_fx(at + Vector3(0, 0.3, 0), Color(tone * 1.1, tone * 0.9, tone * 0.7, 0.95), Color(0.34, 0.31, 0.27, 0.9), rng.randf_range(0.45, 0.8),
-			rng.randf_range(2.8, 4.4), rng.randf_range(2.2, 3.2), dir * rng.randf_range(16.0, 28.0) + wind * 0.3, false, 1.5, false)
+			rng.randf_range(2.8, 4.4), rng.randf_range(2.2, 3.2), dir * rng.randf_range(16.0, 28.0) * sqrt(koko) + wind * 0.3, false, 1.5, false)
 	# (4) Paineaalto: hetken näkyvä painerengas
 	var ring := MeshInstance3D.new()
 	if _torus == null:
@@ -6730,9 +6870,9 @@ func _explosion(at: Vector3, kevyt := false) -> void:
 			rng.randf_range(3.0, 4.2), rng.randf_range(13.0, 19.0), rng.randf_range(6.0, 9.0),
 			wind * 1.2 + sivu2 * 0.4 + Vector3(0, rng.randf_range(1.0, 2.4), 0), false, 0.2, false, 0.8)
 	# (7) Palojälki maahan
-	_palojalki(at, 6.0)
-	_katko_puut(at, PUU_R)
-	_hit_props(at, 9.0, 2)
+	_palojalki(at, 6.0 * koko)
+	_katko_puut(at, PUU_R * koko)
+	_hit_props(at, 9.0 * koko, 2)
 
 
 ## Kipinäviiru: ohut hehkuva sauva nopeusvektorin suuntaan (pituus nopeuden mukaan), painovoima kaartaa.
@@ -7008,7 +7148,7 @@ func _kaada_lahella(at: Vector3) -> void:
 		if n.global_position.distance_to(at) <= SUORA_HAHMOON:
 			_hajota_hahmo(jk, at)
 			continue
-		if jk[1] or n.global_position.distance_to(at) > JOKKO_R:
+		if jk[1] or n.global_position.distance_to(at) > (Raskas.KAATO_R if raskas else JOKKO_R):
 			continue
 		_topple(jk, at)
 
@@ -7024,7 +7164,7 @@ func _reveal(i: int) -> void:
 		_series[i][3] = true
 		_explosion(at, isku())
 		_shake = 0.5
-		Sfx.play("krh_rajahdys", -2.0, rng.randf_range(0.92, 1.05))
+		Sfx.play("krh_rajahdys", -2.0, rng.randf_range(0.92, 1.05) * _aanen_korkeus())
 	_kaada_lahella(at)
 
 
@@ -7194,7 +7334,7 @@ func _rikos(why: String) -> void:
 	_laying = false
 	Sfx.play("sot_pilli", -3.0)  # rike: pilli
 	_shake = 0.4
-	_people.valvoja.position = SPOTS[role][0] + Vector3(-0.9, 0, 1.3)
+	_people.valvoja.position = _paikat[role][0] + Vector3(-0.9, 0, 1.3)
 	_people.valvoja.rotation.y = 0.6
 	_people.valvoja.play("Idle_Talking", 0.2)
 	_say("valvoja", "TULI SEIS!", 99.0)
@@ -7225,12 +7365,12 @@ func _pelihahmo() -> String:
 
 ## Takaisin heittimen ääreen seuraavaa tulitehtävää varten.
 func _to_posts() -> void:
-	for r: String in SPOTS:
+	for r: String in _paikat:
 		var ch: Node3D = _people.get(r)
 		if ch == null:
 			continue
-		ch.position = SPOTS[r][0]
-		ch.rotation = Vector3(0, SPOTS[r][1], 0)
+		ch.position = _paikat[r][0]
+		ch.rotation = Vector3(0, _paikat[r][1], 0)
 		if r == "lataaja":
 			_kneel(ch)
 		else:
@@ -7271,7 +7411,7 @@ func _set_cam(mode: String) -> void:
 			_fit(Vector3(-1.0, 0.3, 0.6), m + Vector3(0.15, -0.1, 0), [m + Vector3(0, 0.5, 0), m + Vector3(0, -0.9, 0), m + Vector3(0.6, 0, 0)], 0.6, 45.0)
 		"rike":
 			var p: Vector3 = _people.valvoja.position
-			_fit(Vector3(0.6, 0.3, 1.0), p.lerp(SPOTS[role][0], 0.5) + Vector3(0, 1.1, 0), [p + Vector3(0, 1.9, 0), p, SPOTS[role][0]], 0.8, 45.0)
+			_fit(Vector3(0.6, 0.3, 1.0), p.lerp(_paikat[role][0], 0.5) + Vector3(0, 1.1, 0), [p + Vector3(0, 1.9, 0), p, _paikat[role][0]], 0.8, 45.0)
 		"lento":
 			pass
 		"maali":
@@ -7546,8 +7686,8 @@ func _fit_suuntaaja() -> void:
 
 
 func _heitin_points() -> Array:
-	var pts: Array = [_heitin.to_global(PIVOT), _muzzle()]
-	for f: Vector3 in FEET:
+	var pts: Array = [_heitin.to_global(_nivel), _muzzle()]
+	for f: Vector3 in _jalkapaikat:
 		pts.append(_heitin.to_global(f))
 	return pts
 
@@ -7555,7 +7695,7 @@ func _heitin_points() -> Array:
 func _crew_points() -> Array:
 	var pts: Array = _heitin_points()
 	for r: String in ["suuntaaja", "apusuuntaaja", "lataaja", "ammusmies", "johtaja", "laskija", "valvoja"]:
-		var p: Vector3 = SPOTS[r][0]
+		var p: Vector3 = _paikat[r][0]
 		pts.append(p)
 		pts.append(p + Vector3(0, 1.9, 0))
 	return pts
@@ -7653,7 +7793,7 @@ func _update_cam(delta: float) -> void:
 		if apu:  # apusuuntaaja katsoo heitintä ja kampiaan
 			_cam.near = 0.05
 			_cam.fov = APU_FOV
-			_cam.look_at_from_position(_heitin.to_global(APU_SILMA), _heitin.to_global(APU_KATSE))
+			_cam.look_at_from_position(_heitin.to_global(_apu_silma), _heitin.to_global(_apu_katse))
 			return
 		# Katse heittimen takaa suuntaimen yli. Tähdätessä katse kääntyy kollimaattorin mukana: viiva pysyy laatikon keskellä
 		# ja maasto liukuu sen yllä, joten koko matka oikeaan kohtaan on näkyvissä ja puolivälin voi arvioida.
@@ -8098,9 +8238,10 @@ func _draw_kortit(s: Vector2, k: float, nimet: Array, kuvaukset: Array) -> void:
 
 
 func _draw_tasot(s: Vector2, k: float) -> void:
-	_draw_kortit(s, k, ["Tutustuminen", "Vaikea"],
+	_draw_kortit(s, k, ["Tutustuminen", "Vaikea kevyt", "Vaikea raskas"],
 		["Harjoituksen kulku opastettuna: pöytäkirjassa korjaukset metreinä, iskemät näytetään sarjan jälkeen ja suuntauksesta näkyy tarkkuus.",
-		"Kuten oikeasti: ei metrisiä korjauksia eikä tarkkuuslukemaa, iskemät vain kiikarista, suuntaus ja tasaus toistetaan."])
+		"Kuten oikeasti: ei metrisiä korjauksia eikä tarkkuuslukemaa, iskemät vain kiikarista, suuntaus ja tasaus toistetaan.",
+		"Sama ilman helpotuksia 120 mm:n heittimellä: kuorma-auto tuo sen perässään ja ryhmä ajaa sen asemaan."])
 
 
 func _draw_menetelmat(s: Vector2, k: float) -> void:
@@ -8409,7 +8550,7 @@ func _draw_rasia(paperi: Rect2, k: float) -> void:
 	_draw_syyt(sisa, 1941, 9, k)
 	for sivu: float in [0.12, 0.82]:
 		MG.box(_view, Rect2(sisa.position.x + sisa.size.x * sivu, sisa.position.y, 40 * k, sisa.size.y), seina, 0, int(3 * k), tumma, 1)
-	_view.draw_string(ThemeDB.fallback_font, Vector2(sisa.position.x, sisa.get_center().y + 2 * k), "81 KRH 71   TASOLAATIKKO",
+	_view.draw_string(ThemeDB.fallback_font, Vector2(sisa.position.x, sisa.get_center().y + 2 * k), "%s   TASOLAATIKKO" % _heittimen_nimi(),
 		HORIZONTAL_ALIGNMENT_CENTER, sisa.size.x, int(19 * k), Color(0.88, 0.86, 0.66, 0.9))  # sapluunamaalaus
 	# Pohjakotelo: vaneriseinämät ja niiden viilukerrokset.
 	MG.box(_view, pohja, seina, int(2 * k), int(12 * k), tumma, int(2 * k))
@@ -8501,7 +8642,7 @@ func _draw_ruudukko(ruutu: Callable, alue: Rect2, ppm: float, k: float) -> void:
 ## ampumasuunta, tulenjohtajan paikka, ampumatarvikkeet).
 func tietolaatikon_rivit() -> Array:
 	return [
-		"81 KRH 71, 1.–3. ryhmä",
+		"%s, 1.–3. ryhmä" % _heittimen_nimi(),
 		"Heitin  %s" % koord_teksti(Vector2.ZERO),
 		"PS 1: %s   PS 2: %s   (sivu %s)" % [suunta_text(PERUSSUUNNAT[0]), suunta_text(PERUSSUUNNAT[1]), suunta_text(BASE_S)],
 		"TJ  %s" % koord_teksti(_tj),

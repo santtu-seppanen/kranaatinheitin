@@ -244,7 +244,7 @@ func _arvioi() -> void:
 		return
 	var oikea := _oikea_hetki()
 	var ero := kello - oikea  # + myöhässä
-	var taso: String = peli.taso
+	var taso: String = peli.vaikeusluokka()
 	var virhe := ""
 	var p := 0.0
 	if _kutsulla:
