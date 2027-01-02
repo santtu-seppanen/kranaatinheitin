@@ -85,13 +85,19 @@ miljoonaa (ennen 0,92), ruutuaika noin 8 ms (M4 Pro).
 ## Paistettu maailma ja kaukomaa
 
 **Lataus.** Maasto, metsä, aluskasvit ja animaatioiden sovitus ovat joka kerta samat, joten ne lasketaan etukäteen
-(`tools/paista_maailma.tscn` -> `assets/maasto/maailma.res`, `mpfb/*_animaatiot.res`) ja luetaan käynnistyksessä suoraan
+(`tools/paista_maailma.tscn` -> `assets/maasto/maailma.res` ja `maailma_raskas.res`, `mpfb/*_animaatiot.res`) ja luetaan käynnistyksessä suoraan
 verkoiksi ja MultiMesh-puskureiksi (`_haettu`). Ajoneuvot arvotaan, joten niiden kohdalle osuvat puut ja kasvit
 piilotetaan latauksessa. Puulista katkaisua varten puretaan vasta ensimmäisellä käyttökerralla. Maan tekstuurit ovat
 512 px. Mitattuna (kahden ytimen kone ilman näytönohjainta) rakennusvaiheet 2,1–2,6 s → 0,4–0,65 s.
 
-**Maailman koko.** Tulitehtävät ammutaan panoksilla 0 ja 1 (enintään 840 m), joten maasto ulottuu noin 1,1 km:iin ja
+**Maailman koko.** Kevyellä heittimellä tulitehtävät ammutaan panoksilla 0 ja 1 (enintään 840 m), joten maasto ulottuu noin 1,1 km:iin ja
 metsä 950 m:iin (`MAAILMAN_REUNA`, `METSAN_REUNA`). Aseman takana metsää on vain 180 m, koska kamera ei näe kauemmas.
+
+**Raskaan maailma.** Raskaan maalit ovat 1,5–2,7 km:n päässä, joten sillä on oma, 3 km syvä maailmansa. Sama koodi laskee sen eri
+mitoilla (`_maailman_mitat`, `Raskas.MAALIT`): jyrkkenevä rinne nostaa kaukaiset maalit näkyviin etumaaston metsän yli, ja metsä on
+harvempaa kauempana. Maailma vaihtuu, kun vaikeustaso valitaan (`_vaihda_maailma`). Mitattuna (M4 Pro) vaihto kestää noin 0,7 s, ja
+aloitusnäkymässä on 4,1 miljoonaa kolmiota (kevyellä 2,6) ja 253 piirtokutsua (230); ruutuaika on kummallakin näytön
+120 Hz:n rajalla. Puhelimella tai selaimessa raskasta ei ole mitattu.
 
 **Kranaatin lento.** Rata on paraabeli, joka lähtee putken kulmassa: lakikorkeus on matka × tan(kulma) / 4
 (`lakikorkeus`), joten pieni koro lentää korkealta ja putoaa jyrkästi. Lentoaika on pelin lyhennetty vakio. Kamera seuraa
@@ -216,6 +222,18 @@ jonka vetoaisa haarautuu vastimen kannatinvarsiin, sekä vihreä pressulavainen 
   tai sen lataus muuttuvat. Ruudut (`RUUDUT`) vaihtuvat latauksen ja laukauksen mukaan. Puut raivataan asemista ja 1. joukkueen heittimien välistä vain käynnissä olevasta pelistä (`poista_puu`).
 - Seisova lataaja: `RASKAS_LATAAJA`. Pyrstö on suulla tavallista syvemmällä (`Raskas.PITO`), jotta hän ylettyy runkoon myös putken ollessa pystyssä.
 
+**Linnoitteet** (`scripts/linnoitus.gd`). Korsu on maakumpu (`maasto`-materiaali), jonka edessä on hirsiseinä, ampuma-aukko ja
+kattohirret. Jokainen korsu on oma solmunsa, koska täysosuma vaihtaa sen raunioksi; säkit ja piikkilangat ovat yksi yhdistetty verkko
+maalia kohden.
+
+**Suulieska** (`scripts/suuliekki.gd`). Kolme ristikkäistä tasoa putken suunnassa ja kohinasta laskettu liekin kuva, yksi yhteinen
+materiaali. Sen ympärillä on hiukkasina tulipatsas, kipinät, suihkuna lähtevä savu ja maasta pölähtävä rengas (`rajahdys.gd
+suupurkaus`). Komppanian yleiskuvassa purkaus on moninkertainen, koska oikeankokoinen ei erottuisi 130 m:n päästä, ja savu on
+tiiviimpi, yhtenäinen patsas. Oman heittimen savu vaihtuu samankokoiseksi, kun lähikuvasta siirrytään yleiskuvaan.
+
+**Kiinnityspiste.** Raskaan suuntain on korkeammalla, joten laatta on 1,5 m:n korkeudessa (kevyellä 1 m). Muuten kollimaattori
+peittäisi laatan pallot, kun putki on pystyssä.
+
 ## Räjähdys ja viholliset
 
 - Räjähdys (`_explosion`): tulipallo, musta savu, kipinät ja pölyrengas ovat Normipäivä-pelin lennokintorjunnasta
@@ -271,9 +289,11 @@ osansa yhdeksi verkoksi, joten auto on yksi piirtokutsu. Vaurio (`_osu_ajoneuvoo
 lähellä korin laatikkoa (ei keskipistettä, joten myös kuorma-auton pää kelpaa): reiät osuvat verkon pintaan osuman
 puolelle, paloja ja joskus pyörä irtoaa, ja läheltä keulaan osunut hajottaa moottorin: auto pysähtyy ja alkaa
 savuta (`_hajota_moottori`). Perään osunut sytyttää perän, mutta auto jatkaa matkaansa. Seuraava osuma pysähtyneeseen autoon
-tai palavaan perään tuhoaa sen (`_tuhoa_ajoneuvo`) kuten Normipäivän lennokin: kaksoisräjähdys, nokeentunut
-kori, lentäviä paloja, vieriviä pyöriä ja 90 s palava hylky. Tuho on vain näkyvä eikä kaada hahmoja.
-Panssari saa vain kipinät ja suorasta osumasta jäljen. Siviiliautojen kyljissä olleet mainoskyltit on poistettu tuodusta tiedostosta.
+tai palavaan perään tuhoaa sen (`_tuhoa_ajoneuvo`) kuten Normipäivän lennokin: kaksoisräjähdys, osumakohdasta
+ulospäin repeytynyt ja sen ympäriltä nokeentunut kori (`pelti.gd repeama`, `shaders/noki.gdshader`; muu maali jää näkyviin), lentäviä paloja, vieriviä pyöriä ja 90 s palava hylky. Tuho on vain näkyvä eikä kaada hahmoja.
+Raskaan kranaatti räjäyttää ne kerralla.
+Panssari saa kipinöitä, naarmuja ja lommoja: lommo painetaan vaunun omaan verkkokopioon (`pelti.gd lommo`), jonka kolmiot jaetaan vain
+osuman kohdalta, ja väri vaihtuu reunasta metalliksi ja pohjasta noeksi. Täysosuman viisi lommoa lasketaan noin 15 ms:ssa (M4 Pro). Siviiliautojen kyljissä olleet mainoskyltit on poistettu tuodusta tiedostosta.
 
 **Maaston yksityiskohdat** (`_build_yksityiskohdat`): heinätuppaat, kanerva, pensaat, kivet, kannot, kaatuneet
 rungot, vanhat kranaattikuopat ja hiekkasäkkipoterot. Jokainen laji on yksi yhdistetty verkko ja yksi MultiMesh

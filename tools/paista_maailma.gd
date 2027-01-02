@@ -1,6 +1,6 @@
 extends Node
 ## Laskee pelin muuttumattoman maailman (maasto, metsä, aluskasvit) ja sovitetut animaatiot valmiiksi tiedostoihin, jotta
-## käynnistys ei laske niitä: assets/maasto/maailma.res ja assets/characters/mpfb/*_animaatiot.res.
+## käynnistys ei laske niitä: assets/maasto/maailma.res (kevyt), maailma_raskas.res ja assets/characters/mpfb/*_animaatiot.res.
 ## Aja, kun maastoa, metsää, korpi.gd:tä tai käytettyjä animaatioita muutetaan:
 ##   godot --headless res://tools/paista_maailma.tscn
 ##   godot --headless res://tools/paista_maailma.tscn -- --tarkista   (vertaa tiedostoa koodiin, tarkista.sh)
@@ -17,19 +17,25 @@ func _ready() -> void:
 	peli.auto = true
 	add_child(peli)
 	await get_tree().process_frame
-	if "--tarkista" in OS.get_cmdline_user_args():
-		var ero := _ero("maailma", load(g.MAAILMA).get_meta("maailma"), g.maailma)
-		for kind: String in Mpfb.KINDS:
-			var a: AnimationLibrary = load(Mpfb.VALMIIT_ANIMAATIOT % kind)
-			if a.get_animation_list() != (Mpfb._libs[kind] as AnimationLibrary).get_animation_list():
-				ero = kind + ": animaatiot"
-		print("TESTI OK" if ero == "" else "TESTI VIKA paistettu maailma on vanhentunut (%s): aja tools/paista_maailma.tscn" % ero)
-	else:
-		var res := Resource.new()
-		res.set_meta("maailma", g.maailma)
-		print("maailma: ", ResourceSaver.save(res, g.MAAILMA, ResourceSaver.FLAG_COMPRESS))
-		for kind: String in Mpfb.KINDS:
+	var tarkista := "--tarkista" in OS.get_cmdline_user_args()
+	var ero := ""
+	for iso in [false, true]:  # kevyen ja raskaan heittimen maailmat
+		if iso:
+			peli._vaihda_maailma(true)
+		var tiedosto: String = g.MAAILMA_RASKAS if iso else g.MAAILMA
+		if tarkista:
+			ero = ero if ero != "" else _ero(tiedosto.get_file(), load(tiedosto).get_meta("maailma"), g.maailma)
+		else:
+			var res := Resource.new()
+			res.set_meta("maailma", g.maailma)
+			print(tiedosto.get_file(), ": ", ResourceSaver.save(res, tiedosto, ResourceSaver.FLAG_COMPRESS))
+	for kind: String in Mpfb.KINDS:
+		if not tarkista:
 			print(kind, ": ", ResourceSaver.save(Mpfb._libs[kind], Mpfb.VALMIIT_ANIMAATIOT % kind, ResourceSaver.FLAG_COMPRESS))
+		elif (load(Mpfb.VALMIIT_ANIMAATIOT % kind) as AnimationLibrary).get_animation_list() != (Mpfb._libs[kind] as AnimationLibrary).get_animation_list():
+			ero = kind + ": animaatiot"
+	if tarkista:
+		print("TESTI OK" if ero == "" else "TESTI VIKA paistettu maailma on vanhentunut (%s): aja tools/paista_maailma.tscn" % ero)
 	get_tree().quit()
 
 

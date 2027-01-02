@@ -21,6 +21,7 @@ const PUTKEN_POHJA := 0.2
 const KAULUS := 1.22
 const JALKANIVEL := Vector3(0, 0.6, -0.88)
 const JALAT := [Vector3(-0.6, 0.0, -1.1), Vector3(0.6, 0.0, -1.1)]
+const LAATTA_Y := 1.5  # kiinnityspisteen laatta: suuntain on korkeammalla kuin kevyessä, eikä se saa peittää laatan palloja
 const PAKSUUS := 1.4  # tuen putkien ja ruuvien paksuus kevyeen verrattuna
 const KRANAATTI := 120.0 / 81.0  # kranaatin koko kevyeen verrattuna
 const PITO := 0.25  # suulla pidetyn kranaatin pyrstö on näin syvällä putkessa (m): lataaja ylettyy runkoon
@@ -34,7 +35,20 @@ const PAIKAT := {
 	"apusuuntaaja": [Vector3(-0.78, 0, -1.0), -PI / 2.0 - 0.35],
 }
 const LUOVUTUS := Vector3(0.84, 1.02, 0.4)  # kranaatin rungon keskikohta, kun panostaja antaa sen seisovalle lataajalle
-## Panosten 0–5 suurin kantama (m). Panokset 0 ja 1 ovat kevyen kanssa samat, koska maalit ovat samoilla etäisyyksillä.
+## Linnoitetut maalit (linnoitus.gd) kaukana panosten 2 ja 3 kantamalla; kentät kuten kevyen MAALIT.
+const MAALIT := [
+	{"id": "tukikohta", "desc": "linnoitettu tukikohta: korsuja, juoksuhautoja ja piikkilankaa", "s": 3110.0, "r": 2100.0, "par": 160.0, "p": 3, "teho": 3},
+	{"id": "etuvartio", "desc": "etuvartio: korsu ja konekivääripesäke juoksuhautojen suojassa", "s": 2890.0, "r": 1500.0, "par": 130.0, "p": 2, "teho": 2},
+	{"id": "komentokorsu", "desc": "KIIREELLINEN: komentopaikka, neljä korsua syvällä vihollisen puolella", "s": 3030.0, "r": 2700.0, "par": 110.0, "p": 3, "teho": 3},
+]
+const MAAILMAN_REUNA := 3050.0
+const RINNE := 95.0  # rinteen korkeus maailman reunalla (m)
+const TASO := 3.2  # tuliasemataso on näin monta kertaa kevyen tasoa laajempi
+const MITTAKAAVA := 20000.0  # tuliasemataso millimetripaperilla: 1 mm = 20 m, arkki noin 26 x 20 cm
+const MAAMERKKI_MATKA := 620.0  # suorasuuntauksen maamerkki on maalin suunnassa etumaastossa (m)
+const TAULUKON_MATKAT := [1000, 1250, 1500, 1750, 2000, 2250, 2500, 2750, 3000]
+const TAULUKON_PANOKSET := [2, 3, 4]
+## Panosten 0–5 suurin kantama (m). Panokset 0 ja 1 ovat samat kuin kevyellä.
 ## Suurin kantama on samaa luokkaa kuin esittelykyltissä (0,2–7,5 km); välissä olevat luvut ovat pelin omia.
 const KANTAMAT := [750.0, 840.0, 1700.0, 2900.0, 4900.0, 7300.0]
 const AANI := 0.82  # laukauksen ja iskemän äänen soittonopeus kevyeen verrattuna

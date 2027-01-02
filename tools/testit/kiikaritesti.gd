@@ -296,20 +296,22 @@ func _komppania(peli: Node) -> void:
 	_ok(su.este(2, Vector2(-93, 28)) == "" and su.este(2, Vector2(-220, 28)) != "" and su.este(2, Vector2(30, 10)) != ""
 		and su.este(2, Vector2(-93, -10)) != "", "suunnittelu: väli enintään 300 m ja vähintään 70 m, ei 1. joukkueen eteen")
 	# Oletuspaikoilta ja hajallaan 300 m:n rajalla (kauemmas jäävä joukkue voi tarvita toisen panoksen).
-	for paikat: Dictionary in [su.paikat, {1: Vector2.ZERO, 2: Vector2(-150, 200), 3: Vector2(100, 260)}]:
-		su.paikat = paikat
+	var asemat: Array = [su.paikat, {1: Vector2.ZERO, 2: Vector2(-150, 200), 3: Vector2(100, 260)}]
+	for i in asemat.size():
+		su.paikat = asemat[i]
 		var vanha: Node = peli.get("_komppania")
 		if vanha != null:
 			vanha.queue_free()
 			peli.set("_komppania", null)
-		_komppanian_tuli(peli)
+		_komppanian_tuli(peli, i == 0)
 	peli.set("_flying", [])
 	peli.set("_series", [])
 	peli.set("_seq", [])
 	peli.call("_aseta_ase", false)
 
 
-func _komppanian_tuli(peli: Node) -> void:
+## eka: ensimmäinen ajo (oletusasemat) tarkistaa myös maalien korsut, jotka sortuvat vain kerran.
+func _komppanian_tuli(peli: Node, eka: bool) -> void:
 	for ti in G.TARGETS.size():
 		var m: Dictionary = G.TARGETS[ti]
 		peli.set("target_i", ti)
@@ -339,12 +341,31 @@ func _komppanian_tuli(peli: Node) -> void:
 					p += (sr[0] - tp) / 3.0
 			var ero := Vector2(p.x, p.z).length()
 			_ok(ero > 15.0 and ero < 32.0, "maali %d: %d. joukkueen iskemät %.0f m maalista" % [ti + 1, j, ero])
+		if eka:
+			_linnoitus(peli, ti)
+	# Peite: yhdeksän putken laukaukset tasaisesti koko alalle, keskipiste käsketyssä pisteessä.
+	peli.get("_tm").muoto = "peite"
+	peli.set("_isku_sarja", true)
+	peli.set("_rounds", 4)
+	peli.set("_series", [])
+	var summa := Vector3.ZERO
+	var laajin := 0.0
+	for i in 4:
+		for nro: int in [G.OMA_RYHMA] + (peli.call("_muut") as Dictionary).keys():
+			var siirto: Vector3 = peli.call("_peitteen_siirto", nro)
+			summa += siirto / 36.0
+			laajin = maxf(laajin, siirto.length())
+			(peli.get("_series") as Array).append([siirto, siirto, false, false, nro])
+	_ok(summa.length() < 3.0 and laajin > G.PEITE_ALA.x * 0.45 and laajin < G.PEITE_ALA.x * 0.6, "peite leviää koko alalle (keski %.1f m, laajin %.0f m)" % [summa.length(), laajin])
+	peli.set("_isku_sarja", false)
+	peli.get("_tm").muoto = "normaali"
 
 
 ## Raskaan sarjassa seuraavan kranaatin lataus alkaa samalla hetkellä kuin edellinen laukaistaan narulla: jos lataus ehtii
 ## ensin, edellisen on silti lähdettävä.
 func _narulaukaus(peli: Node) -> void:
 	peli.call("_aseta_ase", true)
+	peli.call("_pystyta_komppania")
 	peli.set("menetelma", "suora")
 	peli.set("phase", "ammunta")
 	peli.set("_putkessa", true)
@@ -359,6 +380,27 @@ func _narulaukaus(peli: Node) -> void:
 	peli.set("_series", [])
 	peli.set("_seq", [])
 	peli.call("_aseta_ase", false)
+
+
+## Raskaan maalit: kaukana, käsketyn panoksen kantamalla, tasolla, ja korsu sortuu vain täysosumasta.
+func _linnoitus(peli: Node, ti: int) -> void:
+	var m: Dictionary = G.TARGETS[ti]
+	_ok(float(m.r) >= 1500.0 and G.range_of(G.E_MAX, m.p) > float(m.r) + G.EST_MATKA and G.range_of(G.E_MIN, m.p) < float(m.r) - G.EST_MATKA,
+		"raskas maali %d: %d m panoksella %d" % [ti + 1, int(m.r), int(m.p)])
+	_ok(G.TASO_ALUE.has_point(peli.get("_tj")) and G.TASO_ALUE.has_point(peli.get("_tahystys")), "raskas maali %d tasolla" % (ti + 1))
+	var silma := Vector3(0, 1.7, 0)
+	var maali := G.ground_at(m.s, m.r) + Vector3(0, 1.5, 0)
+	_ok(range(1, 60).all(func(i: int) -> bool:
+		var p := silma.lerp(maali, i / 60.0)
+		return p.y > G._h(p.x, p.z)), "raskas maali %d: maasto ei peitä maalia" % (ti + 1))
+	var korsut: Array = peli.get("_props")[ti].korsut
+	var eka: Vector3 = (korsut[0].n as Node3D).global_position
+	peli.call("_hit_props", eka + Vector3(float(korsut[0].sade) + 4.0, 0, 0), 12.0, 0)
+	_ok(peli.call("korsuja", ti).x == 0, "läheltä mennyt ei sorruta korsua")
+	peli.call("_hit_props", eka, 2.5, 0)
+	_ok(peli.call("korsuja", ti).x == 0, "sirpale ei sorruta korsua")
+	peli.call("_hit_props", eka, 12.0, 0)
+	_ok(peli.call("korsuja", ti) == Vector2i(1, korsut.size()), "täysosuma sorruttaa korsun")
 
 
 func _kuvassa(cam: Camera3D, p: Vector3) -> bool:

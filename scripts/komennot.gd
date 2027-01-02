@@ -26,7 +26,7 @@ static func tiedosto(a: String) -> String:
 ## Tulikomennon osa tai laukauksen komento (LATAA, HUOMIO, TULTA): tehtävä, panos, perussuunta, sivu ("23-25!"), koro ("520!") tai komento ("KERRAN AMPUKAA!").
 static func komento_osa(teksti: String) -> bool:
 	return teksti in ["TULIKOMENTOJA!", "LATAA!", "HUOMIO!", "TULTA!"] or teksti.trim_suffix("!") in PANOKSET or PERUSSUUNNAT.has(teksti) \
-		or RegEx.create_from_string("^(\\d+-\\d\\d|\\d+|(\\S+( KERTAA)?|ISKU,|ESTE,) (AMPUKAA|LATAA))!$").search(teksti) != null
+		or RegEx.create_from_string("^(\\d+-\\d\\d|\\d+|(\\S+( KERTAA)?|ISKU,|ESTE,|PEITE,|RYÖPPY,) (AMPUKAA|LATAA))!$").search(teksti) != null
 
 
 ## Komento-osan äänet soittojärjestyksessä; tyhjä, jos jokin puuttuu.
@@ -65,7 +65,7 @@ static func arvot(panos: int, ps: int, sivu: int, koro: int) -> Array:
 ## Joukkueenjohtajan tulimuoto ja ampumiskomento: "TULO 12.04.35, KERRAN AMPUKAA" tai "ESTE, AMPUKAA".
 static func kasky(teksti: String) -> Array:
 	var out := []
-	if ", " in teksti and not teksti.begins_with("ISKU") and not teksti.begins_with("ESTE"):
+	if ", " in teksti and not teksti.get_slice(",", 0) in ["ISKU", "ESTE", "PEITE", "RYÖPPY"]:
 		var muoto := teksti.get_slice(", ", 0)
 		out.append(avain(muoto))  # "tulo" tai "yhteislaukaus"
 		for m in RegEx.create_from_string("\\d\\d").search_all(muoto):  # kellonaika numeroina

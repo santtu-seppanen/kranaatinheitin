@@ -97,18 +97,30 @@
 ## Tulimuodot
 
 Koordinaattimenetelmässä jokaisen tulitehtävän alussa arvotaan tulimuoto.
-Suuntaajalla ja laskijalla se on **normaali** (haarukointi ja tehoammunta), **isku** tai **este**, ja vänrikki ilmoittaa
-iskun ja esteen tehtävän alussa. Heittimenjohtajalla kolme tehtävää saavat kukin eri muodon, ja joukkueenjohtaja
+Suuntaajalla ja laskijalla se on **normaali** (haarukointi ja tehoammunta), **isku**, **peite**, **ryöppy** tai kevyellä **este**, ja
+vänrikki ilmoittaa muun kuin normaalin tehtävän alussa. Heittimenjohtajalla kolme tehtävää saavat kukin eri muodon, ja joukkueenjohtaja
 ilmoittaa komento-osan:
 
 | Tulimuoto | Komento-osa | Milloin TULTA |
 |---|---|---|
 | normaali, este | AMPUKAA | heti, kun kranaatti on suulla |
 | isku | AMPUKAA | heti, kun kranaatti on suulla; viimeinen yhteislaukauksena harjoituksen johtajan "TULTA"-komennosta |
+| peite | AMPUKAA | kuten isku |
+| ryöppy | AMPUKAA | heti, kun kranaatti on suulla; ei yhteislaukausta lopuksi |
 | tuloaika | TULO ja kellonaika, AMPUKAA ("TULO 12.04.35, KOLME KERTAA AMPUKAA") | tuloaika − laskijan ilmoittama lentoaika (kello tilanneruudussa) |
 | yhteislaukaus | LATAA | ensimmäinen laukaus joukkueenjohtajan "TULTA"-komennosta, loput heti, kun ehdit komentaa |
 
 Suorasuuntauksessa on vain normaali.
+
+Osuman jälkeen **peitteessä** ammutaan sama määrä kuin iskussa (4 kranaattia putkea kohti), mutta laukaukset jakautuvat tasaisesti 75 m
+leveälle ja 28 m syvälle alalle, jolla vihollinen makaa hajallaan. **Ryöppy** on 3 nopeaa kranaattia putkea kohti suojautumatonta
+vihollista vastaan: hahmot seisovat hautojen ulkopuolella ja juoksevat hautoihin ensimmäisestä räjähdyksestä.
+
+Muodot ovat samat kevyellä ja raskaalla. Lähde on Pasi Kesselin *Tykistö taistelee tulellaan*
+([Doria](https://www.doria.fi/handle/10024/144136)), joka kertoo ohjesääntöjen historiasta: tuli-isku on 100 × 100 m ja 60 s, tulipeite
+100 × 300 m samalla laukausmäärällä ja enintään 2 min, tulieste 300 × 300 m kaksinkertaisella määrällä. Tykistön ja heittimistön
+tulimuodot ovat samat, vain laukausmäärä vaihtelee. Tuliryöppy hyväksyttiin 1990-luvulla tulilajiksi suojautumatonta vihollista vastaan.
+Nykyisiä laukausmääriä ei löytynyt julkisista lähteistä, joten pelin määrät ja peitteen ala (neljäsosa mitoista) ovat pelin omia.
 
 Tuloajan muoto ("TULO 13:15 4 KE AM": ensimmäiset iskemät maalissa tasan silloin) on harrastajalähteestä
 ([Tulenjohdon perusteita tarkka-ampujalle](http://oppejatarkka-ammunnasta.blogspot.com/2016/04/tulenjohdon-perusteita-tarkka-ampujalle.html)),
@@ -225,15 +237,24 @@ suunnataan joka laukaukselle. Tasausruuvi kiertää heitintä hieman myös sivus
 vuorotellen, kunnes kumpikin on kohdallaan.
 
 **Vaikea kevyt** ammutaan samalla 81 mm:n heittimellä kuin tutustuminen. **Vaikea raskas** on sama vaikea harjoitus 120 mm:n
-heittimellä (120 KRH 92:n mukaan), jonka kuorma-auto vetää asemaan. Säännöt, komennot ja maalit ovat samat; näissä on eroa:
+heittimellä (120 KRH 92:n mukaan), jonka kuorma-auto vetää asemaan. Säännöt ja komennot ovat samat; näissä on eroa:
 
 - Asemaanajo on oma kohtauksensa (alla).
 - Heitin kuuluu kranaatinheitinkomppaniaan: kolme joukkuetta omissa asemissaan, kussakin kolme heitintä (1–3, 4–6 ja 7–9). Sinun heittimesi
   on numero 2. Koordinaattimenetelmässä suunnittelet ensin joukkueiden paikat kartalla (alla). Ensimmäisen tulitehtävän alussa näkyy yleiskuva, jossa heittimet on numeroitu, ja asemissa on numerokyltit.
   Kuka ampuu, riippuu menetelmästä (ks. Heitinjoukkue ja komppania).
-- Kantamat panoksittain ovat 750, 840, 1 700, 2 900, 4 900 ja 7 300 m (koro 750). Panokset 0 ja 1 ovat samat kuin kevyellä,
-  koska maalit ovat yhtä kaukana.
-- Lataaja nostaa kranaatin seisaaltaan suulle ja pudottaa sen heti putkeen. Kranaatti ei lähde itsestään: **johtaja laukaisee
+- **Maalit ovat kaukana ja linnoitettuja** (`scripts/linnoitus.gd`): tukikohta 2 100 m:n, etuvartio 1 500 m:n ja komentopaikka 2 700 m:n
+  päässä. Juoksuhautojen lisäksi niissä on 2–4 hirsikorsua maakumpujen alla, säkkirintasuoja ja kaksi piikkilankaestettä. Korsu
+  sortuu vain täysosumasta; sortuneet näkyvät sarjan tilastossa ja tulosruudussa, mutta eivät
+  vaikuta pisteisiin.
+- Estettä ei ammuta: tulimuodot ovat muut (ks. Tulimuodot).
+- Suorasuuntaus alkaa maalin panoksella (2 tai 3), ja korotaulukossa ovat panokset 2–4 ja etäisyydet 1 000–3 000 m. Maamerkki on maalin
+  suunnassa 620 m:n päässä, ja kiikari suurentaa kaksi kertaa enemmän kuin kevyellä.
+- Tuliasemataso on millimetripaperilla mittakaavassa **1:20 000**: 1 mm = 20 m, 5 mm = 100 m ja 1 cm = 200 m (arkki noin
+  26 × 20 cm, 3,2 kertaa kevyen tasoa laajempi maastossa). Neulaa asetettaessa tasosta näkyy neulan mukana siirtyvä osa, jossa
+  neula siirtyy 10 m eli puoli milliä (Shift 100 m), ja mittarilla koko arkki, jossa ruutuluvut ovat kilometriviivoilla.
+- Kantamat panoksittain ovat 750, 840, 1 700, 2 900, 4 900 ja 7 300 m (koro 750). Lento kestää noin 25–40 s.
+- Lataaja ottaa kranaatin rintaansa vasten, punnertaa sen siitä suulle ja pudottaa heti putkeen. Kranaatti ei lähde itsestään: **johtaja laukaisee
   vetämällä laukaisunarusta** TULTA-merkillä. HUOMIO-merkin voi antaa, kun kranaatti on kolahtanut putken pohjalle.
 - Hahmomaalit kaatuvat 12 m:n säteellä iskemästä (kevyellä 8 m). Räjähdys on isompi, katkaisee puita laajemmalta ja kuuluu
   matalampana.
@@ -309,14 +330,16 @@ ryhmät 1 ja 3 tekevät. Kunkin ryhmän laukaus lähtee satunnaisella viiveellä
 **Raskaalla** koordinaattimenetelmässä ampuu koko komppania: jokainen yhdeksästä heittimestä ampuu jokaisen tulikomennon.
 1. joukkue (heittimet 1–3) ampuu laskijan arvoilla. 2. ja 3. joukkueella on omat sivunsa ja koronsa, jotka peli laskee niiden asemista
 ja siirtää hieman sivuun maalista (20 m taakse ja eteen, 12 m sivulle), jotta tuli leviää. Iskemien keskipiste pysyy käsketyssä
-pisteessä, joten TJ:n korjaukset toimivat samoin kuin joukkueella. Tilanneruutu näyttää joukkueiden arvot komennon jälkeen, ja sarjan
-viimeinen laukaus nähdään yleiskuvasta, jossa kaikki kolme asemaa ampuvat. Iskemät on numeroitu heittimen numerolla.
+pisteessä, joten TJ:n korjaukset toimivat samoin kuin joukkueella. Tilanneruutu näyttää joukkueiden arvot komennon jälkeen. Oma
+laukaus nähdään läheltä, ja 0,8 s:n päästä siirrytään yleiskuvaan, jossa muut ampuvat: suista purkautuu tulenlieska ja kranaatit nousevat vanoineen.
+Lentoratanäkymään siirrytään vasta, kun viimeinenkin on lähtenyt. Iskemät on numeroitu heittimen numerolla.
 
 #### Tuliasemien suunnittelu
 
-Raskaalla koordinaattimenetelmässä roolin valinnan jälkeen, ennen asemaanajoa, avautuu kartta. Siinä näkyvät maalialueet, tiet, järvet ja
-punaisina katkoviivoina tiet, joita maaliosastot voivat edetä kohti asemaa. 1. joukkue on paikallaan. Sijoitat ensin 2. ja sitten 3. joukkueen
-nuolilla (Shift nopeammin) tai napauttamalla karttaa; Enter siirtyy seuraavaan ja lopuksi asemaanajoon.
+Raskaalla koordinaattimenetelmässä roolin valinnan jälkeen, ennen asemaanajoa, avautuu kaksi karttaa. Yleiskartalla näkyvät maalialueet
+(1,5–2,7 km:n päässä), tiet, järvet ja punaisina katkoviivoina tiet, joita maaliosastot voivat edetä kohti asemaa. Sijoituskartalla on
+heitinasemien alue: 1. joukkue on paikallaan, ja sijoitat ensin 2. ja sitten 3. joukkueen nuolilla (Shift nopeammin) tai napauttamalla
+sijoituskarttaa; Enter siirtyy seuraavaan ja lopuksi asemaanajoon.
 
 - Joukkueiden väli on enintään 300 m. Verrokkina on Yhdysvaltain FM 7-90:n hajautettujen heitinjaosten etäisyys; lukua ei ole
   tarkistettu lähteestä.
@@ -327,7 +350,7 @@ nuolilla (Shift nopeammin) tai napauttamalla karttaa; Enter siirtyy seuraavaan j
 ### Este
 
 Este on koordinaattimenetelmän tulimuoto (ks. Tulimuodot). Vihollisryhmä (12 hahmoa) nousee juoksuhaudoista ja juoksee syöksyin kohti heitintä (`scripts/sulku.gd`). Komennot kulkevat
-kuten muissakin koordinaattimenetelmän tehtävissä, ja kaikki kolme ryhmää (raskaalla koko komppania) ampuvat esteen. Ero on ajassa:
+kuten muissakin koordinaattimenetelmän tehtävissä, ja kaikki kolme ryhmää ampuvat esteen. Ero on ajassa:
 
 - **Ennakko.** TJ johtaa tulen reitin pisteeseen, johon ryhmä ehtii ennakkoajan kuluttua (laskijalla 49 s, vaikealla 42 s;
   heittimenjohtajalla 52 ja 45 s, suuntaajalla 70 ja 62 s). Ensin tulevat esteen koordinaatit, sitten korjaukset (TUKOM) edellisen esteen iskemistä
@@ -354,8 +377,9 @@ aikana. Vaikealla syöksyt ovat pidempiä. Sääsanomaa ei ole. Luvut ovat pelin
 Iskussa ja esteessä jalkaväen mukana on kaksi panssarivaunua ja kuorma-auto (`scripts/vaunut.gd`). Iskussa ne ovat
 ryhmittyneinä maalialueella, esteessä panssarit ajavat hyökkäystietä ja jalkaväki etenee metsässä sen kummallakin puolella: toinen vaunu hieman
 edellä, toinen rinnalla sivustaa suojaamassa ja kuorma-auto perässä. Tielle jääneet hylyt kierretään. Lähiosuma
-pysäyttää kuorma-auton (moottori) tai sytyttää sen perän (auto jatkaa), ja toinen räjäyttää sen, mutta kevyt heitin ei tee panssarille juuri mitään: sirpaleet kilisevät kyljestä ja suora
-osuma jättää jäljen. Ajoneuvot eivät vaikuta pisteisiin eivätkä siihen, milloin hyökkäys on torjuttu.
+pysäyttää kuorma-auton (moottori) tai sytyttää sen perän (auto jatkaa), ja toinen räjäyttää sen, mutta panssari jatkaa matkaansa: sirpaleet kilisevät kyljestä ja
+jättävät naarmuja, ja läheltä osunut kranaatti painaa lommon. Raskaan kranaatti räjäyttää kaikki panssaroimattomat ajoneuvot
+kerralla, kun se osuu enintään 4,5 m:n päähän korista, ja lommottaa panssarin selvästi syvemmin. Ajoneuvot eivät vaikuta pisteisiin eivätkä siihen, milloin hyökkäys on torjuttu.
 
 ### Kranaatin lento
 
@@ -370,12 +394,12 @@ suoritukseen silloin, kun kranaatit ovat ilmassa.
 ### Laskija
 
 Laskija merkitsee tasolle tulenjohdon paikan ja maalin koordinaatit MGRS-ruutukoordinaatteina (vyöhyke, 100 km:n
-ruutu ja itä/pohjoinen 10 m:n tarkkuudella, esim. "35W NM 3501 1975"); kartan ruutuviivat ovat 100 m:n välein ja
+ruutu ja itä/pohjoinen 10 m:n tarkkuudella, esim. "35W NM 3501 1975"); kartan ruutuviivat ovat 100 m:n (raskaalla 200 m:n) välein ja
 numeroitu MGRS:n päänumeroin. Koordinaatti on
 10 m:n ruudun lounaiskulma (ylimääräiset numerot katkaistaan), ja TJ:n ilmoittamat sekä tasolle asetettavat pisteet ovat
 tällä ruudulla. Taso on
 koordinaattiruudukko 100 m:n viivoin, ja heitin on sen alaosassa. Ensimmäinen komento: nuolet siirtävät neulaa
-(10 m, Shift 50 m) ja Enter painaa sen maalin kohtaan; mittarin viivain kääntyy silloin neulan kautta. Sitten ←/→ hienosäätää mittaria (1 piiru, Shift 10) ja ↑/↓
+(10 m, Shift 50 m) ja Enter painaa sen maalin kohtaan. Mittari odottaa sivulla (itään käännettynä) kummankin perussuunnan sektorin ulkopuolella, ja sen viivain kääntyy neulan kautta vasta silloin. Sitten ←/→ hienosäätää mittaria (1 piiru, Shift 10) ja ↑/↓
 valitsee panoksen. Mittari on "saapas": viivain nousee heittimen kohdalta, ja sen pohja on puoliympyrä, joka kääntyy
 mukana. Viivaimessa on jokaisella panoksella oma koroasteikko kantama-alueellaan peräkkäin: panos 0 lähimpänä, sitten
 1, 2...; parilliset vasemmassa ja parittomat oikeassa laidassa, jolloin vierekkäiset limittyvät (panos 2 panoksen 0 sisäpuolella).
@@ -395,7 +419,7 @@ Panoksia on 0–5;
 suurin kantama (koro 750) 750, 840, 1 500, 2 200, 4 000 ja 5 800 m (kukin panos kattaa 38–100 % omastaan) (81 KRH 71:n kantama on noin 100–5 800 m;
 panostaulukkoa ei ole julkisesti, luvut ovat pelin omia).
 
-Taso on millimetripaperia (viivat 10, 50 ja 100 m:n välein), johon on piirretty vain perussuunnat ja ampumasektorit: ei karttamerkintöjä
+Taso on millimetripaperia (viivat 10, 50 ja 100 m:n välein, raskaalla 20, 100 ja 200 m:n), johon on piirretty vain perussuunnat ja ampumasektorit: ei karttamerkintöjä
 eikä värejä. Tason vieressä olevassa tietolaatikossa ovat heitin ja sen koordinaatit (Hoikankangas), perussuunnat, TJ:n paikka
 ja tähystyssuunta, maalin koordinaatit sekä kranaattien määrä (FM 23-91, 4-3).
 

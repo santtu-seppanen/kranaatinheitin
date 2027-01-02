@@ -161,7 +161,7 @@ func _suunnittelu(peli: Node) -> void:
 	await get_tree().create_timer(0.5).timeout
 	_klikkaa(peli, su.ruudulle(Vector2(-150, 120)))
 	_ok(su.paikat[2].distance_to(Vector2(-150, 120)) < 3.0, "napautus kartalla sijoittaa joukkueen: %s" % su.paikat[2])
-	_klikkaa(peli, su.ruudulle(Vector2(-400, 120)))
+	_klikkaa(peli, su.ruudulle(Vector2(-330, 0)))
 	_ok(su.paikat[2].distance_to(Vector2(-150, 120)) < 3.0 and su.virhe != "", "yli 300 m:n paikka hylätään: %s" % su.virhe)
 	_klikkaa(peli, su.ruudulle(su.paikat[3]))
 	_ok(su.valittu == 3, "joukkueen merkin napautus valitsee sen")

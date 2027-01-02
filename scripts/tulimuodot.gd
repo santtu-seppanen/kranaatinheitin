@@ -11,7 +11,7 @@ extends RefCounted
 ## komentaa HUOMIO, heittimet toistavat, ja TULTA tulee vasta, kun kaikki (pelaajan oma mukaan lukien) ovat huutaneet.
 
 const Komennot := preload("res://scripts/komennot.gd")
-const MUODOT := ["normaali", "isku", "sulku", "tuloaika", "yhteislaukaus"]
+const MUODOT := ["normaali", "isku", "sulku", "tuloaika", "yhteislaukaus", "peite", "ryoppy"]
 const LATAA_MUODOT := ["tuloaika", "yhteislaukaus"]
 const KERRAT := ["KERRAN", "KAKSI KERTAA", "KOLME KERTAA", "NELJÄ KERTAA", "VIISI KERTAA"]
 ## Sallittu poikkeama (s) vaikeustasoittain.
@@ -72,7 +72,7 @@ func kesken() -> bool:
 
 ## Kolmelle tulitehtävälle kolme eri tulimuotoa.
 func arvo_muodot() -> void:
-	_muodot = MUODOT.duplicate()
+	_muodot = MUODOT.filter(func(m: String) -> bool: return m != "sulku" or not peli.raskas)  # raskaan maali on linnoitettu: ei estettä
 	for i in range(_muodot.size() - 1, 0, -1):
 		var j: int = peli.rng.randi() % (i + 1)
 		var v = _muodot[i]
@@ -98,6 +98,8 @@ func kasky() -> String:
 		"yhteislaukaus": "Komento-osa LATAA: ensimmäinen yhteislaukaus minun tahdissani, loput omaan tahtiin.",
 		"sulku": "ESTE: vihollinen juoksee kohti heitintä, pysäyttäkää se. Komento-osa AMPUKAA.",
 		"isku": "Komento-osa AMPUKAA. Iskun viimeinen yhteislaukauksena.",
+		"peite": "PEITE: vihollinen on hajallaan leveällä alalla. Komento-osa AMPUKAA, viimeinen yhteislaukauksena.",
+		"ryoppy": "RYÖPPY suojautumatonta vihollista vastaan. Komento-osa AMPUKAA: kaikki niin nopeasti kuin ehditte.",
 		}.get(muoto, "Komento-osa AMPUKAA: tuli heti, kun olette valmiit.")
 
 
@@ -155,13 +157,13 @@ func ilmoitus() -> String:
 ## Heitin on suunnattu: ryhmä lataa heti, ja kranaatti odottaa suulla (raskaalla putken pohjalla) johtajan merkkejä.
 func aloita_sarja(id: int) -> void:
 	_id = id
-	_laukaus(peli.isku() and peli._rounds == 1, true)  # yhden kranaatin vajaa isku on pelkkä yhteislaukaus
+	_laukaus(peli.yhteis_lopuksi() and peli._rounds == 1, true)  # yhden kranaatin vajaa isku on pelkkä yhteislaukaus
 
 
 func _laukaus(viimeinen: bool, ensimmainen: bool) -> void:
 	_viimeinen = viimeinen
 	_ensimmainen = ensimmainen
-	_kutsulla = ensimmainen and lataa() and muoto == "yhteislaukaus" or viimeinen and peli.isku()
+	_kutsulla = ensimmainen and lataa() and muoto == "yhteislaukaus" or viimeinen and peli.yhteis_lopuksi()
 	_huomio_t = INF
 	_tulta_t = INF
 	_sanottu = 0
@@ -200,7 +202,7 @@ func paina() -> void:
 			var yhteis := _kutsulla and _sanottu >= 2
 			peli._paasta_kranaatti(_viimeinen, _id)
 			if not yhteis:  # muut ryhmät ampuvat omaan tahtiinsa; yhteislaukauksessa ne ovat jo saaneet komennon
-				_muut_ampuvat(peli.RYHMAN_HEITTO)
+				_muut_ampuvat(false)
 			_tulta_t = INF
 			_jatka()
 
@@ -211,18 +213,18 @@ func _jatka() -> void:
 	var id := _id
 	var ammuttu: int = peli._series.filter(func(sr: Array) -> bool: return sr[4] == peli.OMA_RYHMA).size() + 1  # juuri päästetty
 	if ammuttu < n:  # puoli sekuntia lisää: lähtö ehtii näkyä ennen kameran paluuta
-		peli._after(peli.laukaisuviive() + 0.2 + 0.5, func() -> void:
+		peli._after(peli.laukaisuviive() + (2.6 if peli.raskas and peli.koord() and not peli.isku() else 0.7), func() -> void:
 			if id != peli._sarja_id or peli._done:
 				return
 			peli._set_cam("johtaja")
 			_laukaus(ammuttu == n - 1, false))
 
 
-func _muut_ampuvat(heitto: float) -> void:
+func _muut_ampuvat(yhteislaukaus: bool) -> void:
 	if not peli.koord():
 		return
 	for nro: int in peli._muut():
-		peli._after(peli.laukaisuviive() + peli.rng.randf_range(-heitto, heitto), peli._ryhma_ampuu.bind(nro, _id))
+		peli._after(peli.laukaisuviive() + peli.muun_viive(_viimeinen, yhteislaukaus), peli._ryhma_ampuu.bind(nro, _id))
 
 
 func _merkki(merkki: String, sana: String) -> void:
@@ -272,7 +274,7 @@ func _arvioi() -> void:
 func ilmoita_ammuttu() -> void:
 	var n: int = peli._rounds
 	peli._say("johtaja", "%s AMPUNUT %s!" % ["TOINEN" if peli.koord() else "ENSIMMÄINEN",
-		"ISKUN" if peli.isku() else KERRAT[clampi(n, 1, 5) - 1]], 3.0)
+		peli._massatuli()[1] if peli.isku() else KERRAT[clampi(n, 1, 5) - 1]], 3.0)
 
 
 func askel(delta: float) -> void:
@@ -300,7 +302,7 @@ func askel(delta: float) -> void:
 		if _sanottu == 1 and kello >= _tulta_t:
 			_sanottu = 2
 			peli._say("valvoja", "TULTA!", 1.6)
-			_muut_ampuvat(peli.VIIMEINEN_HEITTO)
+			_muut_ampuvat(true)
 	if peli.auto and _botin_vuoro():
 		paina()
 

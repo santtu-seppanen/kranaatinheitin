@@ -18,12 +18,15 @@ const RYHMITYS := {1: Vector2(-26, 2), 2: Vector2(0, 0), 3: Vector2(27, 1), 4: V
 ## joukkue -> tähtäyspisteen siirto käsketystä (m: oikealle, pitkäksi). Tuli leviää maalin molemmin puolin; siirrot kumoavat
 ## toisensa, joten iskemien keskipiste pysyy maalissa.
 const HAJAUTUS := {1: Vector2.ZERO, 2: Vector2(-12, 20), 3: Vector2(12, -20)}
+const PURKAUS_KUVASSA := 4.5  # savun ja pölyn koko yleiskuvassa
 const VARIT := [Color(1.0, 0.95, 0.8), Color(1.0, 0.72, 0.35), Color(0.55, 0.85, 1.0)]  # joukkueittain
 const RAIVAUS := 7.5  # aukko heittimen ympärillä (m)
 const AMPUMA_AUKKO := 32.0  # ja putken edessä
 const NAKOLINJA := 3.5  # oman joukkueen heittimien välissä aukko (puolikas leveys, m): naapurit näkyvät omalle heittimelle
 const KUVA_SUUNTA := Vector3(0, 0.48, 0.88)  # yleiskuva kaikista kolmesta asemasta takaa yläviistosta
 const KUVA_FOV := 62.0
+const AMMUNNAN_NOSTO := 25.0  # lähdöissä katse nostetaan (m), jolloin nousevat kranaatit näkyvät
+const LIESKA_KUVASSA := 15.0  # lieskan pituus yleiskuvassa (m): oikeankokoinen ei erottuisi 130 m:n päästä
 const KYLTTI := Vector3(3.3, 0, -2.7)
 const ALUSTA := Vector3(-3.1, 0, 8.7)  # tyhjä kuljetusalusta heittimen takana
 const AUTO := Vector3(6.0, 0, 17.0)
@@ -33,7 +36,6 @@ var paikat := {}  # numero -> (x, z) omasta heittimestä (m)
 var _miehet := {}  # numero -> MeshInstance3D
 var _verkot: Array = []
 var _alku := {}  # numero -> latauksen alku (kello)
-var _iso_savu: QuadMesh
 var _ampui := {}  # numero -> laukauksen hetki (kello)
 var _kello := 0.0
 
@@ -186,30 +188,19 @@ func laukaus(nro: int) -> void:
 	savu(nro)
 
 
-## Suuliekki ja savu. Savun materiaali ohittaa solmun skaalan (billboard), joten koko annetaan neliöllä: yleiskuvassa isompi,
-## jotta laukaus erottuu noin 150 m:n päästä.
+## Suupurkaus. Yleiskuvassa moninkertaisena, jotta lähtö erottuu noin 130 m:n päästä.
 func savu(nro: int) -> void:
-	var d: Vector3 = peli._tube_dir()
-	var m := suu(nro)
+	var d: Vector3 = peli._tube_dir().normalized()
 	var yleiskuva: bool = peli._cam_mode == "komppania"
-	var k := 4.0 if yleiskuva else 1.0
-	peli._puff(m + d * 0.3 * k, Color(1.0, 0.78, 0.35), 1.0, 0.25, 0.0, d * 2.0, true)
-	for i in 3:
-		peli._puff(m + d * (0.4 + i * 0.7) * k, Color(0.82, 0.82, 0.79), 1.0, 2.2 + i * 0.3, 0.0, d * 2.4 + Vector3(0, 0.3, 0))
+	peli.Suuliekki.tee(peli._stage, suu(nro), d, LIESKA_KUVASSA if yleiskuva else peli.LIESKA * peli._kr, 0.34 if yleiskuva else 0.2)
+	peli.Rajahdys.suupurkaus(peli._stage, suu(nro), d, PURKAUS_KUVASSA if yleiskuva else peli._kr, suu(nro).y - asema(nro).y, peli._savutuuli, yleiskuva)
 	if yleiskuva:
-		if _iso_savu == null:
-			_iso_savu = QuadMesh.new()
-			_iso_savu.size = Vector2(9, 9)
-		for pf: Array in peli._puffs.slice(-4):
-			(pf[0] as MeshInstance3D).mesh = _iso_savu
+		peli._shake = maxf(peli._shake, 0.6)
 
 
-## Yleiskuvaan siirryttäessä: juuri ampuneiden heittimien savu on vielä ilmassa.
-func yleiskuvan_savut() -> void:
-	savu(peli.OMA_RYHMA)
-	for nro: int in _ampui:
-		if _kello - float(_ampui[nro]) < 1.5:
-			savu(nro)
+## Oman heittimen savu yleiskuvaan siirryttäessä: laukaus nähtiin lähikuvassa, joten savu on jo ika sekuntia vanha.
+func oma_savu(ika: float) -> void:
+	peli.Rajahdys.suupurkaus(peli._stage, suu(2), peli._tube_dir().normalized(), PURKAUS_KUVASSA, suu(2).y, peli._savutuuli, true, ika)
 
 
 func suu(nro: int) -> Vector3:

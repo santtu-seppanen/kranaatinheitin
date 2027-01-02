@@ -122,7 +122,9 @@ func _aja() -> void:
 				await _komenna(peli)
 			"pystytys":
 				jumi = 0  # asemaanajo katsotaan loppuun (noin 30 s)
-			"ammunta":  # joukkueen isku kestää hetken: katsotaan --katso-ajossa, muuten ohitetaan
+			"ammunta":
+				_lahtokuva = _lahtokuva or peli.get("_cam_mode") == "komppania" and (peli.get("_flying") as Array).size() > 1
+				# Joukkueen isku kestää hetken: katsotaan --katso-ajossa, muuten ohitetaan
 				if rooli == "suuntaaja" and not peli.call("isku") and not _lento_ohitettu and peli.call("lento_ohitettavissa"):
 					await _ohita_lento(peli)
 				if peli.get("_tm").hj() and (peli.get("_tm").odottaa() or peli.call("isku")):
@@ -178,6 +180,7 @@ func _aja() -> void:
 
 ## Lento ohitetaan pitämällä Enteriä pohjassa; napautus ei riitä (kerran ajossa).
 var _lento_ohitettu := false
+var _lahtokuva := false  # raskaan lähdöt yleiskuvassa
 
 
 func _ohita_lento(peli: Node) -> void:
@@ -450,6 +453,8 @@ func _komenna(peli: Node) -> void:
 					int(peli.get("target_i")) + 1, peli.call("korjaus_teksti") if peli.get("_on_korjaus") else "ilmoitus",
 					(neula - tj).length(), (oikea - tj).length(), (neula - oikea).length()])
 			peli.set("_neula", neula)
+			if absf(float(peli.get("_varsi_nakyva"))) < 1000.0 and (peli.get("_kirja") as Array).is_empty() and not peli.call("sulku"):
+				_vika("mittari on sektorien päällä ennen neulan painamista")
 			await _enter()
 			if int(peli.get("_taso_vaihe")) != G.MITTARI:
 				_vika("Enter ei painanut neulaa tasolle")
@@ -460,6 +465,9 @@ func _komenna(peli: Node) -> void:
 			await _enter()
 			if absf(float(peli.get("_varsi")) - roundf(wrapf(G.kartta_suunta(peli.call("_lukupiste")), -3000.0, 3000.0))) > 0.5:
 				_vika("mittarin varsi ei käänny lukupisteen kautta")
+			await get_tree().create_timer(2.5).timeout
+			if absf(float(peli.get("_varsi_nakyva")) - float(peli.get("_varsi"))) > 0.5:
+				_vika("piirretty viivain ei kääntynyt neulan kohdalle")
 			peli.set("_mittari_panos", peli.call("_panos_matkalle", (peli.call("_lukupiste") as Vector2).length()))
 			if peli.get("_saakorj") != Vector2.ZERO:  # viivain sinisen renkaan, ei neulan, kautta
 				await _kuva("mittari_saa")
@@ -509,6 +517,8 @@ func _tarkista_analyysi(peli: Node) -> void:
 func _muodot() -> Array:
 	if _lippu("sulku"):
 		return ["sulku", "sulku", "sulku"]
+	if _lippu("muodot"):  # peite ja ryöppy
+		return ["peite", "ryoppy", "normaali"]
 	if _lippu("hj"):  # heittimenjohtajan tulimuodot (--ennakko: myös tavallinen tehtävä)
 		return ["normaali" if _lippu("ennakko") else "yhteislaukaus", "isku", "tuloaika"]
 	if _lippu("sekoitus"):
@@ -549,6 +559,8 @@ func _tarkista_iskemat(peli: Node) -> void:
 			var eka: Array = peli.get("_sulku").sulut[0]
 			if float(eka[0]) < 15.0 or float(eka[1]) < 12.0:
 				_vika("myöhästynyt sulku ei pudonnut ryhmän taakse")
+	if _lippu("raskas") and peli.call("koord") and not _lahtokuva:
+		_vika("komppanian lähtöjä ei näytetty yleiskuvassa ennen lentoratanäkymää")
 	if _lippu("kauas") and (peli.get("_kauko_paikka") as Vector3).length() < G.KAUKOMETSA_ALKU:
 		_vika("kaukometsä ei siirtynyt iskemän ympärille")
 	var laukauksia := 0
@@ -560,7 +572,7 @@ func _tarkista_iskemat(peli: Node) -> void:
 	var putkia := (9 if peli.get("raskas") else 3) if peli.call("koord") else 1  # raskaalla koko komppania
 	var odotettu := laukauksia * putkia
 	var iskuja := (peli.get("_series_log") as Array).filter(func(e: Dictionary) -> bool: return e.isku and int(e.rounds) % putkia == 0).size()
-	var iskuja_pitaa := _muodot().count("isku")
+	var iskuja_pitaa := _muodot().filter(func(m: String) -> bool: return G.MASSATULI.has(m)).size()
 	if iskuja_pitaa > 0:
 		print("TESTI iskuja %d" % iskuja)
 		if iskuja != iskuja_pitaa:
