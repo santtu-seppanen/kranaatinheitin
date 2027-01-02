@@ -8,7 +8,7 @@ const VALI_MAX := 300.0  # joukkueiden väli enintään (m)
 const VALI_MIN := 70.0  # pelin oma raja: asemat eivät mene päällekkäin
 const ASKEL := 10.0  # nuolen painallus (m); Shift viisinkertaisena
 const ALUE := Rect2(-360, -240, 720, 600)  # sijoituskartalla näkyvä alue
-const YLEIS_X := 700.0  # yleiskartan puolileveys (m)
+const Kartta := preload("res://scripts/kartta.gd")
 const VARIT := [Color(1.0, 0.95, 0.8), Color(1.0, 0.72, 0.35), Color(0.55, 0.85, 1.0)]  # kuten Komppania.VARIT
 const EDESSA_VIRHE := "Joukkue ei saa olla 1. joukkuetta edempänä maaleihin päin."
 
@@ -126,112 +126,31 @@ func kartalle(q: Vector2) -> Vector2:
 
 # --- Piirto ------------------------------------------------------------------------------------------------------
 
-## Maailman (x, z) -> ruutu, kun alue piirretään kohtaan ruutu.
-static func _muunnos(alue: Rect2, ruutu: Rect2) -> Transform2D:
-	var m := ruutu.size.x / alue.size.x
-	return Transform2D(0.0, Vector2(m, m), 0.0, ruutu.position - alue.position * m)
-
-
-## Murtoviiva (maailman x, z) kartalle leikattuna.
-func _viiva(v: Control, t: Transform2D, ruutu: Rect2, pisteet: Array, vari: Color, leveys: float, katko := 0.0) -> void:
-	var reunat := PackedVector2Array([ruutu.position, Vector2(ruutu.end.x, ruutu.position.y), ruutu.end,
-		Vector2(ruutu.position.x, ruutu.end.y)])
-	var ps := t * PackedVector2Array(pisteet)
-	for pala: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(ps, reunat):
-		for i in pala.size() - 1:
-			if katko > 0.0:
-				v.draw_dashed_line(pala[i], pala[i + 1], vari, leveys, katko, false)
-			else:
-				v.draw_line(pala[i], pala[i + 1], vari, leveys, true)
-
-
-func _ympyra(v: Control, t: Transform2D, ruutu: Rect2, keski: Vector2, sade: float, vari: Color, leveys: float, katko := 0.0) -> void:
-	var ps: Array = []
-	for i in 73:
-		ps.append(keski + Vector2.from_angle(TAU * i / 72.0) * sade)
-	_viiva(v, t, ruutu, ps, vari, leveys, katko)
-
-
-## Yleiskartan alue: maalit ja niiden takaa alkavat tiet sekä asemien seutu.
-func yleisalue() -> Rect2:
-	var ylin := 0.0
-	for m: Dictionary in peli.TARGETS:
-		ylin = minf(ylin, peli._dir(m.s).z * float(m.r))
-	return Rect2(-YLEIS_X, ylin - 200.0, YLEIS_X * 2.0, ALUE.end.y - ylin + 200.0)
-
-
-## Karttapohja: ruudukko, järvet, tiet, maaliosastojen etenemistiet ja asteikko.
-func _pohja(v: Control, t: Transform2D, ruutu: Rect2, alue: Rect2, ruudukko: float, asteikko: float, k: float) -> void:
-	v.draw_rect(ruutu, Color(0.77, 0.76, 0.62))
-	var muste := Color(0.2, 0.22, 0.16)
-	for i in range(ceili(alue.position.x / ruudukko), floori(alue.end.x / ruudukko) + 1):
-		_viiva(v, t, ruutu, [Vector2(i * ruudukko, alue.position.y), Vector2(i * ruudukko, alue.end.y)], Color(muste, 0.18), 1.0)
-	for i in range(ceili(alue.position.y / ruudukko), floori(alue.end.y / ruudukko) + 1):
-		_viiva(v, t, ruutu, [Vector2(alue.position.x, i * ruudukko), Vector2(alue.end.x, i * ruudukko)], Color(muste, 0.18), 1.0)
-	for j: Vector3 in peli.JARVET:
-		_ympyra(v, t, ruutu, Vector2(j.x, j.y), j.z, Color(0.24, 0.45, 0.62), 3.0 * k)
-	for tie: Array in peli._perustiet():
-		_viiva(v, t, ruutu, tie, Color(0.45, 0.36, 0.24), 2.5 * k)
-	var punainen := Color(0.72, 0.12, 0.08)
-	for ti in peli.TARGETS.size():
-		var tie: Array = peli.hyokkaystie(ti)
-		_viiva(v, t, ruutu, tie, punainen, 2.0 * k, 8.0 * k)
-		var loppu: Vector2 = t * (tie[-1] as Vector2)
-		if ruutu.has_point(loppu):
-			var suunta := (loppu - t * (tie[-4] as Vector2)).normalized()
-			var sivu := suunta.orthogonal() * 5.0 * k
-			v.draw_colored_polygon(PackedVector2Array([loppu + suunta * 11.0 * k, loppu + sivu, loppu - sivu]), punainen)
-	var m0 := ruutu.position + Vector2(10.0 * k, ruutu.size.y - 10.0 * k)
-	v.draw_line(m0, m0 + Vector2(asteikko * t.x.x, 0), muste, 3.0 * k)
-	v.draw_string(ThemeDB.fallback_font, m0 + Vector2(0, -7.0 * k), "%d m" % int(asteikko), HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * k), muste)
-
-
 func _merkki(v: Control, q: Vector2, j: int, sade: float, k: float) -> void:
 	v.draw_circle(q, sade, Color(0.07, 0.08, 0.05, 0.92))
 	v.draw_arc(q, sade, 0.0, TAU, 32, VARIT[j - 1], (2.0 if j != valittu else 4.0) * k, true)
 
 
-## Maalit, maaliosastojen tiet ja asemien seutu (sijoituskartan rajaus katkoviivalla).
+## Maalit, maaliosastojen tiet ja asemien seutu (sijoituskartan rajaus viivalla).
 func _piirra_yleis(v: Control, k: float) -> void:
-	var alue := yleisalue()
-	var leveys := alue.size.y * _yleis.size.x / _yleis.size.y  # leveä kehys näyttää maastoa myös sivuilta
-	alue = Rect2(-leveys * 0.5, alue.position.y, leveys, alue.size.y)
-	var t := _muunnos(alue, _yleis)
-	_pohja(v, t, _yleis, alue, 500.0, 500.0, k)
-	var punainen := Color(0.72, 0.12, 0.08)
-	for ti in peli.TARGETS.size():
-		var m: Dictionary = peli.TARGETS[ti]
-		var d: Vector3 = peli._dir(m.s) * float(m.r)
-		var c: Vector2 = t * Vector2(d.x, d.z)
-		var sade := maxf(30.0 * t.x.x, 6.0 * k)
-		v.draw_circle(c, sade, Color(punainen, 0.35))
-		v.draw_arc(c, sade, 0.0, TAU, 32, punainen, 2.0 * k, true)
-		var teksti := "%d: %d m" % [ti + 1, int(m.r)]
-		var puoli := ThemeDB.fallback_font.get_string_size(teksti, HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * k)).x * 0.5
-		var x := c.x + sade + 4.0 * k + puoli
-		if x + puoli > _yleis.end.x:
-			x = c.x - sade - 4.0 * k - puoli
-		x = clampf(x, _yleis.position.x + puoli + 3.0 * k, _yleis.end.x - puoli - 3.0 * k)
-		peli._lentoteksti(Vector2(x, c.y + 5.0 * k), teksti, 14, Color(1.0, 0.85, 0.78), k)
-	var r := Rect2(t * ALUE.position, ALUE.size * t.x.x)
-	v.draw_rect(r, Color(0.1, 0.1, 0.08, 0.8), false, 1.5 * k)
+	var t := Kartta.yleiskartta(v, peli, _yleis, k)
+	v.draw_rect(Rect2(t * ALUE.position, ALUE.size * t.x.x), Color(0.1, 0.1, 0.08, 0.8), false, 1.5 * k)
 	for j: int in paikat:
 		_merkki(v, t * (paikat[j] as Vector2), j, 5.0 * k, k * 0.6)
-	v.draw_rect(_yleis, Color(0.2, 0.22, 0.16), false, 2.0 * k)
 
 
 ## Heitinasemien alue: tähän 2. ja 3. joukkue sijoitetaan.
 func _piirra_sijoitus(v: Control, k: float) -> void:
-	var t := _muunnos(ALUE, _kartta)
-	_pohja(v, t, _kartta, ALUE, 100.0, 100.0, k)
+	var t := Kartta.muunnos(ALUE, _kartta)
+	Kartta.pohja(v, peli, t, _kartta, ALUE, 100.0, 100.0, k)
 	var muste := Color(0.2, 0.22, 0.16)
 	# Sallittu etäisyys: valitun joukkueen pitää olla molempien muiden ympyröiden sisällä.
 	for o: int in paikat:
 		if o != valittu:
-			_ympyra(v, t, _kartta, paikat[o], VALI_MAX, VARIT[o - 1].darkened(0.45), 2.0 * k, 6.0 * k)
-	_viiva(v, t, _kartta, [Vector2(ALUE.position.x, 0), Vector2(ALUE.end.x, 0)], Color(muste, 0.6), 1.5 * k, 4.0 * k)
+			Kartta.ympyra(v, t, _kartta, paikat[o], VALI_MAX, VARIT[o - 1].darkened(0.45), 2.0 * k, 6.0 * k)
+	Kartta.viiva(v, t, _kartta, [Vector2(ALUE.position.x, 0), Vector2(ALUE.end.x, 0)], Color(muste, 0.6), 1.5 * k, 4.0 * k)
 	for pari: Array in [[1, 2], [1, 3], [2, 3]]:
-		_viiva(v, t, _kartta, [paikat[pari[0]], paikat[pari[1]]], Color(muste, 0.45), 1.0 * k)
+		Kartta.viiva(v, t, _kartta, [paikat[pari[0]], paikat[pari[1]]], Color(muste, 0.45), 1.0 * k)
 	for j: int in paikat:
 		var q := ruudulle(paikat[j])
 		_merkki(v, q, j, 14.0 * k, k)
@@ -246,7 +165,7 @@ func _piirra_sijoitus(v: Control, k: float) -> void:
 func _asettele(s: Vector2, k: float) -> void:
 	var vasen := (260.0 if peli.kosketus else 24.0) * k
 	var ala := Rect2(vasen, 20.0 * k, s.x - vasen - 360.0 * k, s.y - 96.0 * k)
-	var yleis := yleisalue()
+	var yleis := Kartta.yleisalue(peli)
 	var suhde := yleis.size.x / yleis.size.y
 	var vali := 12.0 * k
 	var viereen := Vector2(minf(ala.size.y * suhde, ala.size.x * 0.35), 0)

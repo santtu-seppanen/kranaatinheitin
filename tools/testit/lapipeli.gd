@@ -99,7 +99,7 @@ func _aja() -> void:
 				peli.get("_tm").botti = -1.0 if _lippu("ennakko") else 8.0 if _lippu("hidas") else 0.0
 				if _lippu("myohassa"):
 					peli.set("hajonta", 0.0)  # mitataan myöhästymistä, ei satunnaishajontaa
-				peli.call("choose", rooli)
+				peli.get("_kaskynanto").aloita(rooli)  # käskynanto, ja siitä advance
 			"suunnittelu":  # raskaan komppanian tuliasemat: 2. ja sitten 3. joukkue
 				peli.call("advance")
 			"kasky", "havainto":

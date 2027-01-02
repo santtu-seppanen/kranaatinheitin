@@ -30,6 +30,7 @@ const AsemaanajoRaskas := preload("res://scripts/asemaanajo_raskas.gd")
 const Raskas := preload("res://scripts/raskas.gd")
 const Laukaisunaru := preload("res://scripts/laukaisunaru.gd")
 const Suunnittelu := preload("res://scripts/suunnittelu.gd")
+const Kaskynanto := preload("res://scripts/kaskynanto.gd")
 const Komppania := preload("res://scripts/komppania.gd")
 const Suuliekki := preload("res://scripts/suuliekki.gd")
 const Pelti := preload("res://scripts/pelti.gd")
@@ -3773,6 +3774,9 @@ func _read_input(delta: float) -> void:
 				vaihda_kirja()
 			return
 	match phase:
+		"kaskynanto":
+			if Input.is_action_just_pressed("interact"):
+				advance()
 		"pystytys", "havainto_info":
 			if not _kiikari_hold:
 				for a: String in ["forward", "back"]:
@@ -3797,7 +3801,7 @@ func _read_input(delta: float) -> void:
 		"rooli":
 			_siirra_valinta(_roolit().size())
 			if Input.is_action_just_pressed("interact"):
-				choose(_roolit()[_sel])
+				_kaskynanto.aloita(_roolit()[_sel])
 		"kasky":
 			if role == "johtaja":
 				_kirja_input(delta)
@@ -3836,7 +3840,7 @@ func _read_input(delta: float) -> void:
 ## laskijan tason vaiheet, johtajan pöytäkirjan solut ja suuntaajan ruuvivaiheet. Annettua komentoa ei voi perua.
 func voi_palata() -> bool:
 	match phase:
-		"menetelma", "rooli", "suunnittelu":
+		"menetelma", "rooli", "kaskynanto", "suunnittelu":
 			return true
 		"pystytys", "havainto_info":
 			return alone and target_i == 0 and _shots == 0
@@ -3867,6 +3871,9 @@ func palaa() -> void:
 		"rooli":
 			phase = "menetelma"
 			_sel = MENETELMAT.find(menetelma)
+		"kaskynanto":
+			phase = "rooli"
+			_sel = maxi(0, _roolit().find(_kaskynanto.rooli))
 		"suunnittelu":
 			_suunnittelu.palaa()
 		"pystytys", "havainto_info":  # ryhmä on jo asemassa: uusi harjoitus, joka alkaa roolin valinnasta (main.gd)
@@ -3928,6 +3935,8 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 ## E pystytyksessä, havainnossa ja lopussa.
 func advance() -> void:
 	match phase:
+		"kaskynanto":
+			_kaskynanto.vahvista()
 		"suunnittelu":
 			_suunnittelu.vahvista()
 		"pystytys":
@@ -3959,6 +3968,7 @@ var menetelma := "suora"  # "suora" tai "koord"
 const MENETELMAT := ["suora", "koord"]
 var _sulku := Sulku.new(self)
 var _suunnittelu := Suunnittelu.new(self)  # raskaan komppanian tuliasemat
+var _kaskynanto := Kaskynanto.new(self)
 var _tm := Tulimuodot.new(self)  # heittimenjohtajan merkit ja tulimuodot (pelaaja johtajana)
 
 
@@ -4259,6 +4269,9 @@ func _start_target() -> void:
 		val_p = 0
 		val_e = PERUSKORO
 		_narrate("Maali %d/3: %s. JOUKKUEENJOHTAJA: %s" % [target_i + 1, t.desc, _tm.kasky()], 99.0)
+	var jatko: String = _kaskynanto.jatko(target_i)
+	if jatko != "":  # tulitehtävät ovat samaa tilannetta
+		_narrate(jatko + " " + _note, 99.0)
 	_set_cam("komppania" if raskas and target_i == 0 else "wide")  # raskaalla ensin koko komppania asemissaan
 	if laskija:  # taso aukeaa itsestään, kun tulenjohto aloittaa tulikomennon; Enter avaa sen heti
 		var tehtava := target_i
@@ -4728,7 +4741,7 @@ func _kortin_painallus(ev: InputEvent) -> void:
 			"menetelma":
 				valitse_menetelma(valinnat[i])
 			"rooli":
-				choose(valinnat[i])
+				_kaskynanto.aloita(valinnat[i])
 		return
 
 
@@ -7878,6 +7891,7 @@ func _show_result() -> void:
 	_set_cam("wide")
 	_bubbles.clear()
 	_tulos = Analyysi.tee(self)
+	_tulos["tilanne"] = _kaskynanto.lopputulos()
 	_diag("KRH tulos: rooli %s, arvosana %s, pisteet %.0f" % [role, grade(), score()])
 
 
@@ -8496,6 +8510,8 @@ func _update_hint() -> void:
 		"suunnittelu":
 			t = "←→↑↓ siirrä   %s nopea   %s %s   %s takaisin   %s" % [Settings.cap("sprint"), Settings.cap("interact"),
 				"seuraava" if _suunnittelu.valittu == 2 else "valmis", Settings.cap("takaisin"), quit]
+		"kaskynanto":
+			t = "%s jatka   %s takaisin   %s" % [Settings.cap("interact"), Settings.cap("takaisin"), quit]
 		"pystytys":
 			t = "%s %s   %s%s" % [Settings.cap("interact"), "ohita", _takaisin_ohje("roolin valintaan"), quit]
 		"havainto_info":
@@ -8550,6 +8566,8 @@ func _draw_ui() -> void:
 		_draw_menetelmat(s, k)
 	if phase == "rooli":
 		_draw_roles(s, k)
+	if phase == "kaskynanto":
+		_kaskynanto.piirra(_view, s, k)
 	if phase == "suunnittelu":
 		_suunnittelu.piirra(_view, s, k)
 	if role != "" and phase in ["havainto_info", "kasky", "ammunta", "havainto", "suuntaus"]:
@@ -10058,6 +10076,25 @@ func _sorted_x(pts: PackedVector2Array) -> PackedVector2Array:
 	return PackedVector2Array(arr)
 
 
+## Tekstirivit [teksti, koko, väri, väli ennen] palstaan rivitettyinä; liian pitkä teksti pienenee mahtumaan.
+func _piirra_rivit(rivit: Array, r: Rect2, k: float) -> void:
+	var q := k
+	for yritys in 12:
+		var palat: Array = []
+		var y := r.position.y
+		for rivi: Array in rivit:
+			var koko := int(float(rivi[1]) * q)
+			y += float(rivi[3]) * q
+			for teksti: String in _wrap_lines(rivi[0], r.size.x, koko):
+				y += koko * 1.35
+				palat.append([Vector2(r.position.x, y), teksti, koko, rivi[2]])
+		if y <= r.end.y or yritys == 11:
+			for p: Array in palat:
+				_view.draw_string(ThemeDB.fallback_font, p[0], p[1], HORIZONTAL_ALIGNMENT_LEFT, -1, p[2], p[3])
+			return
+		q *= 0.95
+
+
 func _draw_rike(s: Vector2, k: float) -> void:
 	var font := ThemeDB.fallback_font
 	var r := Rect2(s.x * 0.18, s.y - 250 * k, s.x * 0.64, 120 * k)  # alhaalla: vänrikin kupla jää näkyviin
@@ -10075,6 +10112,7 @@ func _draw_result(s: Vector2, k: float) -> void:
 	var teksti_w := leveys - 60 * k
 	var vaalea := Color(0.95, 0.94, 0.88)
 	var rivit: Array = []  # [teksti, koko, väri, väli ennen]
+	rivit.append([_tulos.tilanne, 17, Color(1.0, 0.88, 0.5), 0])
 	for t: String in _tulos.tehtavat:
 		for rivi in _wrap_lines(t, teksti_w, int(17 * k)):
 			rivit.append([rivi, 17, vaalea, 0])
