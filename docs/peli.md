@@ -9,6 +9,10 @@
    laskija.
    Valinta tehdään ←/→ ja vahvistetaan Enterillä, tai napautetaan (klikataan) korttia. Muut roolit hoitaa NPC-miehistö, joka toimii oikein:
    harjoituksen virheet tulevat pelaajan omista komennoista ja suuntauksesta.
+   Roolin jälkeen tulee **käskynanto** (`scripts/kaskynanto.gd`): tilanne, tehtävä, kolme tulitehtävää ja oma rooli tekstinä ja kartalla.
+   Enter jatkaa, Askelpalautin palaa roolin valintaan. Tulitehtävät ovat samaa tilannetta: seuraavan alussa kerrotaan, täyttyikö edellinen
+   tehtävä (tuli maalissa ja vähintään 60 % hahmomaaleista kaatunut, esteessä hyökkäys torjuttu), ja tulosruutu kertoo, mihin tilanne
+   päättyi. Tilanne on pelin oma, eikä se vaikuta pisteisiin.
 3. **Asemaanajo** (`scripts/asemaanajo.gd`). Alkuvalikossa tuliasema on tyhjä. Kun harjoituksen johtaja käskee asemaan,
    heittimen johtaja ja panostaja juoksevat ensin: johtaja osoittaa vastimen paikan, ja panostaja
    asettuu sen kohdalle korkeaan polviasentoon rintama perussuuntaan. Koordinaattimenetelmässä johtaja lähtee sitten viemään puna-valkoista kiinnityspisteseivästä

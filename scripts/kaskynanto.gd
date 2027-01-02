@@ -9,7 +9,7 @@ const TEHO := 0.6  # tulitehtävä onnistui, kun tämä osuus hahmomaaleista on 
 const KEVYT := {
 	"tilanne": "Keltaisen osasto on ryhmittynyt metsän reunaan kolmeen paikkaan ja valmistautuu etenemään asemaamme kohti.",
 	"tehtava": "Heitin%s tukee omiamme: keltaisen eteneminen on estettävä.",
-	"vaiheet": [["Puupino", "kärkiryhmä rinteen juurella"], ["Tynnyrit", "huoltopaikka kärjen takana"],
+	"vaiheet": [["Puupino", "pääryhmä rinteen juurella"], ["Tynnyrit", "etummainen ryhmä, lähinnä asemaamme"],
 		["Pressutaulu", "johtoryhmä rinteen yläosassa, kiireellinen"]],
 }
 const RASKAS := {
