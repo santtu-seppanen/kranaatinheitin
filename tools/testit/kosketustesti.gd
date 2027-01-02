@@ -143,6 +143,32 @@ func _vieritys(peli: Node) -> void:
 
 ## Palautetta ei ohiteta napautuksella eikä edellisessä vaiheessa alkaneella painalluksella, vaan pitämällä Enter pohjassa.
 ## Raskaan komppanian tuliasemat kartalla: nuolet, kartan napautus, Enter-nappi ja TAKAISIN.
+func _kaskynanto(peli: Node) -> void:
+	var kn: RefCounted = peli.get("_kaskynanto")
+	var vanha: String = peli.phase
+	var valittu: int = peli.get("_sel")
+	peli.phase = "rooli"
+	kn.aloita("suuntaaja")
+	for i in 4:
+		await get_tree().process_frame
+	_ok(String(peli.phase) == "kaskynanto", "roolin jälkeen tulee käskynanto")
+	await _napauta("takaisin")
+	_ok(String(peli.phase) == "rooli" and peli.call("_roolit")[peli.get("_sel")] == "suuntaaja", "TAKAISIN palaa käskynannosta samaan rooliin")
+	# Tilanne jatkuu edellisen tulitehtävän tuloksesta.
+	var taytetty := {"hit": true, "fallen": 6, "of": 10}
+	var vajaa := {"hit": true, "fallen": 5, "of": 10}
+	peli.set("_results", [])
+	_ok(kn.jatko(0) == "", "ensimmäisellä tulitehtävällä ei ole edellistä")
+	peli.set("_results", [taytetty, vajaa])
+	_ok("täytetty" in kn.jatko(1) and "toimintakykyiseksi" in kn.jatko(2), "seuraava tulitehtävä kertoo edellisen tuloksen")
+	_ok("1/3" in kn.lopputulos(), "tulosruudun tilanne: %s" % kn.lopputulos())
+	_ok(kn.onnistui({"este": true, "loppu": "torjuttu"}) and not kn.onnistui({"este": true, "loppu": "läpimurto", "hit": true, "fallen": 10, "of": 10}),
+		"este onnistuu vain torjuttuna")
+	peli.set("_results", [])
+	peli.phase = vanha
+	peli.set("_sel", valittu)
+
+
 func _suunnittelu(peli: Node) -> void:
 	var menetelma: String = peli.menetelma
 	peli.menetelma = "koord"
@@ -261,6 +287,7 @@ func _aja() -> void:
 	_ok(is_instance_valid(main.game) and main.game != peli and String(main.game.phase) == "rooli" and main.game.get("raskas"),
 		"asemaanajosta takaisin roolin valintaan samoilla valinnoilla")
 	await get_tree().create_timer(0.5).timeout
+	await _kaskynanto(main.game)
 	await _suunnittelu(main.game)
 	await _pystyasento()
 	await _kortit_vapaat(main.game)
