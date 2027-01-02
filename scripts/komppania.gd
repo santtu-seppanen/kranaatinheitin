@@ -37,6 +37,9 @@ var _miehet := {}  # numero -> MeshInstance3D
 var _verkot: Array = []
 var _alku := {}  # numero -> latauksen alku (kello)
 var _ampui := {}  # numero -> laukauksen hetki (kello)
+var _heittimet: MultiMesh
+var _heitinpaikka := {}  # numero -> instanssi _heittimet-verkossa
+var _kyltit := {}  # numero -> Label3D
 var _kello := 0.0
 
 
@@ -92,6 +95,7 @@ func rakenna(game: Node, joukkueet: Dictionary) -> void:
 		_numero(nro, p + KYLTTI)
 		if nro == 2:
 			continue
+		_heitinpaikka[nro] = heittimet.size()
 		heittimet.append(Transform3D(Basis.IDENTITY, p))
 		alustat.append(Transform3D(Basis(Vector3.UP, 0.5), _maassa(p.x + ALUSTA.x, p.z + ALUSTA.z)))
 		if nro % 3 == 2:
@@ -110,7 +114,7 @@ func rakenna(game: Node, joukkueet: Dictionary) -> void:
 		add_child(mi)
 		_miehet[nro] = mi
 	B.merge(laatikot)
-	_monista(lib.get_item_mesh(lib.find_item_by_name("heitin")), heittimet, mat)
+	_heittimet = _monista(lib.get_item_mesh(lib.find_item_by_name("heitin")), heittimet, mat)
 	_monista(lib.get_item_mesh(lib.find_item_by_name("alusta")), alustat, mat)
 	_monista(lib.get_item_mesh(lib.find_item_by_name("auto")), autot, mat)
 	_monista(B.boxm(Vector3(0.05, 1.0, 0.05)), _siirra(kyltit, Vector3(0, 0.45, -0.03)), B.mat(Color(0.3, 0.22, 0.14)))
@@ -125,7 +129,7 @@ static func _siirra(t: Array[Transform3D], d: Vector3) -> Array[Transform3D]:
 	return ulos
 
 
-func _monista(m: Mesh, paikat: Array[Transform3D], mat: Material) -> void:
+func _monista(m: Mesh, paikat: Array[Transform3D], mat: Material) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = m
@@ -136,6 +140,7 @@ func _monista(m: Mesh, paikat: Array[Transform3D], mat: Material) -> void:
 	n.multimesh = mm
 	n.material_override = mat
 	add_child(n)
+	return mm
 
 
 func _numero(nro: int, p: Vector3) -> void:
@@ -147,6 +152,7 @@ func _numero(nro: int, p: Vector3) -> void:
 	l.modulate = Color(0.95, 0.94, 0.88)
 	l.shaded = true
 	l.position = p + Vector3(0, 0.95, 0.016)
+	_kyltit[nro] = l
 	add_child(l)
 
 
@@ -222,6 +228,19 @@ func _process(delta: float) -> void:
 		var mi: MeshInstance3D = _miehet[nro]
 		if mi.mesh != _verkot[k]:
 			mi.mesh = _verkot[k]
+
+
+## Vastatulessa menetetty heitin: miehistö ja heitin pois, eikä se enää ammu (muut()). Paikka säilyy, koska joukkueen
+## ampuma-arvot lasketaan sen keskikohdasta.
+func tuhoa(nro: int) -> void:
+	if not _miehet.has(nro):
+		return
+	(_miehet[nro] as Node3D).queue_free()
+	_miehet.erase(nro)
+	_alku.erase(nro)
+	_ampui.erase(nro)
+	_heittimet.set_instance_transform(_heitinpaikka[nro], Transform3D(Basis.from_scale(Vector3.ONE * 0.001), asema(nro) - Vector3(0, 5, 0)))
+	(_kyltit[nro] as Node3D).visible = false
 
 
 func lopeta() -> void:

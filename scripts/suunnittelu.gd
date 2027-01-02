@@ -2,7 +2,10 @@ extends RefCounted
 ## Raskaan komppanian tuliasemien suunnittelu kartalla (koordinaattimenetelmä, ennen asemaanajoa). Yleiskartalla näkyvät
 ## maalialueet ja maaliosastojen mahdolliset etenemistiet, ja sijoituskartalla heitinasemien alue. 1. joukkue (pelaajan oma)
 ## on paikallaan, ja pelaaja sijoittaa 2. ja 3. joukkueen. Paikka on joukkueen keskikohta maailman (x, z) koordinaateissa
-## (m), karttojen yläreuna maaleille päin.
+## (m), karttojen yläreuna maaleille päin. Punainen ympyrä 1. joukkueen ympärillä on vihollisen vastatulen vaikutusalue
+## (vastatykisto.gd): välit ratkaisevat, montako joukkuetta kärsii.
+
+const Vastatykisto := preload("res://scripts/vastatykisto.gd")
 
 const VALI_MAX := 300.0  # joukkueiden väli enintään (m)
 const VALI_MIN := 70.0  # pelin oma raja: asemat eivät mene päällekkäin
@@ -232,6 +235,9 @@ func _piirra_sijoitus(v: Control, k: float) -> void:
 	_viiva(v, t, _kartta, [Vector2(ALUE.position.x, 0), Vector2(ALUE.end.x, 0)], Color(muste, 0.6), 1.5 * k, 4.0 * k)
 	for pari: Array in [[1, 2], [1, 3], [2, 3]]:
 		_viiva(v, t, _kartta, [paikat[pari[0]], paikat[pari[1]]], Color(muste, 0.45), 1.0 * k)
+	var uhka := Color(0.72, 0.12, 0.08)
+	_ympyra(v, t, _kartta, paikat[1], Vastatykisto.SADE, uhka, 2.5 * k)
+	peli._lentoteksti(ruudulle(paikat[1] + Vector2(0, Vastatykisto.SADE)) + Vector2(0, -7) * k, "VASTATULI", 13, Color(1.0, 0.7, 0.6), k)
 	for j: int in paikat:
 		var q := ruudulle(paikat[j])
 		_merkki(v, q, j, 14.0 * k, k)
@@ -285,6 +291,11 @@ func _paneeli(v: Control, s: Vector2, k: float) -> void:
 		rivit.append(["Väli %d–%d: %d m" % [pari[0], pari[1], roundi(paikat[pari[0]].distance_to(paikat[pari[1]]))], 18, Color.WHITE])
 	rivit.append(["Väli enintään %d m ja vähintään %d m (katkoympyrät). Joukkue ei saa olla 1. joukkueen edessä." % [
 		int(VALI_MAX), int(VALI_MIN)], 15, Color(0.75, 0.77, 0.68)])
+	var osuu := Vastatykisto.osuvat(paikat).size()
+	rivit.append(["Jos samasta asemasta ammutaan yli %d min, vihollinen vastaa tulella 1. joukkueen asemaan (punainen ympyrä, %d m)." % [
+		int(Vastatykisto.AIKA / 60.0), int(Vastatykisto.SADE)], 15, Color(0.93, 0.6, 0.52)])
+	rivit.append(["Vastatulesta kärsisi nyt %d %s." % [osuu, "joukkue" if osuu == 1 else "joukkuetta"], 18,
+		Color(0.65, 0.9, 0.55) if osuu == 1 else Color(1.0, 0.6, 0.3)])
 	rivit.append(["Yleiskartalla punaiset ympyrät ovat maalit ja katkoviivat tiet, joita maaliosastot voivat edetä kohti asemia.", 15,
 		Color(0.93, 0.6, 0.52)])
 	rivit.append(["Enter: %s" % ("seuraava joukkue" if valittu == 2 else "valmis, asemaan"), 17, Color(1.0, 0.9, 0.55)])

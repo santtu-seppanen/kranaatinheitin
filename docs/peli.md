@@ -327,19 +327,37 @@ Lentonäkymään on merkitty kaikki kolme heitintä ja kunkin kranaatin viereen 
 korjaa iskemien keskipisteestä, ja tehoammuntaan siirrytään, kun keskipiste on alle 15 m maalista. Tilanneruutu kertoo, mitä
 ryhmät 1 ja 3 tekevät. Kunkin ryhmän laukaus lähtee satunnaisella viiveellä, joten iskemien järjestys ja välit vaihtelevat.
 
-**Raskaalla** koordinaattimenetelmässä ampuu koko komppania: jokainen yhdeksästä heittimestä ampuu jokaisen tulikomennon.
+**Raskaalla** koordinaattimenetelmässä ampuu koko komppania: jokainen yhdeksästä heittimestä ampuu jokaisen tulikomennon (paitsi vastatulessa menetetyt).
 1. joukkue (heittimet 1–3) ampuu laskijan arvoilla. 2. ja 3. joukkueella on omat sivunsa ja koronsa, jotka peli laskee niiden asemista
 ja siirtää hieman sivuun maalista (20 m taakse ja eteen, 12 m sivulle), jotta tuli leviää. Iskemien keskipiste pysyy käsketyssä
 pisteessä, joten TJ:n korjaukset toimivat samoin kuin joukkueella. Tilanneruutu näyttää joukkueiden arvot komennon jälkeen. Oma
 laukaus nähdään läheltä, ja 0,8 s:n päästä siirrytään yleiskuvaan, jossa muut ampuvat: suista purkautuu tulenlieska ja kranaatit nousevat vanoineen.
 Lentoratanäkymään siirrytään vasta, kun viimeinenkin on lähtenyt. Iskemät on numeroitu heittimen numerolla.
 
+#### Vastatykistö ja vaihtoasema
+
+`scripts/vastatykisto.gd`, vain raskaalla koordinaattimenetelmässä. Kun samasta asemasta on ammuttu **5 minuuttia**
+ensimmäisestä laukauksesta, vihollinen vastaa tulella. Tilanneruudun rivi näyttää ajan ("Asemassa ammuttu 3.20 / 5.00") ja
+muuttuu punaiseksi kolmen neljäsosan jälkeen, jolloin vänrikki myös varoittaa. Vastatuli ei keskeytä komentoa eikä
+ammuntaa: se tulee seuraavan sarjan iskemien jälkeen. Harjoituksen viimeisen sarjan jälkeen sitä ei enää tule.
+
+- **Osuma-alue** on 150 m 1. joukkueen (pelaajan) asemasta. Jokainen joukkue, jonka keskikohta on alueella, kärsii:
+  se menettää yhden heittimen (1, 4 ja 7, toisella kerralla 3, 6 ja 9; joukkueen keskimmäinen säilyy), joka ei enää
+  ammu. Kartalla valitut välit siis ratkaisevat, kärsiikö yksi, kaksi vai kolme joukkuetta.
+- **Pisteet:** 5 pisteen vähennys jokaista kärsinyttä joukkuetta kohti, ja tulosruudun analyysi kertoo vastatulesta.
+- **Vaihtoasema:** komppania siirtyy heti, ja oma heitin ajetaan asemaan kuten alussa (Enter ohittaa). Maasto ja
+  koordinaatit ovat pelissä samat kuin edellisessä asemassa, joten tulitehtävä jatkuu samoilla arvoilla, ja 5 minuuttia
+  alkaa alusta seuraavasta laukauksesta.
+
+Luvut ovat pelin omia.
+
 #### Tuliasemien suunnittelu
 
 Raskaalla koordinaattimenetelmässä roolin valinnan jälkeen, ennen asemaanajoa, avautuu kaksi karttaa. Yleiskartalla näkyvät maalialueet
 (1,5–2,7 km:n päässä), tiet, järvet ja punaisina katkoviivoina tiet, joita maaliosastot voivat edetä kohti asemaa. Sijoituskartalla on
 heitinasemien alue: 1. joukkue on paikallaan, ja sijoitat ensin 2. ja sitten 3. joukkueen nuolilla (Shift nopeammin) tai napauttamalla
-sijoituskarttaa; Enter siirtyy seuraavaan ja lopuksi asemaanajoon.
+sijoituskarttaa; Enter siirtyy seuraavaan ja lopuksi asemaanajoon. Punainen ympyrä 1. joukkueen ympärillä on vastatulen
+osuma-alue, ja sivupaneeli kertoo, montako joukkuetta vastatuli koskisi.
 
 - Joukkueiden väli on enintään 300 m. Verrokkina on Yhdysvaltain FM 7-90:n hajautettujen heitinjaosten etäisyys; lukua ei ole
   tarkistettu lähteestä.

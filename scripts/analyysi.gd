@@ -16,6 +16,7 @@ static func tee(peli) -> Dictionary:
 		_suuntaus(peli, a)
 	else:
 		_johtaminen(peli, a)
+	_vastatuli(peli, a)
 	if (a.hyvaa as Array).is_empty():
 		a.hyvaa.append("Kaikki tulitehtävät vietiin loppuun ilman turvallisuusrikkeitä.")
 	if (a.parannettavaa as Array).is_empty():
@@ -167,6 +168,22 @@ static func _suuntaus(peli, a: Dictionary) -> void:
 	if float(l[heikoin].pts) < 75.0:
 		a.parannettavaa.append("Heikoin oli %d. suuntaus: %d p, sivuvirhe %s ja korovirhe %s piirua, %d s." % [heikoin + 1, int(l[heikoin].pts),
 			_desi(absf(l[heikoin].ds)), _desi(absf(l[heikoin].de)), int(l[heikoin].t)])
+
+
+static func _vastatuli(peli, a: Dictionary) -> void:
+	if not peli._vasta.kaytossa():
+		return
+	var iskut: Array = peli._vasta.iskut
+	if iskut.is_empty():
+		a.hyvaa.append("Tulitehtävät ammuttiin ennen kuin vihollisen vastatykistö ehti vastata.")
+		return
+	var karsineet := iskut.reduce(func(n: int, js: Array) -> int: return n + js.size(), 0) as int
+	a.parannettavaa.append("Vastatykistö ehti vastata %s, ja heittimiä menetettiin %d (−%d p). Ammu nopeammin: asemassa on aikaa %d min ensimmäisestä laukauksesta." % [
+		_kerralla(iskut.size()), peli._vasta.tuhotut.size(), int(peli._vasta.sakko()), int(peli._vasta.AIKA / 60.0)])
+	if karsineet == iskut.size():
+		a.hyvaa.append("Joukkueiden hajautus rajasi vastatulen yhteen joukkueeseen.")
+	else:
+		a.parannettavaa.append("Vastatuli osui useampaan joukkueeseen. Sijoita 2. ja 3. joukkue yli %d m:n päähän 1. joukkueesta." % int(peli._vasta.SADE))
 
 
 static func _desi(v: float) -> String:

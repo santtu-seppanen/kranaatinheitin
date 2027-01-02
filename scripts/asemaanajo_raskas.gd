@@ -45,6 +45,7 @@ const OTE_Z := 2.3  # työntäjien paikka alustan avaruudessa: vetokahvan takana
 const APU_PAIKKA := Vector3(-0.76, 0, -0.16)  # apusuuntaaja ja panostaja putken kummallakin puolella
 const PANOSTAJA_PAIKKA := Vector3(0.76, 0, -0.16)
 
+var vaihtoasema := false  # ajo vaihtoasemaan vastatulen jälkeen (vastatykisto.gd)
 var _auto: Node3D
 var _alusta: Node3D
 var _auton_ajo: Array = []  # [Vector3(x, z, suunta), kuljettu matka, ohjauskulma] DT:n välein
@@ -95,7 +96,7 @@ func _laske_kesto() -> float:
 
 func _tee_tapahtumat() -> Array:
 	var ulos := [
-		[0.3, _kerro.bind("Kuorma-auto tuo raskaan heittimen asemaan.")],
+		[0.3, _kerro.bind("Kuorma-auto tuo raskaan heittimen %s." % ("vaihtoasemaan" if vaihtoasema else "asemaan"))],
 		[HYPPY["johtaja"] - 0.2, _kerro.bind("Ryhmä hyppää lavalta. Johtaja osoittaa vastimen paikan.")],
 		[IRTI, _aani.bind("as_salpa", -6.0, 0.7)],
 		[IRTI + 0.1, _kerro.bind("Suuntaaja irrottaa heittimen auton koukusta.")],

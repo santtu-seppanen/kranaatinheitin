@@ -9,6 +9,8 @@ extends Node
 ## `--vajaa` aloittaa iskutehtävät niin, että iskuun jää 2 kranaattia ja seuraavassa iskussa 1,
 ## `--vaikea` ja `--raskas` valitsevat vaikeustason (kevyt tai raskas heitin),
 ## `--kauas` ampuu suurimmalla panoksella kilometrien päähän,
+## `--vastatuli` (raskas, koord) tuo vihollisen vastatulen jokaisen sarjan jälkeen ja `--hajauta` sijoittaa joukkueet sen
+## ulottumattomiin,
 ## `--nopeus=3` nopeuttaa peliaikaa (ilman ikkunaa nopein on Godotin oma `--fixed-fps 20`, ks. tarkista.sh),
 ## `--rike` komentaa turvakulman ulkopuolelle (odotettu lopputulos on rike) ja `--uusi` pelaa heti perään toisen harjoituksen.
 ##
@@ -100,7 +102,11 @@ func _aja() -> void:
 				if _lippu("myohassa"):
 					peli.set("hajonta", 0.0)  # mitataan myöhästymistä, ei satunnaishajontaa
 				peli.call("choose", rooli)
+				if _lippu("vastatuli"):  # jokaisen sarjan jälkeen, kunhan edellisestä siirrosta on ammuttu
+					peli.get("_vasta").raja = 1.0
 			"suunnittelu":  # raskaan komppanian tuliasemat: 2. ja sitten 3. joukkue
+				if _lippu("hajauta"):  # vastatulen ulottumattomiin
+					peli.get("_suunnittelu").paikat.merge({2: Vector2(-140, 80), 3: Vector2(140, 80)}, true)
 				peli.call("advance")
 			"kasky", "havainto":
 				if not peli.get("_wear_muffs"):
@@ -150,6 +156,8 @@ func _aja() -> void:
 				peli.set("tilt", 0.0)
 				peli.call("lay_confirm")
 			"tulos":
+				if _lippu("vastatuli"):
+					_tarkista_vastatuli(peli)
 				if _lippu("hj"):
 					_tarkista_ajoitus(peli)
 				print("TESTI tulos: arvosana %s, pisteet %.0f, kaatuneita %d/%d" % [peli.call("grade"),
@@ -541,6 +549,19 @@ func _kaatuneet(peli: Node) -> int:
 
 
 ## Jokainen laukaus näkyy iskemänä maalissa: koordinaattimenetelmässä kolmelta heitinryhmältä, muuten yhdeltä.
+## --vastatuli: vastatulta tuli, se menetti heittimiä, ja --hajauta rajasi sen yhteen joukkueeseen.
+func _tarkista_vastatuli(peli: Node) -> void:
+	var vasta: RefCounted = peli.get("_vasta")
+	var odotus := 1 if _lippu("hajauta") else 3
+	print("TESTI vastatuli %d kertaa, menetetyt heittimet %s" % [vasta.iskut.size(), vasta.tuhotut])
+	if vasta.iskut.is_empty() or vasta.iskut.any(func(js: Array) -> bool: return js.size() != odotus):
+		_vika("vastatulen piti osua %d joukkueeseen: %s" % [odotus, vasta.iskut])
+	if vasta.tuhotut.size() != odotus * mini(2, vasta.iskut.size()) or (peli.get("_komppania").muut() as Dictionary).size() != 8 - vasta.tuhotut.size():
+		_vika("menetettyjen heittimien määrä väärä: %s" % [vasta.tuhotut])
+	if not _nahdyt.has("vasta") or int(_nahdyt.get("pystytys", 0)) < 2:
+		_vika("siirtymistä vaihtoasemaan ei näkynyt")
+
+
 func _tarkista_iskemat(peli: Node) -> void:
 	if rooli == "laskija":
 		for res: Dictionary in peli.get("_results"):
@@ -570,8 +591,9 @@ func _tarkista_iskemat(peli: Node) -> void:
 	for e: Dictionary in peli.get("_series_log"):
 		iskemia += int(e.rounds)
 	var putkia := (9 if peli.get("raskas") else 3) if peli.call("koord") else 1  # raskaalla koko komppania
-	var odotettu := laukauksia * putkia
-	var iskuja := (peli.get("_series_log") as Array).filter(func(e: Dictionary) -> bool: return e.isku and int(e.rounds) % putkia == 0).size()
+	if peli.get("_vasta").iskut.is_empty() and (peli.get("_series_log") as Array).any(func(e: Dictionary) -> bool: return int(e.putkia) != putkia):
+		_vika("sarjoissa piti olla %d heitintä" % putkia)
+	var iskuja := (peli.get("_series_log") as Array).filter(func(e: Dictionary) -> bool: return e.isku and int(e.rounds) % int(e.putkia) == 0).size()
 	var iskuja_pitaa := _muodot().filter(func(m: String) -> bool: return G.MASSATULI.has(m)).size()
 	if iskuja_pitaa > 0:
 		print("TESTI iskuja %d" % iskuja)
@@ -584,7 +606,7 @@ func _tarkista_iskemat(peli: Node) -> void:
 		if int(res.of) != ESTEEN_MAALIT and int(res.shots) > G.MAX_SHOTS:
 			_vika("tulitehtävässä %d kranaattia, enintään %d" % [int(res.shots), G.MAX_SHOTS])
 	if _lippu("vajaa"):
-		var koot := (peli.get("_series_log") as Array).filter(func(e: Dictionary) -> bool: return e.isku).map(func(e: Dictionary) -> int: return int(e.rounds) / putkia)
+		var koot := (peli.get("_series_log") as Array).filter(func(e: Dictionary) -> bool: return e.isku).map(func(e: Dictionary) -> int: return int(e.rounds) / int(e.putkia))
 		print("TESTI vajaat iskut: %s" % [koot])
 		# Iskuun jää se, mitä haarukoinnilta säästyy: laskijalla menee yksi laukaus, heittimenjohtajalla 1–2 (tulenjohdon
 		# ensimmäinen ilmoitus on likimääräinen).
@@ -597,9 +619,15 @@ func _tarkista_iskemat(peli: Node) -> void:
 		if koot != pitaa:
 			_vika("vajaan iskun koko väärin: %s, piti olla %s" % [koot, pitaa])
 		for k: int in _vajaat.values():
-			odotettu -= k * putkia
-	if iskemia != odotettu:
-		_vika("iskemiä %d, piti olla %d" % [iskemia, odotettu])
+			laukauksia -= k
+	# Jokainen ampuva heitin ampuu joka sarjassa yhtä monta kuin oma (vastatulen jälkeen heittimiä on vähemmän).
+	var omat := 0
+	for e: Dictionary in peli.get("_series_log"):
+		if int(e.rounds) % int(e.putkia) != 0:
+			_vika("sarjassa %d iskemää, %d heitintä" % [int(e.rounds), int(e.putkia)])
+		omat += int(e.rounds) / int(e.putkia)
+	if omat != laukauksia:
+		_vika("iskemiä %d: omia %d, laukauksia %d" % [iskemia, omat, laukauksia])
 
 
 ## Kuva vaiheesta (--kuvat=<kansio>).
